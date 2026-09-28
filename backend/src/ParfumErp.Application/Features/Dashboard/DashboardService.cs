@@ -44,6 +44,8 @@ public sealed record DashboardDto(
     DateOnly To,
     DateOnly PreviousFrom,
     DateOnly PreviousTo,
+    DateOnly TrendFrom,
+    DateOnly TrendTo,
     string Granularity,
     IReadOnlyList<KpiDto> Kpis,
     TargetDto? MonthlyTarget,
@@ -111,8 +113,10 @@ public sealed class DashboardService(IAppDbContext db, ICurrentUser user, Busine
                 overdue > 0 ? $"{Domain.Common.Labels.Money(overdue)} vadesi geçmiş" : "Vadesi geçen yok"));
         }
 
-        var granularity = range.Days <= 62 ? "day" : "month";
-        var trend = await TrendAsync(range, granularity, showCost, ct);
+        // Bugün/dün gibi kısa dönemlerde trend tek noktaya düşmesin diye grafikler son 14 günü gösterir.
+        var trendRange = range.Days < 7 ? new DateRange(range.To.AddDays(-13), range.To) : range;
+        var granularity = trendRange.Days <= 62 ? "day" : "month";
+        var trend = await TrendAsync(trendRange, granularity, showCost, ct);
         var split = await db.Sales.AsNoTracking().Where(InRange(range)).GroupBy(s => s.Channel)
             .Select(g => new ChannelSplitDto(g.Key, g.Sum(s => s.GrandTotal - s.ReturnedAmount), g.Count(),
                 g.Sum(s => s.GrossProfit - s.ReturnedNetAmount + s.ReturnedCost)))
@@ -124,7 +128,7 @@ public sealed class DashboardService(IAppDbContext db, ICurrentUser user, Busine
 
         var topProducts = await TopProductsAsync(range, byProfit: false, ct);
         var topProfit = showCost ? await TopProductsAsync(range, byProfit: true, ct) : [];
-        var production = user.HasPermission(Permissions.ProductionView) ? await ProductionAsync(range, granularity, ct) : [];
+        var production = user.HasPermission(Permissions.ProductionView) ? await ProductionAsync(trendRange, granularity, ct) : [];
 
         var recent = await db.Sales.AsNoTracking().OrderByDescending(s => s.SaleDate).Take(8)
             .Select(s => new RecentSaleRowDto(s.Id, s.SaleNo, s.Channel, s.SaleDate,
@@ -146,8 +150,8 @@ public sealed class DashboardService(IAppDbContext db, ICurrentUser user, Busine
         var target = await TargetAsync(today, ct);
         var alertList = await alerts.GetAsync(ct);
 
-        return new DashboardDto(range.From, range.To, previous.From, previous.To, granularity, kpis, target, trend, split, topProducts, topProfit,
-            production, recent, critical.Take(8).ToList(), dues, pending, alertList.Take(8).ToList());
+        return new DashboardDto(range.From, range.To, previous.From, previous.To, trendRange.From, trendRange.To, granularity, kpis, target, trend,
+            split, topProducts, topProfit, production, recent, critical.Take(8).ToList(), dues, pending, alertList.Take(8).ToList());
     }
 
     private static KpiDto Kpi(string key, decimal value, decimal previous, string? hint = null) =>

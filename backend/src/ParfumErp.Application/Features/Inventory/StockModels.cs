@@ -14,6 +14,7 @@ public sealed record WarehouseQuantityDto(int WarehouseId, string WarehouseName,
 public sealed record StockItemDto(
     string Kind,
     int ItemId,
+    int? ProductId,
     string Code,
     string Name,
     string? Group,

@@ -1,0 +1,106 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { configureAuthHandlers, setAccessToken } from '@/lib/api'
+import { queryClient } from '@/lib/query'
+import { authApi } from '@/services'
+import type { AuthResult, AuthUser } from '@/types'
+
+type Status = 'loading' | 'authenticated' | 'anonymous'
+
+interface AuthContextValue {
+  status: Status
+  user: AuthUser | null
+  login: (email: string, password: string) => Promise<AuthUser>
+  logout: () => Promise<void>
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
+  /** Kullanıcı verilen yetkilerden en az birine sahip mi? */
+  can: (...permissions: string[]) => boolean
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<Status>('loading')
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const refreshTimer = useRef<number | undefined>(undefined)
+
+  const clearSession = useCallback(() => {
+    window.clearTimeout(refreshTimer.current)
+    setAccessToken(null)
+    setUser(null)
+    setStatus('anonymous')
+    queryClient.clear()
+  }, [])
+
+  const applySession = useCallback((result: AuthResult) => {
+    setAccessToken(result.accessToken)
+    setUser(result.user)
+    setStatus('authenticated')
+    // Erişim anahtarı dolmadan 1 dakika önce sessizce yenile.
+    window.clearTimeout(refreshTimer.current)
+    const delay = Math.max(30_000, new Date(result.expiresAt).getTime() - Date.now() - 60_000)
+    refreshTimer.current = window.setTimeout(() => {
+      void authApi.refresh().then(applySessionRef.current).catch(() => clearSession())
+    }, delay)
+  }, [clearSession])
+
+  const applySessionRef = useRef(applySession)
+  applySessionRef.current = applySession
+
+  const refresh = useCallback(async () => {
+    try {
+      applySessionRef.current(await authApi.refresh())
+      return true
+    } catch {
+      return false
+    }
+  }, [])
+
+  useEffect(() => {
+    configureAuthHandlers({ refresh, onUnauthorized: clearSession })
+    // Sayfa yenilendiğinde httpOnly çerezdeki yenileme anahtarıyla oturumu geri yükle.
+    void refresh().then((ok) => {
+      if (!ok) setStatus('anonymous')
+    })
+    return () => window.clearTimeout(refreshTimer.current)
+  }, [refresh, clearSession])
+
+  const login = useCallback(async (email: string, password: string) => {
+    const result = await authApi.login(email, password)
+    applySession(result)
+    return result.user
+  }, [applySession])
+
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout()
+    } finally {
+      clearSession()
+    }
+  }, [clearSession])
+
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    applySession(await authApi.changePassword(currentPassword, newPassword))
+  }, [applySession])
+
+  const can = useCallback(
+    (...permissions: string[]) => !!user && permissions.some((p) => user.permissions.includes(p)),
+    [user],
+  )
+
+  const value = useMemo(() => ({ status, user, login, logout, changePassword, can }), [status, user, login, logout, changePassword, can])
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAuth() {
+  const context = useContext(AuthContext)
+  if (!context) throw new Error('useAuth, AuthProvider içinde kullanılmalı.')
+  return context
+}
+
+/** Yetkisi olmayan kullanıcıya içeriği göstermez. */
+export function Can({ permission, children, fallback = null }: { permission: string | string[]; children: ReactNode; fallback?: ReactNode }) {
+  const { can } = useAuth()
+  const list = Array.isArray(permission) ? permission : [permission]
+  return <>{can(...list) ? children : fallback}</>
+}

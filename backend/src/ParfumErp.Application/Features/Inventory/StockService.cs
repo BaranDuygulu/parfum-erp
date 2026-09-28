@@ -84,8 +84,8 @@ public sealed class StockService(
 
     // ---------------- Stok durumu ----------------
 
-    private sealed record ItemRow(string Kind, int Id, string Code, string Name, string? Group, UnitOfMeasure Unit, decimal MinStock, decimal UnitCost,
-        MaterialKind? MaterialKind);
+    private sealed record ItemRow(string Kind, int Id, int? ProductId, string Code, string Name, string? Group, UnitOfMeasure Unit, decimal MinStock,
+        decimal UnitCost, MaterialKind? MaterialKind);
 
     public async Task<StockOverviewDto> OverviewAsync(CancellationToken ct)
     {
@@ -154,11 +154,11 @@ public sealed class StockService(
         var since = clock.UtcNow.AddDays(-window);
 
         var variants = await db.ProductVariants.AsNoTracking().Where(v => !v.IsDeleted && !v.Product.IsDeleted)
-            .Select(v => new ItemRow("product", v.Id, v.Sku, v.Product.Name + " " + v.Name,
+            .Select(v => new ItemRow("product", v.Id, v.ProductId, v.Sku, v.Product.Name + " " + v.Name,
                 v.Product.Category != null ? v.Product.Category.Name : null, UnitOfMeasure.Piece, v.MinStock, v.UnitCost, null))
             .ToListAsync(ct);
         var materials = await db.Materials.AsNoTracking().Where(m => !m.IsDeleted)
-            .Select(m => new ItemRow("material", m.Id, m.Code, m.Name, null, m.Unit, m.MinStock, m.UnitCost, m.Kind))
+            .Select(m => new ItemRow("material", m.Id, null, m.Code, m.Name, null, m.Unit, m.MinStock, m.UnitCost, m.Kind))
             .ToListAsync(ct);
         var materialTypes = await db.Materials.AsNoTracking().Where(m => !m.IsDeleted).ToDictionaryAsync(m => m.Id, m => m.Type, ct);
 
@@ -197,7 +197,7 @@ public sealed class StockService(
             var lot = lotValues.FirstOrDefault(l => isVariant ? l.ProductVariantId == item.Id : l.MaterialId == item.Id);
             var used = usage.FirstOrDefault(u => isVariant ? u.ProductVariantId == item.Id : u.MaterialId == item.Id)?.Qty ?? 0;
             var avg = StockForecast.AverageDaily(used, window);
-            result.Add(new StockItemDto(item.Kind, item.Id, item.Code, item.Name, item.Group, item.Unit, qty, item.MinStock,
+            result.Add(new StockItemDto(item.Kind, item.Id, item.ProductId, item.Code, item.Name, item.Group, item.Unit, qty, item.MinStock,
                 StockStatus.Of(qty, item.MinStock),
                 rows.Select(r => new WarehouseQuantityDto(r.WarehouseId, r.Warehouse, r.Quantity)).ToList(),
                 showCost ? item.UnitCost : null, showCost ? Money.Round(lot?.Value ?? 0) : null, avg > 0 ? avg : null,

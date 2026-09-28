@@ -1,0 +1,378 @@
+import { useQuery } from '@tanstack/react-query'
+import {
+  Bell, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Monitor, Moon, Plus, Search, Sun, LayoutGrid,
+} from 'lucide-react'
+import { useTheme } from 'next-themes'
+import { Suspense, useState, type ReactNode } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { PageSkeleton } from '@/components/data/states'
+import { CommandPalette, type PaletteScope } from '@/components/layout/CommandPalette'
+import { allNavItems, visibleSections, type NavItem } from '@/components/layout/nav'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useHotkey, useLocalStorage, useMediaQuery } from '@/hooks'
+import { useAuth } from '@/lib/auth'
+import { initials } from '@/lib/format'
+import { P } from '@/lib/permissions'
+import { cn } from '@/lib/utils'
+import { dashboardApi, keys, settingsApi } from '@/services'
+import type { AlertSeverity } from '@/types'
+
+export function BrandMark({ collapsed, name }: { collapsed?: boolean; name?: string }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#d8b673] to-[#a0762f] text-[#1b1a18] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]">
+        <span className="font-brand text-xl leading-none font-semibold">E</span>
+      </div>
+      {!collapsed && (
+        <div className="min-w-0 leading-tight">
+          <div className="truncate font-brand text-[1.15rem] font-semibold tracking-wide text-sidebar-foreground">{name ?? 'Essence Atelier'}</div>
+          <div className="text-[10px] tracking-[0.18em] text-sidebar-muted uppercase">Parfüm ERP</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SidebarNav({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
+  const { can } = useAuth()
+  const sections = visibleSections(can)
+  return (
+    <nav className="space-y-5 px-3 py-4" aria-label="Ana menü">
+      {sections.map((section, index) => (
+        <div key={section.title ?? index}>
+          {section.title && !collapsed && (
+            <div className="mb-1.5 px-2.5 text-[10.5px] font-semibold tracking-[0.14em] text-sidebar-muted uppercase">{section.title}</div>
+          )}
+          {section.title && collapsed && <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border" />}
+          <ul className="space-y-0.5">
+            {section.items.map((item) => (
+              <li key={item.to}>
+                <SidebarLink item={item} collapsed={collapsed} onNavigate={onNavigate} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  )
+}
+
+function SidebarLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed?: boolean; onNavigate?: () => void }) {
+  const link = (
+    <NavLink
+      to={item.to}
+      end={item.end}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        cn(
+          'group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[0.85rem] text-sidebar-foreground/75 transition-colors',
+          'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+          collapsed && 'justify-center px-0',
+          isActive && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
+        )
+      }
+    >
+      {({ isActive }) => (
+        <>
+          {isActive && <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-full bg-sidebar-primary" />}
+          <item.icon className={cn('size-[1.05rem] shrink-0', isActive ? 'text-sidebar-primary' : 'text-sidebar-muted group-hover:text-sidebar-foreground')} />
+          {!collapsed && <span className="truncate">{item.label}</span>}
+          {!collapsed && item.shortcut && (
+            <kbd className="ml-auto rounded border border-sidebar-border px-1 text-[10px] text-sidebar-muted">{item.shortcut}</kbd>
+          )}
+        </>
+      )}
+    </NavLink>
+  )
+  if (!collapsed) return link
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      <TooltipContent side="right">{item.label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+const severityDot: Record<AlertSeverity, string> = {
+  critical: 'bg-danger', warning: 'bg-warning', info: 'bg-info', success: 'bg-success',
+}
+
+function AlertsButton() {
+  const { can } = useAuth()
+  const navigate = useNavigate()
+  const enabled = can(P.DashboardView)
+  const { data } = useQuery({ queryKey: [keys.alerts], queryFn: dashboardApi.alerts, enabled, staleTime: 60_000 })
+  const important = (data ?? []).filter((a) => a.severity === 'critical' || a.severity === 'warning')
+  if (!enabled) return null
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon" className="relative" aria-label="Uyarılar">
+          <Bell />
+          {important.length > 0 && (
+            <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white tabular">
+              {important.length > 9 ? '9+' : important.length}
+            </span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[min(92vw,380px)] p-0">
+        <div className="flex items-center justify-between border-b px-4 py-3">
+          <span className="text-sm font-semibold">Akıllı uyarılar</span>
+          <span className="text-xs text-muted-foreground">{data?.length ?? 0} uyarı</span>
+        </div>
+        <ScrollArea className="max-h-[60vh]">
+          {(data ?? []).length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">Şu an dikkat gerektiren bir durum yok.</p>
+          ) : (
+            <ul className="divide-y">
+              {data!.slice(0, 20).map((alert) => (
+                <li key={alert.key}>
+                  <button
+                    type="button"
+                    className="flex w-full gap-3 px-4 py-3 text-left hover:bg-muted/60"
+                    onClick={() => alert.link && navigate(alert.link)}
+                  >
+                    <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', severityDot[alert.severity])} />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">
+                        {alert.title}
+                        {alert.isForecast && <span className="ml-1.5 text-[10px] font-normal text-muted-foreground uppercase">tahmin</span>}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">{alert.message}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ScrollArea>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function ThemeMenuItems() {
+  const { theme, setTheme } = useTheme()
+  const options = [
+    { value: 'light', label: 'Açık', icon: Sun },
+    { value: 'dark', label: 'Koyu', icon: Moon },
+    { value: 'system', label: 'Sistem', icon: Monitor },
+  ]
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel className="text-xs text-muted-foreground">Tema</DropdownMenuLabel>
+      {options.map((o) => (
+        <DropdownMenuItem key={o.value} onSelect={() => setTheme(o.value)}>
+          <o.icon /> {o.label}
+          {theme === o.value && <span className="ml-auto size-1.5 rounded-full bg-gold" />}
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuGroup>
+  )
+}
+
+function QuickCreate() {
+  const { can } = useAuth()
+  const navigate = useNavigate()
+  const actions = [
+    { label: 'Perakende satış (POS)', to: '/pos', perm: [P.PosUse], shortcut: 'F1' },
+    { label: 'Toptan sipariş', to: '/orders/new', perm: [P.WholesaleManage] },
+    { label: 'Üretim emri', to: '/production/orders?new=1', perm: [P.ProductionManage] },
+    { label: 'Tahsilat', to: '/finance/collections?new=1', perm: [P.PaymentsManage] },
+    { label: 'Satın alma / mal kabul', to: '/purchasing?new=1', perm: [P.PurchasingManage] },
+    { label: 'Fire / transfer kaydı', to: '/stock/documents?new=1', perm: [P.StockManage] },
+    { label: 'Yeni parfüm', to: '/products/new', perm: [P.ProductsManage] },
+  ].filter((a) => can(...a.perm))
+  if (actions.length === 0) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="sm" className="hidden sm:inline-flex">
+          <Plus /> Yeni
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="text-xs text-muted-foreground">Hızlı işlem</DropdownMenuLabel>
+        {actions.map((a) => (
+          <DropdownMenuItem key={a.to} onSelect={() => navigate(a.to)}>
+            {a.label}
+            {a.shortcut && <DropdownMenuShortcut>{a.shortcut}</DropdownMenuShortcut>}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function UserMenu() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  if (!user) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-9 gap-2 px-1.5 sm:px-2" aria-label="Kullanıcı menüsü">
+          <Avatar className="size-7">
+            <AvatarFallback className="bg-primary text-[11px] font-semibold text-primary-foreground">{initials(user.fullName)}</AvatarFallback>
+          </Avatar>
+          <span className="hidden max-w-36 truncate text-sm font-medium lg:block">{user.fullName}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel>
+          <div className="truncate text-sm">{user.fullName}</div>
+          <div className="truncate text-xs font-normal text-muted-foreground">{user.email}</div>
+          <div className="mt-1 text-xs font-normal text-gold">{user.roleNames.join(', ')}</div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => navigate('/profile')}>
+          <KeyRound /> Şifre değiştir
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <ThemeMenuItems />
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={() => void logout()}>
+          <LogOut /> Çıkış yap
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+const mobilePreferred = ['/dashboard', '/pos', '/orders', '/stock', '/sales/retail', '/production/orders', '/customers/wholesale']
+
+function MobileBottomNav({ onMenu }: { onMenu: () => void }) {
+  const { can } = useAuth()
+  const items = mobilePreferred
+    .map((to) => allNavItems.find((i) => i.to === to)!)
+    .filter((i) => !i.permissions || can(...i.permissions))
+    .slice(0, 4)
+  return (
+    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur md:hidden no-print" aria-label="Alt menü">
+      <ul className="grid grid-cols-5">
+        {items.map((item) => (
+          <li key={item.to}>
+            <NavLink
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) => cn('flex h-14 flex-col items-center justify-center gap-0.5 text-[10.5px] text-muted-foreground', isActive && 'text-foreground')}
+            >
+              {({ isActive }) => (
+                <>
+                  <item.icon className={cn('size-5', isActive && 'text-gold')} />
+                  <span className="max-w-full truncate px-1">{item.label === 'Perakende Satışlar' ? 'Satışlar' : item.label}</span>
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+        <li>
+          <button type="button" onClick={onMenu} className="flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[10.5px] text-muted-foreground">
+            <LayoutGrid className="size-5" />
+            Menü
+          </button>
+        </li>
+      </ul>
+    </nav>
+  )
+}
+
+/** Uygulama kabuğu: kenar çubuğu + üst çubuk + içerik + mobil alt menü + global arama/kısayollar. */
+export function AppShell({ children }: { children?: ReactNode }) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { can } = useAuth()
+  const isDesktop = useMediaQuery('(min-width: 1280px)')
+  const isTablet = useMediaQuery('(min-width: 768px)')
+  const [collapsedPref, setCollapsedPref] = useLocalStorage('perp.sidebarCollapsed', false)
+  const collapsed = isTablet && (!isDesktop || collapsedPref)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [palette, setPalette] = useState<{ open: boolean; scope: PaletteScope }>({ open: false, scope: 'all' })
+  const { data: settings } = useQuery({ queryKey: [keys.publicSettings], queryFn: settingsApi.public, staleTime: 5 * 60_000 })
+  const isPos = location.pathname.startsWith('/pos')
+
+  useHotkey('ctrl+k', () => setPalette({ open: true, scope: 'all' }))
+  useHotkey('F1', () => can(P.PosUse) && navigate('/pos'))
+  useHotkey('F2', () => setPalette({ open: true, scope: 'product' }))
+  useHotkey('F3', () => setPalette({ open: true, scope: 'customer' }))
+
+  return (
+    <div className="min-h-svh bg-background">
+      {/* Masaüstü / tablet kenar çubuğu */}
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-30 hidden flex-col bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex no-print',
+          collapsed ? 'w-[68px]' : 'w-64',
+        )}
+      >
+        <div className={cn('flex h-16 items-center border-b border-sidebar-border', collapsed ? 'justify-center' : 'px-4')}>
+          <Link to="/" aria-label="Ana sayfa"><BrandMark collapsed={collapsed} name={settings?.companyName} /></Link>
+        </div>
+        <ScrollArea className="flex-1">
+          <SidebarNav collapsed={collapsed} />
+        </ScrollArea>
+        {isDesktop && (
+          <button
+            type="button"
+            onClick={() => setCollapsedPref(!collapsedPref)}
+            className="flex h-11 items-center justify-center gap-2 border-t border-sidebar-border text-xs text-sidebar-muted hover:text-sidebar-foreground"
+          >
+            {collapsed ? <ChevronsRight className="size-4" /> : <><ChevronsLeft className="size-4" /> Menüyü daralt</>}
+          </button>
+        )}
+      </aside>
+
+      {/* Mobil çekmece menü */}
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetContent side="left" className="w-[82vw] max-w-80 border-none bg-sidebar p-0 text-sidebar-foreground">
+          <SheetTitle className="sr-only">Menü</SheetTitle>
+          <div className="flex h-16 items-center border-b border-sidebar-border px-4">
+            <BrandMark name={settings?.companyName} />
+          </div>
+          <ScrollArea className="h-[calc(100svh-4rem)]">
+            <SidebarNav onNavigate={() => setMobileOpen(false)} />
+          </ScrollArea>
+        </SheetContent>
+      </Sheet>
+
+      <div className={cn('flex min-h-svh flex-col transition-[padding] duration-200', collapsed ? 'md:pl-[68px]' : 'md:pl-64')}>
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur sm:px-6 no-print">
+          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMobileOpen(true)} aria-label="Menüyü aç">
+            <Menu />
+          </Button>
+          <button
+            type="button"
+            onClick={() => setPalette({ open: true, scope: 'all' })}
+            className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground shadow-soft transition-colors hover:border-foreground/20 sm:max-w-md"
+          >
+            <Search className="size-4 shrink-0" />
+            <span className="truncate">Ürün, barkod, müşteri, sipariş ara…</span>
+            <kbd className="ml-auto hidden rounded border bg-muted px-1.5 text-[10px] font-medium sm:inline">Ctrl K</kbd>
+          </button>
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <QuickCreate />
+            <AlertsButton />
+            <UserMenu />
+          </div>
+        </header>
+
+        <main className={cn('flex-1 px-4 py-6 sm:px-6 lg:px-8', isPos ? 'pb-6' : 'pb-24 md:pb-8')}>
+          <Suspense fallback={<PageSkeleton />}>{children ?? <Outlet />}</Suspense>
+        </main>
+      </div>
+
+      {!isPos && <MobileBottomNav onMenu={() => setMobileOpen(true)} />}
+      <CommandPalette open={palette.open} scope={palette.scope} onOpenChange={(open) => setPalette((p) => ({ ...p, open }))} />
+    </div>
+  )
+}

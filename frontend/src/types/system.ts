@@ -1,0 +1,105 @@
+import type { AuditAction, DatePreset, IsoDate, IsoDateTime, PageQuery, SaleChannel, WholesaleOrderStatus } from './common'
+
+// ---------------- Oturum ----------------
+
+export interface AuthUser {
+  id: number; fullName: string; email: string; roles: string[]; roleNames: string[]; permissions: string[]; mustChangePassword: boolean
+}
+export interface AuthResult { accessToken: string; expiresAt: IsoDateTime; user: AuthUser }
+
+// ---------------- Dashboard ----------------
+
+export type KpiKey =
+  | 'revenue' | 'grossProfit' | 'salesCount' | 'wholesaleRevenue' | 'retailRevenue' | 'averageBasket' | 'stockValue' | 'criticalStock'
+  | 'pendingReceivables'
+
+export interface Kpi { key: KpiKey; value: number; previous: number | null; changePercent: number | null; hint: string | null }
+export interface TrendPoint { date: string; retail: number; wholesale: number; total: number; profit: number | null; count: number }
+export interface ChannelSplit { channel: SaleChannel; revenue: number; count: number; profit: number | null }
+export interface TopProductRow { productVariantId: number; productId: number; name: string; quantity: number; revenue: number; profit: number | null; marginPercent: number | null }
+export interface ProductionPoint { date: string; quantity: number; batchCount: number }
+export interface RecentSaleRow { id: number; saleNo: string; channel: SaleChannel; saleDate: IsoDateTime; customerName: string; grandTotal: number; remaining: number }
+export interface CriticalStockRow { kind: 'product' | 'material'; itemId: number; productId: number | null; name: string; quantity: number; minStock: number; unit: string; daysOfCover: number | null }
+export interface DueRow { saleId: number; saleNo: string; customerId: number; customerName: string; dueDate: IsoDate; remaining: number; daysLeft: number }
+export interface PendingOrderRow {
+  id: number; orderNo: string; customerName: string; status: WholesaleOrderStatus; orderDate: IsoDateTime; requestedDeliveryDate: IsoDate | null
+  grandTotal: number; quantity: number
+}
+export interface MonthlyTarget { target: number; achieved: number; percent: number; daysLeft: number; projected: number | null }
+
+export type AlertSeverity = 'critical' | 'warning' | 'info' | 'success'
+export interface Alert { key: string; severity: AlertSeverity; category: 'stock' | 'finance' | 'sales' | 'production'; title: string; message: string; isForecast: boolean; link: string | null }
+
+export interface Dashboard {
+  from: IsoDate; to: IsoDate; previousFrom: IsoDate; previousTo: IsoDate; trendFrom: IsoDate; trendTo: IsoDate; granularity: 'day' | 'month'; kpis: Kpi[]
+  monthlyTarget: MonthlyTarget | null; salesTrend: TrendPoint[]; channelSplit: ChannelSplit[]; topProducts: TopProductRow[]
+  topProfitProducts: TopProductRow[]; production: ProductionPoint[]; recentSales: RecentSaleRow[]; criticalStocks: CriticalStockRow[]
+  upcomingDues: DueRow[]; pendingOrders: PendingOrderRow[]; alerts: Alert[]
+}
+
+export interface DashboardQuery { preset: DatePreset; from?: IsoDate; to?: IsoDate }
+
+// ---------------- Raporlar ----------------
+
+export type ReportColumnType = 'Text' | 'Number' | 'Money' | 'Percent' | 'Date' | 'DateTime'
+export interface ReportColumn { key: string; header: string; type: ReportColumnType; sum: boolean }
+export interface ReportChartPoint { label: string; value: number; value2: number | null }
+export interface ReportTable {
+  key: string; title: string; subtitle: string | null; columns: ReportColumn[]; rows: Record<string, unknown>[]
+  totals: Record<string, unknown> | null; chart: ReportChartPoint[] | null; notes: string[] | null
+}
+export interface ReportDefinition { key: string; title: string; group: string; description: string; filters: string[]; requiresFinancial: boolean }
+export interface ReportQuery {
+  preset?: DatePreset; from?: IsoDate; to?: IsoDate; groupBy?: 'day' | 'week' | 'month' | 'year'; channel?: SaleChannel; categoryId?: number
+  customerId?: number; productVariantId?: number; supplierId?: number
+}
+
+// ---------------- Arama / Asistan ----------------
+
+export interface SearchHit { type: string; id: number; title: string; subtitle: string | null; url: string; badge: string | null }
+export interface SearchGroup { type: string; label: string; hits: SearchHit[] }
+
+export interface ToolTable { columns: string[]; rows: string[][] }
+export interface AssistantAnswer {
+  answer: string; engine: string; intent: string | null; tables: ToolTable[]; sources: string[]; link: string | null; suggestions: string[]
+}
+export interface AssistantInfo { engine: string; languageModelConfigured: boolean; examples: string[] }
+
+// ---------------- Ayarlar ----------------
+
+export interface PublicSettings {
+  companyName: string; companyLogoUrl: string | null; currency: string; vatRates: number[]; defaultVatRate: number; posWarehouseId: number | null
+  posReceiptFooter: string | null; posDefaultPaymentMethod: string; posPrintReceipt: boolean; defaultCaseSize: number; theme: 'system' | 'light' | 'dark'
+  companyPhone: string | null; companyAddress: string | null; companyTaxOffice: string | null; companyTaxNumber: string | null; companyLegalName: string | null
+}
+
+export interface SystemSettings {
+  companyName: string; companyLegalName: string | null; companyLogoUrl: string | null; companyPhone: string | null; companyEmail: string | null
+  companyAddress: string | null; companyTaxOffice: string | null; companyTaxNumber: string | null; companyWebsite: string | null
+  currency: string; vatRates: string; defaultVatRate: number; defaultRetailPriceListId: number | null; defaultWholesalePriceListId: number | null
+  criticalDaysThreshold: number; forecastWindowDays: number; expiryWarningDays: number; productShelfLifeMonths: number; dueSoonDays: number
+  cashAccountForCash: number | null; cashAccountForCard: number | null; cashAccountForTransfer: number | null; posWarehouseId: number | null
+  posReceiptFooter: string | null; posDefaultPaymentMethod: string; posPrintReceipt: boolean; wholesaleWarehouseId: number | null
+  wholesalePaymentTermDays: number; defaultCaseSize: number; productionSourceWarehouseId: number | null; productionTargetWarehouseId: number | null
+  purchasingWarehouseId: number | null; barcodePrefix: string; monthlySalesTarget: number; theme: 'system' | 'light' | 'dark'
+}
+
+export interface IntegrationLog { id: number; createdAt: IsoDateTime; provider: string; operation: string; reference: string | null; isSandbox: boolean; success: boolean; summary: string | null }
+
+// ---------------- Kullanıcılar / roller / denetim ----------------
+
+export interface User {
+  id: number; email: string; fullName: string; phone: string | null; isActive: boolean; mustChangePassword: boolean; isSeedUser: boolean
+  lastLoginAt: IsoDateTime | null; createdAt: IsoDateTime; roleIds: number[]; roleNames: string[]; isLocked: boolean
+}
+export interface UserInput { email: string; fullName: string; phone?: string | null; isActive: boolean; roleIds: number[]; password?: string | null }
+export interface Role { id: number; name: string; displayName: string; description: string | null; isSystem: boolean; userCount: number; permissions: string[] }
+export interface RoleInput { displayName: string; description?: string | null; permissions: string[] }
+export interface PermissionInfo { code: string; group: string; description: string }
+export interface PermissionGroup { group: string; permissions: PermissionInfo[] }
+
+export interface AuditLog {
+  id: number; createdAt: IsoDateTime; userId: number | null; userName: string | null; action: AuditAction; entityType: string | null
+  entityId: string | null; description: string; oldValues: string | null; newValues: string | null; ipAddress: string | null
+}
+export interface AuditQuery extends PageQuery { userId?: number; action?: AuditAction; entityType?: string; from?: IsoDate; to?: IsoDate }
