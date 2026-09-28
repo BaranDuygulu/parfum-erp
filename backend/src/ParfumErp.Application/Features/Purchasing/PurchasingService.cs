@@ -49,7 +49,7 @@ public sealed record ReceiptDetailDto(int Id, string ReceiptNo, int? PurchaseOrd
     string? Notes, string? CreatedBy, IReadOnlyList<ReceiptItemDto> Items);
 
 public sealed record ReceiptListItemDto(int Id, string ReceiptNo, DateTime ReceiptDate, int SupplierId, string SupplierName, string? OrderNo,
-    string? SupplierInvoiceNo, int ItemCount, decimal GrandTotal, DateOnly? DueDate, string Materials);
+    string? SupplierInvoiceNo, int ItemCount, decimal GrandTotal, DateOnly? DueDate, string Materials, int? PurchaseOrderId = null);
 
 /// <summary>Satın alma önerisi: minimum stoğun altında veya tahmini stok süresi kısa olan malzemeler.</summary>
 public sealed record PurchaseSuggestionDto(int MaterialId, string Code, string Name, MaterialType Type, UnitOfMeasure Unit, decimal Stock,
@@ -420,13 +420,12 @@ public sealed class PurchasingService(
                     .FirstOrDefaultAsync(x => x.Id == id, ct)
                 ?? throw NotFoundException.For("Satın alma siparişi", id);
         var createdBy = await db.Users.Where(u => u.Id == o.CreatedById).Select(u => u.FullName).FirstOrDefaultAsync(ct);
-        var showCost = user.CanSeeCosts();
         return new PurchaseOrderDetailDto(o.Id, o.OrderNo, o.SupplierId, o.Supplier.CompanyName, o.WarehouseId, o.Warehouse.Name, o.Status,
             o.OrderDate, o.ExpectedDate, o.NetTotal, o.VatTotal, o.GrandTotal, o.Notes, createdBy,
             o.Status is PurchaseOrderStatus.Draft or PurchaseOrderStatus.Ordered && o.Receipts.Count == 0,
             o.Status is PurchaseOrderStatus.Ordered or PurchaseOrderStatus.PartiallyReceived or PurchaseOrderStatus.Draft,
             o.Items.Select(i => new PurchaseOrderItemDto(i.Id, i.MaterialId, i.Material.Code, i.Material.Name, i.Material.Unit, i.Quantity,
-                showCost ? i.UnitPrice : 0, i.VatRate, i.NetAmount, i.VatAmount, i.LineTotal, i.ReceivedQuantity,
+                i.UnitPrice, i.VatRate, i.NetAmount, i.VatAmount, i.LineTotal, i.ReceivedQuantity,
                 Math.Max(0, i.Quantity - i.ReceivedQuantity), i.Material.ShelfLifeDays)).ToList(),
             o.Receipts.OrderBy(r => r.ReceiptDate).Select(r => new ReceiptSummaryDto(r.Id, r.ReceiptNo, r.ReceiptDate, r.SupplierInvoiceNo,
                 r.GrandTotal)).ToList());
@@ -468,13 +467,13 @@ public sealed class PurchasingService(
             .Select(r => new
             {
                 r.Id, r.ReceiptNo, r.ReceiptDate, r.SupplierId, Supplier = r.Supplier.CompanyName,
-                OrderNo = r.PurchaseOrder != null ? r.PurchaseOrder.OrderNo : null, r.SupplierInvoiceNo, Count = r.Items.Count,
+                OrderNo = r.PurchaseOrder != null ? r.PurchaseOrder.OrderNo : null, r.PurchaseOrderId, r.SupplierInvoiceNo, Count = r.Items.Count,
                 r.GrandTotal, r.DueDate, Materials = r.Items.OrderBy(i => i.Id).Select(i => i.Material.Name).Take(3).ToList(),
             })
             .ToPagedAsync(query, ct);
         return new PagedResult<ReceiptListItemDto>(page.Items.Select(r => new ReceiptListItemDto(r.Id, r.ReceiptNo, r.ReceiptDate, r.SupplierId,
                 r.Supplier, r.OrderNo, r.SupplierInvoiceNo, r.Count, r.GrandTotal, r.DueDate,
-                string.Join(", ", r.Materials) + (r.Count > 3 ? $" +{r.Count - 3}" : ""))).ToList(),
+                string.Join(", ", r.Materials) + (r.Count > 3 ? $" +{r.Count - 3}" : ""), r.PurchaseOrderId)).ToList(),
             page.TotalCount, page.Page, page.PageSize);
     }
 
@@ -486,11 +485,10 @@ public sealed class PurchasingService(
                     .FirstOrDefaultAsync(x => x.Id == id, ct)
                 ?? throw NotFoundException.For("Mal kabul", id);
         var createdBy = await db.Users.Where(u => u.Id == r.CreatedById).Select(u => u.FullName).FirstOrDefaultAsync(ct);
-        var showCost = user.CanSeeCosts();
         return new ReceiptDetailDto(r.Id, r.ReceiptNo, r.PurchaseOrderId, r.PurchaseOrder?.OrderNo, r.SupplierId, r.Supplier.CompanyName,
             r.Warehouse.Name, r.ReceiptDate, r.SupplierInvoiceNo, r.DueDate, r.NetTotal, r.VatTotal, r.GrandTotal, r.Notes, createdBy,
             r.Items.Select(i => new ReceiptItemDto(i.Id, i.MaterialId, i.Material.Code, i.Material.Name, i.Material.Unit, i.Quantity,
-                showCost ? i.UnitPrice : 0, i.VatRate, i.LineTotal, i.LotNo, i.ExpiryDate)).ToList());
+                i.UnitPrice, i.VatRate, i.LineTotal, i.LotNo, i.ExpiryDate)).ToList());
     }
 
     public async Task<IReadOnlyList<PurchaseSuggestionDto>> SuggestionsAsync(CancellationToken ct)
@@ -539,7 +537,7 @@ public sealed class PurchasingService(
                 ? $"Minimum stoğun altında ({m.Stock:0.##}/{m.MinStock:0.##})"
                 : $"Tahmini {cover:0} günlük stok kaldı (geçmiş tüketim hızına göre)";
             result.Add(new PurchaseSuggestionDto(m.Id, m.Code, m.Name, m.Type, m.Unit, m.Stock, m.MinStock, avg > 0 ? avg : null, cover,
-                suggested, m.DefaultSupplierId, m.Supplier, user.Cost(m.LastPurchasePrice), reason));
+                suggested, m.DefaultSupplierId, m.Supplier, m.LastPurchasePrice, reason));
         }
 
         return result.OrderBy(r => r.DaysOfCover ?? 0).ThenBy(r => r.Name).ToList();

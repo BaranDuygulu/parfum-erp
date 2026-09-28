@@ -71,6 +71,7 @@ export interface PublicSettings {
   companyName: string; companyLogoUrl: string | null; currency: string; vatRates: number[]; defaultVatRate: number; posWarehouseId: number | null
   posReceiptFooter: string | null; posDefaultPaymentMethod: string; posPrintReceipt: boolean; defaultCaseSize: number; theme: 'system' | 'light' | 'dark'
   companyPhone: string | null; companyAddress: string | null; companyTaxOffice: string | null; companyTaxNumber: string | null; companyLegalName: string | null
+  expiryWarningDays: number; productShelfLifeMonths: number; dueSoonDays: number
 }
 
 export interface SystemSettings {

@@ -74,6 +74,8 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 "Kayıt aynı anda başka bir işlemle değişti. Lütfen sayfayı yenileyip tekrar deneyin.", "concurrency", []),
             DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } => (409,
                 "Bu değer başka bir kayıtta zaten kullanılıyor (tekrarlanan SKU, barkod, kod veya e-posta).", "duplicate", []),
+            DbUpdateException { InnerException: SqlException { Number: 2628 or 8152 } } => (400,
+                "Girilen metinlerden biri izin verilen uzunluğu aşıyor. Lütfen kısaltıp tekrar deneyin.", "too_long", []),
             DbUpdateException { InnerException: SqlException { Number: 547 } } => (409,
                 "Bu kayıt başka kayıtlarla ilişkili olduğu için işlem yapılamadı.", "constraint", []),
             BadHttpRequestException => (400, "İstek okunamadı. Girilen bilgileri kontrol edin.", "bad_request", []),

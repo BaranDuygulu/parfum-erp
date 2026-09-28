@@ -124,6 +124,8 @@ app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(uploadsRoot),
     RequestPath = "/uploads",
+    // Yüklenen dosyalar tarayıcıda içerik türü tahminiyle çalıştırılmasın.
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff",
 });
 
 // Üretimde ön yüz derlemesi wwwroot'a konursa API tek başına da servis edebilir.

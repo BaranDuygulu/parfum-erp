@@ -266,6 +266,7 @@ public sealed class StockService(
             .Select(m => new
             {
                 m.Id, m.CreatedAt, IsVariant = m.ProductVariantId != null, ItemId = m.ProductVariantId ?? m.MaterialId ?? 0,
+                ProductId = m.ProductVariant != null ? (int?)m.ProductVariant.ProductId : null,
                 Name = m.ProductVariant != null ? m.ProductVariant.Product.Name + " " + m.ProductVariant.Name : m.Material!.Name,
                 Code = m.ProductVariant != null ? m.ProductVariant.Sku : m.Material!.Code,
                 Unit = m.Material != null ? m.Material.Unit : UnitOfMeasure.Piece,
@@ -278,7 +279,7 @@ public sealed class StockService(
         return new PagedResult<StockMovementDto>(page.Items.Select(m => new StockMovementDto(m.Id, m.CreatedAt, m.IsVariant ? "product" : "material",
             m.ItemId, m.Name, m.Code, m.Unit, m.WarehouseId, m.Warehouse, m.Type, m.Quantity, m.QuantityBefore, m.QuantityAfter,
             showCost ? m.UnitCost : null, showCost ? m.TotalCost : null, m.LotNo, m.SourceType, m.SourceId, m.DocumentNo, m.Note,
-            m.CreatedBy)).ToList(), page.TotalCount, page.Page, page.PageSize);
+            m.CreatedBy, m.ProductId)).ToList(), page.TotalCount, page.Page, page.PageSize);
     }
 
     // ---------------- Lotlar ----------------
@@ -394,7 +395,7 @@ public sealed class StockService(
                         var exit = await inventory.IssueAsync(new StockExit(item, doc.WarehouseId, line.Quantity, type, DocumentSourceType, doc.Id,
                             doc.DocumentNo, note, line.LotId, AllowExpired: input.Type == StockDocumentType.Waste), token);
                         cost = exit.TotalCost;
-                        lotNo = string.Join(", ", exit.Allocations.Select(a => a.LotNo).Distinct());
+                        lotNo = LotSummary(exit.Allocations.Select(a => a.LotNo));
                         break;
                     }
                     case StockDocumentType.Transfer:
@@ -402,7 +403,7 @@ public sealed class StockService(
                         var exit = await inventory.TransferAsync(item, doc.WarehouseId, doc.TargetWarehouseId!.Value, line.Quantity, DocumentSourceType,
                             doc.Id, doc.DocumentNo, note, token);
                         cost = exit.TotalCost;
-                        lotNo = string.Join(", ", exit.Allocations.Select(a => a.LotNo).Distinct());
+                        lotNo = LotSummary(exit.Allocations.Select(a => a.LotNo));
                         break;
                     }
                     case StockDocumentType.Adjustment when line.Quantity < 0:
@@ -410,7 +411,7 @@ public sealed class StockService(
                         var exit = await inventory.IssueAsync(new StockExit(item, doc.WarehouseId, -line.Quantity, StockMovementType.AdjustmentOut,
                             DocumentSourceType, doc.Id, doc.DocumentNo, note, line.LotId, AllowExpired: true), token);
                         cost = -exit.TotalCost;
-                        lotNo = string.Join(", ", exit.Allocations.Select(a => a.LotNo).Distinct());
+                        lotNo = LotSummary(exit.Allocations.Select(a => a.LotNo));
                         break;
                     }
                     default:
@@ -514,5 +515,37 @@ public sealed class StockService(
                 l.ProductVariantId ?? l.MaterialId ?? 0,
                 l.ProductVariant != null ? $"{l.ProductVariant.Product.Name} {l.ProductVariant.Name}" : l.Material!.Name,
                 l.Material?.Unit ?? UnitOfMeasure.Piece, l.Quantity, showCost ? l.UnitCost : null, showCost ? l.TotalCost : null, l.LotNo)).ToList());
+    }
+
+    /// <summary>Belge satırında gösterilecek lot özeti; alan 60 karakterle sınırlı olduğu için çok lotta "L1, L2 +3 lot" biçimine kısaltılır.</summary>
+    public static string? LotSummary(IEnumerable<string> lotNos)
+    {
+        var lots = lotNos.Where(l => !string.IsNullOrWhiteSpace(l)).Distinct().ToList();
+        if (lots.Count == 0)
+        {
+            return null;
+        }
+
+        const int max = 60;
+        var shown = new List<string>();
+        foreach (var lot in lots)
+        {
+            var rest = lots.Count - shown.Count - 1;
+            var candidate = string.Join(", ", shown.Append(lot)) + (rest > 0 ? $" +{rest} lot" : "");
+            if (candidate.Length > max)
+            {
+                break;
+            }
+
+            shown.Add(lot);
+        }
+
+        if (shown.Count == 0)
+        {
+            return lots[0].Length <= max ? lots[0] : lots[0][..max];
+        }
+
+        var remaining = lots.Count - shown.Count;
+        return string.Join(", ", shown) + (remaining > 0 ? $" +{remaining} lot" : "");
     }
 }

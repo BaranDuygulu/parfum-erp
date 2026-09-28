@@ -74,30 +74,55 @@ public sealed class AuditTrail(AppDbContext db, ICurrentUser currentUser, TimePr
     }
 }
 
-/// <summary>Yüklenen dosyaları sunucu diskinde saklar (docker'da kalıcı birime bağlanır).</summary>
+/// <summary>
+/// Yüklenen dosyaları sunucu diskinde saklar (docker'da kalıcı birime bağlanır). Yalnız PNG/JPG/WEBP kabul edilir ve
+/// dosya imzası (ilk baytlar) uzantıyla eşleşmelidir: SVG/HTML gibi betik taşıyabilecek içerik güvenlik nedeniyle reddedilir.
+/// </summary>
 public sealed class LocalFileStorage(string rootPath) : IFileStorage
 {
-    private static readonly HashSet<string> AllowedExtensions = [".png", ".jpg", ".jpeg", ".webp", ".svg"];
+    public const long MaxBytes = 5 * 1024 * 1024;
+    private static readonly HashSet<string> AllowedExtensions = [".png", ".jpg", ".jpeg", ".webp"];
 
     public async Task<string> SaveAsync(Stream content, string fileName, string folder, CancellationToken cancellationToken = default)
     {
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
         if (!AllowedExtensions.Contains(ext))
         {
-            throw new Domain.Common.BusinessRuleException("Yalnızca PNG, JPG, WEBP veya SVG görseller yüklenebilir.");
+            throw new Domain.Common.BusinessRuleException("Yalnızca PNG, JPG veya WEBP görseller yüklenebilir.");
+        }
+
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, cancellationToken);
+        if (buffer.Length > MaxBytes)
+        {
+            throw new Domain.Common.BusinessRuleException("Görsel en fazla 5 MB olabilir.");
+        }
+
+        if (!HasImageSignature(buffer.GetBuffer().AsSpan(0, (int)Math.Min(buffer.Length, 16)), ext))
+        {
+            throw new Domain.Common.BusinessRuleException("Dosya içeriği geçerli bir görsel değil.");
         }
 
         var safeFolder = string.Concat(folder.Where(char.IsAsciiLetterOrDigit));
         var dir = Path.Combine(rootPath, safeFolder);
         Directory.CreateDirectory(dir);
         var name = $"{Guid.NewGuid():N}{ext}";
+        buffer.Position = 0;
         await using (var file = File.Create(Path.Combine(dir, name)))
         {
-            await content.CopyToAsync(file, cancellationToken);
+            await buffer.CopyToAsync(file, cancellationToken);
         }
 
         return $"/uploads/{safeFolder}/{name}";
     }
+
+    public static bool HasImageSignature(ReadOnlySpan<byte> head, string ext) => ext switch
+    {
+        ".png" => head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+        ".jpg" or ".jpeg" => head.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]),
+        ".webp" => head.Length >= 12 && head[..4].SequenceEqual("RIFF"u8) && head[8..12].SequenceEqual("WEBP"u8),
+        _ => false,
+    };
 
     public Task DeleteAsync(string url, CancellationToken cancellationToken = default)
     {

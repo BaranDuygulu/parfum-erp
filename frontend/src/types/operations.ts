@@ -97,7 +97,7 @@ export interface StockMovement {
   id: number; createdAt: IsoDateTime; kind: StockKind; itemId: number; itemName: string; itemCode: string | null; unit: UnitOfMeasure
   warehouseId: number; warehouseName: string; type: StockMovementType; quantity: number; quantityBefore: number; quantityAfter: number
   unitCost: number | null; totalCost: number | null; lotNo: string | null; sourceType: string; sourceId: number | null; documentNo: string | null
-  note: string | null; createdBy: string | null
+  note: string | null; createdBy: string | null; productId: number | null
 }
 
 export interface MovementQuery extends PageQuery {
@@ -186,6 +186,7 @@ export interface ReceiptDetail {
 export interface ReceiptListItem {
   id: number; receiptNo: string; receiptDate: IsoDateTime; supplierId: number; supplierName: string; orderNo: string | null
   supplierInvoiceNo: string | null; itemCount: number; grandTotal: number; dueDate: IsoDate | null; materials: string
+  purchaseOrderId: number | null
 }
 
 export interface PurchaseSuggestion {

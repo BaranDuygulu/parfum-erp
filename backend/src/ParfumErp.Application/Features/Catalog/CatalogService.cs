@@ -106,6 +106,11 @@ public sealed class CatalogService(
             throw new BusinessRuleException("Bu kategoride ürünler var. Önce ürünleri başka kategoriye taşıyın.");
         }
 
+        if (await db.Categories.AnyAsync(c => c.ParentId == id && !c.IsDeleted, ct))
+        {
+            throw new BusinessRuleException("Bu kategorinin alt kategorileri var. Önce alt kategorileri silin ya da başka kategoriye taşıyın.");
+        }
+
         db.Categories.Remove(category);
         await db.SaveChangesAsync(ct);
     }

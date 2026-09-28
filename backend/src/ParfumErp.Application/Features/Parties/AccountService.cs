@@ -78,7 +78,20 @@ public sealed class AccountService(IAppDbContext db, BusinessClock clock, Settin
                                                                       s.GrandTotal - s.PaidAmount > 0 && s.DueDate < today));
         }
 
-        var page = await q.OrderByDescending(a => a.Balance)
+        // Sıralama: ad, bakiye (varsayılan: en yüksek bakiye önce), son hareket.
+        IOrderedQueryable<Domain.Parties.Account> ordered = query.SortBy switch
+        {
+            "name" => query.Desc
+                ? q.OrderByDescending(a => a.Customer != null ? a.Customer.CompanyName ?? a.Customer.FirstName + " " + a.Customer.LastName : a.Supplier!.CompanyName)
+                : q.OrderBy(a => a.Customer != null ? a.Customer.CompanyName ?? a.Customer.FirstName + " " + a.Customer.LastName : a.Supplier!.CompanyName),
+            "lastTransaction" => query.Desc
+                ? q.OrderByDescending(a => a.Transactions.Max(t => (DateTime?)t.TransactionDate))
+                : q.OrderBy(a => a.Transactions.Max(t => (DateTime?)t.TransactionDate)),
+            "balance" when !query.Desc => q.OrderBy(a => a.Balance),
+            _ => q.OrderByDescending(a => a.Balance),
+        };
+
+        var page = await ordered.ThenBy(a => a.Id)
             .Select(a => new
             {
                 a.Id, a.Type,
@@ -180,7 +193,7 @@ public sealed class AccountService(IAppDbContext db, BusinessClock clock, Settin
                 t.Account.Customer != null
                     ? t.Account.Customer.CompanyName ?? t.Account.Customer.FirstName + " " + t.Account.Customer.LastName
                     : t.Account.Supplier!.CompanyName,
-                t.Type, t.DocumentNo, t.Description, t.Debit, t.Credit, t.BalanceAfter, t.DueDate))
+                t.Type, t.DocumentNo, t.Description, t.Debit, t.Credit, t.BalanceAfter, t.DueDate, t.SourceType, t.SourceId))
             .ToPagedAsync(query, ct);
     }
 }

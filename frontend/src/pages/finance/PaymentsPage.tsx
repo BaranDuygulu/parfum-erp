@@ -1,13 +1,8 @@
-import { PageHeader } from '@/components/data/layout-blocks'
-import { EmptyState } from '@/components/data/states'
+import { usePageTitle } from '@/hooks'
+import { PaymentsListView } from './components/PaymentsListView'
 
-// GEÇİCİ: bu sayfa geliştirme aşamasında.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export default function PaymentsPage(_props: Record<string, unknown>) {
-  return (
-    <div>
-      <PageHeader title="PaymentsPage" />
-      <EmptyState title="Bu sayfa hazırlanıyor." />
-    </div>
-  )
+/** /finance/payments — tedarikçilere yapılan ödemeler. ?supplierId=<id> ile tedarikçiye göre filtrelenebilir. */
+export default function PaymentsPage() {
+  usePageTitle('Tedarikçi ödemeleri')
+  return <PaymentsListView direction="Outgoing" />
 }

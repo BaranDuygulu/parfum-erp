@@ -1,13 +1,8 @@
-import { PageHeader } from '@/components/data/layout-blocks'
-import { EmptyState } from '@/components/data/states'
+import { usePageTitle } from '@/hooks'
+import { PaymentsListView } from './components/PaymentsListView'
 
-// GEÇİCİ: bu sayfa geliştirme aşamasında.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export default function CollectionsPage(_props: Record<string, unknown>) {
-  return (
-    <div>
-      <PageHeader title="CollectionsPage" />
-      <EmptyState title="Bu sayfa hazırlanıyor." />
-    </div>
-  )
+/** /finance/collections — müşterilerden tahsilatlar. ?customerId=<id> ile müşteriye göre filtrelenebilir. */
+export default function CollectionsPage() {
+  usePageTitle('Tahsilatlar')
+  return <PaymentsListView direction="Incoming" />
 }

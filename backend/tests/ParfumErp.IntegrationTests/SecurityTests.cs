@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Microsoft.Data.SqlClient;
 using ParfumErp.Application.Features.Materials;
 using ParfumErp.Domain.Enums;
@@ -135,7 +136,41 @@ public sealed class SecurityTests(ErpFactory factory)
         Assert.Contains("bulunamadı", body.Str("title"));
     }
 
-    private Task<ApiClient> ClientFor(string role) => role switch
+    [Theory]
+    [InlineData("logo.svg", "<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>")]
+    [InlineData("sahte.png", "<html><script>alert(1)</script></html>")]
+    public async Task Image_upload_rejects_scriptable_or_disguised_files(string fileName, string content)
+    {
+        var admin = await factory.AdminAsync();
+        var (productId, _) = await TestData.CreateProductAsync(admin, TestData.Unique("Görsel"));
+        using var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(content)), "file", fileName);
+
+        var response = await admin.Http.PostAsync($"/api/products/{productId}/image", form);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Image_upload_accepts_real_png()
+    {
+        var admin = await factory.AdminAsync();
+        var (productId, _) = await TestData.CreateProductAsync(admin, TestData.Unique("Görsel"));
+        // 1×1 piksel PNG
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+        using var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(png), "file", "urun.png");
+
+        var response = await admin.Http.PostAsync($"/api/products/{productId}/image", form);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var url = (await response.Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>())!["url"]!.GetValue<string>();
+        var file = await admin.Http.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+        Assert.Equal("nosniff", file.Headers.GetValues("X-Content-Type-Options").Single());
+    }
+
+        private Task<ApiClient> ClientFor(string role) => role switch
     {
         "cashier" => factory.CashierAsync(),
         "warehouse" => factory.WarehouseAsync(),

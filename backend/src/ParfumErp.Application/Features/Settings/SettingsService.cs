@@ -26,7 +26,10 @@ public sealed record PublicSettingsDto(
     string? CompanyAddress,
     string? CompanyTaxOffice,
     string? CompanyTaxNumber,
-    string? CompanyLegalName);
+    string? CompanyLegalName,
+    int ExpiryWarningDays = 60,
+    int ProductShelfLifeMonths = 36,
+    int DueSoonDays = 7);
 
 public sealed record SystemSettingsDto(
     string CompanyName,
@@ -97,7 +100,7 @@ public sealed class SettingsService(IAppDbContext db, ICurrentUser user, Busines
         var s = await GetAsync(ct, requirePermission: false);
         return new PublicSettingsDto(s.CompanyName, s.CompanyLogoUrl, s.Currency, ParseRates(s.VatRates), s.DefaultVatRate, s.PosWarehouseId,
             s.PosReceiptFooter, s.PosDefaultPaymentMethod, s.PosPrintReceipt, s.DefaultCaseSize, s.Theme, s.CompanyPhone, s.CompanyAddress,
-            s.CompanyTaxOffice, s.CompanyTaxNumber, s.CompanyLegalName);
+            s.CompanyTaxOffice, s.CompanyTaxNumber, s.CompanyLegalName, s.ExpiryWarningDays, s.ProductShelfLifeMonths, s.DueSoonDays);
     }
 
     public Task<SystemSettingsDto> GetAsync(CancellationToken ct) => GetAsync(ct, requirePermission: true);

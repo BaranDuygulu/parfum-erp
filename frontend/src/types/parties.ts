@@ -17,7 +17,7 @@ export interface CustomerInput {
   taxOffice?: string | null; priceListId?: number | null; paymentTermDays?: number | null; creditLimit: number; notes?: string | null; isActive: boolean
 }
 
-export interface TopProduct { productVariantId: number; displayName: string; quantity: number; revenue: number }
+export interface TopProduct { productVariantId: number; displayName: string; quantity: number; revenue: number; productId: number | null }
 
 export interface OpenInvoice {
   saleId: number; saleNo: string; channel: SaleChannel; saleDate: IsoDateTime; dueDate: IsoDate | null; grandTotal: number; paidAmount: number
@@ -94,6 +94,7 @@ export interface AgingBucket { label: string; amount: number; count: number }
 export interface AccountTransactionRow {
   id: number; date: IsoDateTime; accountType: AccountType; partyId: number; partyName: string; type: AccountTransactionType
   documentNo: string | null; description: string; debit: number; credit: number; balanceAfter: number; dueDate: IsoDate | null
+  sourceType: string | null; sourceId: number | null
 }
 
 export interface AccountQuery extends PageQuery { type?: AccountType; nonZeroOnly?: boolean; overdueOnly?: boolean }

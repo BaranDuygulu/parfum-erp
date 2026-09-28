@@ -153,10 +153,10 @@ public sealed class CustomerService(
 
         var topProducts = await db.SaleItems.AsNoTracking()
             .Where(i => i.Sale.CustomerId == id && i.Sale.Status != SaleStatus.Cancelled)
-            .GroupBy(i => new { i.ProductVariantId, Name = i.ProductVariant.Product.Name + " " + i.ProductVariant.Name })
-            .Select(g => new { g.Key.ProductVariantId, g.Key.Name, Qty = g.Sum(i => i.Quantity - i.ReturnedQuantity), Revenue = g.Sum(i => i.LineTotal) })
-            .OrderByDescending(x => x.Qty).Take(5)
-            .Select(x => new TopProductDto(x.ProductVariantId, x.Name, x.Qty, x.Revenue))
+            .GroupBy(i => new { i.ProductVariantId, i.ProductVariant.ProductId, Name = i.ProductVariant.Product.Name + " " + i.ProductVariant.Name })
+            .Select(g => new { g.Key.ProductVariantId, g.Key.ProductId, g.Key.Name, Qty = g.Sum(i => i.Quantity - i.ReturnedQuantity), Revenue = g.Sum(i => i.LineTotal) })
+            .OrderByDescending(x => x.Qty).ThenBy(x => x.ProductVariantId).Take(5)
+            .Select(x => new TopProductDto(x.ProductVariantId, x.Name, x.Qty, x.Revenue, x.ProductId))
             .ToListAsync(ct);
 
         var recentSales = await sales.OrderByDescending(s => s.SaleDate).Take(10)

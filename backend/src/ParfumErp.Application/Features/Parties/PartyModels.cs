@@ -43,7 +43,7 @@ public sealed record CustomerInput(
     string? Notes,
     bool IsActive = true);
 
-public sealed record TopProductDto(int ProductVariantId, string DisplayName, decimal Quantity, decimal Revenue);
+public sealed record TopProductDto(int ProductVariantId, string DisplayName, decimal Quantity, decimal Revenue, int? ProductId = null);
 
 public sealed record OpenInvoiceDto(
     int SaleId,
@@ -220,7 +220,9 @@ public sealed record AccountTransactionRowDto(
     decimal Debit,
     decimal Credit,
     decimal BalanceAfter,
-    DateOnly? DueDate);
+    DateOnly? DueDate,
+    string? SourceType = null,
+    int? SourceId = null);
 
 public sealed class CustomerQuery : PageQuery
 {
@@ -269,6 +271,15 @@ public sealed class CustomerInputValidator : AbstractValidator<CustomerInput>
         RuleFor(x => x.PaymentTermDays).InclusiveBetween(0, 365).When(x => x.PaymentTermDays is not null)
             .WithMessage("Vade 0–365 gün arasında olmalı.");
         RuleFor(x => x.CreditLimit).GreaterThanOrEqualTo(0).WithMessage("Risk limiti negatif olamaz.");
+        RuleFor(x => x.FirstName).MaximumLength(100).WithMessage("Ad en fazla 100 karakter olabilir.");
+        RuleFor(x => x.LastName).MaximumLength(100).WithMessage("Soyad en fazla 100 karakter olabilir.");
+        RuleFor(x => x.CompanyName).MaximumLength(200).WithMessage("Firma adı en fazla 200 karakter olabilir.");
+        RuleFor(x => x.Email).MaximumLength(256);
+        RuleFor(x => x.Address).MaximumLength(500).WithMessage("Adres en fazla 500 karakter olabilir.");
+        RuleFor(x => x.City).MaximumLength(80);
+        RuleFor(x => x.District).MaximumLength(80);
+        RuleFor(x => x.TaxOffice).MaximumLength(100);
+        RuleFor(x => x.Notes).MaximumLength(2000).WithMessage("Not en fazla 2000 karakter olabilir.");
     }
 }
 
@@ -281,6 +292,13 @@ public sealed class SupplierInputValidator : AbstractValidator<SupplierInput>
         RuleFor(x => x.TaxNumber).Matches(@"^\d{10,11}$").When(x => !string.IsNullOrWhiteSpace(x.TaxNumber))
             .WithMessage("Vergi no 10, TC kimlik no 11 haneli olmalı.");
         RuleFor(x => x.PaymentTermDays).InclusiveBetween(0, 365).WithMessage("Vade 0–365 gün arasında olmalı.");
+        RuleFor(x => x.ContactName).MaximumLength(200);
+        RuleFor(x => x.Phone).MaximumLength(40);
+        RuleFor(x => x.Email).MaximumLength(256);
+        RuleFor(x => x.Address).MaximumLength(500).WithMessage("Adres en fazla 500 karakter olabilir.");
+        RuleFor(x => x.City).MaximumLength(80);
+        RuleFor(x => x.TaxOffice).MaximumLength(100);
+        RuleFor(x => x.Notes).MaximumLength(2000).WithMessage("Not en fazla 2000 karakter olabilir.");
     }
 }
 

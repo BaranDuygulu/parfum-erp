@@ -60,7 +60,8 @@ public sealed record StockMovementDto(
     int? SourceId,
     string? DocumentNo,
     string? Note,
-    string? CreatedBy);
+    string? CreatedBy,
+    int? ProductId = null);
 
 public sealed record LotDto(
     int Id,
