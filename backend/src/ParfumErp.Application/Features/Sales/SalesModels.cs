@@ -20,6 +20,11 @@ public sealed record PosSaleInput(
 
 public sealed record PosSaleResult(SaleDetailDto Sale, decimal ChangeAmount);
 
+/// <summary>POS ekranı fiyat sorgusu: seçili müşteriye göre perakende fiyatı (liste ya da etiket fiyatı).</summary>
+public sealed record PosPriceRequest(int? CustomerId, IReadOnlyList<int> VariantIds);
+
+public sealed record PosPriceDto(int ProductVariantId, decimal UnitPrice, string Source);
+
 public sealed record SaleLotDto(int StockLotId, string LotNo, decimal Quantity);
 
 public sealed record SaleItemDto(

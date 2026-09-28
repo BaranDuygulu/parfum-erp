@@ -295,16 +295,18 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const isDesktop = useMediaQuery('(min-width: 1280px)')
   const isTablet = useMediaQuery('(min-width: 768px)')
   const [collapsedPref, setCollapsedPref] = useLocalStorage('perp.sidebarCollapsed', false)
-  const collapsed = isTablet && (!isDesktop || collapsedPref)
+  const isPos = location.pathname.startsWith('/pos')
+  // POS ekranında ürün ızgarası ve sepet için yer açmak adına menü daraltılır.
+  const collapsed = isTablet && (!isDesktop || collapsedPref || isPos)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [palette, setPalette] = useState<{ open: boolean; scope: PaletteScope }>({ open: false, scope: 'all' })
   const { data: settings } = useQuery({ queryKey: [keys.publicSettings], queryFn: settingsApi.public, staleTime: 5 * 60_000 })
-  const isPos = location.pathname.startsWith('/pos')
 
   useHotkey('ctrl+k', () => setPalette({ open: true, scope: 'all' }))
   useHotkey('F1', () => can(P.PosUse) && navigate('/pos'))
-  useHotkey('F2', () => setPalette({ open: true, scope: 'product' }))
-  useHotkey('F3', () => setPalette({ open: true, scope: 'customer' }))
+  // POS ekranında F2/F3 sayfanın kendi ürün/müşteri alanlarına gider.
+  useHotkey('F2', () => setPalette({ open: true, scope: 'product' }), !isPos)
+  useHotkey('F3', () => setPalette({ open: true, scope: 'customer' }), !isPos)
 
   return (
     <div className="min-h-svh bg-background">
@@ -321,7 +323,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
         <ScrollArea className="flex-1">
           <SidebarNav collapsed={collapsed} />
         </ScrollArea>
-        {isDesktop && (
+        {isDesktop && !isPos && (
           <button
             type="button"
             onClick={() => setCollapsedPref(!collapsedPref)}

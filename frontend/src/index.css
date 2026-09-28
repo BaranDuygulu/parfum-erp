@@ -234,9 +234,22 @@
   }
 }
 
+/* Fiş yazdırma: fiş body altına portal ile basılır; yazdırırken yalnız o görünür (body.print-receipt). */
+.receipt-print {
+  display: none;
+}
+
 @media print {
   .no-print {
     display: none !important;
+  }
+
+  body.print-receipt > *:not(.receipt-print) {
+    display: none !important;
+  }
+
+  body.print-receipt .receipt-print {
+    display: block;
   }
 
   body {

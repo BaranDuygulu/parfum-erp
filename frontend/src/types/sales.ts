@@ -11,6 +11,8 @@ export interface PosSaleInput {
   cartDiscountAmount?: number; cartDiscountPercent?: number; notes?: string | null; clientRequestId?: string | null
 }
 export interface PosSaleResult { sale: SaleDetail; changeAmount: number }
+export interface PosPriceRequest { customerId?: number | null; variantIds: number[] }
+export interface PosPrice { productVariantId: number; unitPrice: number; source: string }
 
 // ---------------- Satışlar ----------------
 

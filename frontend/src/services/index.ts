@@ -151,6 +151,7 @@ export const purchasingApi = {
 
 export const posApi = {
   createSale: (input: T.PosSaleInput) => api.post<T.PosSaleResult>('/pos/sales', input),
+  prices: (input: T.PosPriceRequest) => api.post<T.PosPrice[]>('/pos/prices', input),
 }
 
 export const salesApi = {

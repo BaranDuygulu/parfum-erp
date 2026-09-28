@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { CustomerPicker, SupplierPicker } from '@/components/forms/EntityPicker'
 import { DatePicker, Field, NumberInput, SelectField } from '@/components/forms/fields'
@@ -34,7 +34,22 @@ interface CollectionDialogProps {
  * Tahsilat al: müşteri, tutar, yöntem, hesap, tarih. İsteğe bağlı olarak açık faturalar seçilip tutar onlara dağıtılır;
  * seçilmezse sunucu vadesi en eski belgeden başlayarak (FIFO) dağıtır.
  */
-export function CollectionDialog({ open, onOpenChange, customerId: presetCustomer, customerName, wholesaleOrderId, defaultAmount, onDone }: CollectionDialogProps) {
+export function CollectionDialog(props: CollectionDialogProps) {
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Tahsilat al</DialogTitle>
+          <DialogDescription>Tahsilat kasaya/bankaya girer ve müşterinin cari bakiyesinden düşülür.</DialogDescription>
+        </DialogHeader>
+        {/* İçerik diyalog kapanınca DOM'dan kalkar; her açılışta form sıfırdan başlar. */}
+        <CollectionForm {...props} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function CollectionForm({ onOpenChange, customerId: presetCustomer, customerName, wholesaleOrderId, defaultAmount, onDone }: CollectionDialogProps) {
   const [customerId, setCustomerId] = useState<number | null>(presetCustomer ?? null)
   const [customerLabel, setCustomerLabel] = useState<string | null>(customerName ?? null)
   const [amount, setAmount] = useState<number | null>(defaultAmount ?? null)
@@ -44,39 +59,27 @@ export function CollectionDialog({ open, onOpenChange, customerId: presetCustome
   const [description, setDescription] = useState('')
   const [selected, setSelected] = useState<Record<number, boolean>>({})
 
-  useEffect(() => {
-    if (open) {
-      setCustomerId(presetCustomer ?? null)
-      setCustomerLabel(customerName ?? null)
-      setAmount(defaultAmount ?? null)
-      setMethod('BankTransfer')
-      setCashAccountId(null)
-      setDate(null)
-      setDescription('')
-      setSelected({})
-    }
-  }, [open, presetCustomer, customerName, defaultAmount])
-
   const invoices = useQuery({
     queryKey: [keys.customers, customerId, 'open-invoices'],
     queryFn: () => customersApi.openInvoices(customerId!),
-    enabled: open && !!customerId,
+    enabled: !!customerId,
   })
-  const accounts = useQuery({ queryKey: [keys.cash, 'accounts'], queryFn: cashApi.accounts, enabled: open, staleTime: 60_000 })
+  const accounts = useQuery({ queryKey: [keys.cash, 'accounts'], queryFn: cashApi.accounts, staleTime: 60_000 })
 
   const openTotal = invoices.data?.reduce((s, i) => s + i.remaining, 0) ?? 0
   const selectedInvoices = (invoices.data ?? []).filter((i) => selected[i.saleId])
   const selectedTotal = selectedInvoices.reduce((s, i) => s + i.remaining, 0)
 
   // Seçili faturalara sırayla dağıtım (ekranda önizleme; sunucu aynı sırayı uygular).
-  const allocations = useMemo(() => {
-    let left = amount ?? 0
-    return selectedInvoices.map((i) => {
-      const take = Math.min(left, i.remaining)
-      left -= take
-      return { saleId: i.saleId, amount: Math.round(take * 100) / 100 }
-    }).filter((a) => a.amount > 0)
-  }, [selectedInvoices, amount])
+  const allocations = selectedInvoices
+    .reduce<{ left: number; items: { saleId: number; amount: number }[] }>(
+      (acc, i) => {
+        const take = Math.min(acc.left, i.remaining)
+        return { left: acc.left - take, items: [...acc.items, { saleId: i.saleId, amount: Math.round(take * 100) / 100 }] }
+      },
+      { left: amount ?? 0, items: [] },
+    )
+    .items.filter((a) => a.amount > 0)
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -104,12 +107,6 @@ export function CollectionDialog({ open, onOpenChange, customerId: presetCustome
   const canSubmit = !!customerId && !!amount && amount > 0 && !mutation.isPending
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Tahsilat al</DialogTitle>
-          <DialogDescription>Tahsilat kasaya/bankaya girer ve müşterinin cari bakiyesinden düşülür.</DialogDescription>
-        </DialogHeader>
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -207,8 +204,6 @@ export function CollectionDialog({ open, onOpenChange, customerId: presetCustome
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
   )
 }
 
@@ -222,7 +217,21 @@ interface SupplierPaymentDialogProps {
 }
 
 /** Tedarikçiye ödeme: kasadan/bankadan çıkar, tedarikçi carisindeki borcu azaltır. */
-export function SupplierPaymentDialog({ open, onOpenChange, supplierId: preset, supplierName, defaultAmount, onDone }: SupplierPaymentDialogProps) {
+export function SupplierPaymentDialog(props: SupplierPaymentDialogProps) {
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Tedarikçiye ödeme</DialogTitle>
+          <DialogDescription>Ödeme seçilen kasa/banka hesabından çıkar ve tedarikçi borcundan düşülür.</DialogDescription>
+        </DialogHeader>
+        <SupplierPaymentForm {...props} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function SupplierPaymentForm({ onOpenChange, supplierId: preset, supplierName, defaultAmount, onDone }: SupplierPaymentDialogProps) {
   const [supplierId, setSupplierId] = useState<number | null>(preset ?? null)
   const [label, setLabel] = useState<string | null>(supplierName ?? null)
   const [balance, setBalance] = useState<number | null>(null)
@@ -232,20 +241,7 @@ export function SupplierPaymentDialog({ open, onOpenChange, supplierId: preset, 
   const [date, setDate] = useState<string | null>(null)
   const [description, setDescription] = useState('')
 
-  useEffect(() => {
-    if (open) {
-      setSupplierId(preset ?? null)
-      setLabel(supplierName ?? null)
-      setBalance(null)
-      setAmount(defaultAmount ?? null)
-      setMethod('BankTransfer')
-      setCashAccountId(null)
-      setDate(null)
-      setDescription('')
-    }
-  }, [open, preset, supplierName, defaultAmount])
-
-  const accounts = useQuery({ queryKey: [keys.cash, 'accounts'], queryFn: cashApi.accounts, enabled: open, staleTime: 60_000 })
+  const accounts = useQuery({ queryKey: [keys.cash, 'accounts'], queryFn: cashApi.accounts, staleTime: 60_000 })
   const mutation = useMutation({
     mutationFn: () => paymentsApi.paySupplier({ supplierId: supplierId!, amount: amount!, method, cashAccountId, paymentDate: date, description: description.trim() || null }),
     onSuccess: async (payment) => {
@@ -261,12 +257,6 @@ export function SupplierPaymentDialog({ open, onOpenChange, supplierId: preset, 
   const canSubmit = !!supplierId && !!amount && amount > 0 && !mutation.isPending
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Tedarikçiye ödeme</DialogTitle>
-          <DialogDescription>Ödeme seçilen kasa/banka hesabından çıkar ve tedarikçi borcundan düşülür.</DialogDescription>
-        </DialogHeader>
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -316,7 +306,5 @@ export function SupplierPaymentDialog({ open, onOpenChange, supplierId: preset, 
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
   )
 }

@@ -30,6 +30,20 @@ public sealed class PosService(
     IDocumentNumberService numbers,
     SalesService sales)
 {
+    /// <summary>Sepetteki ürünlerin, seçili müşteriye göre uygulanacak perakende fiyatları (satışta aynı kural kullanılır).</summary>
+    public async Task<IReadOnlyList<PosPriceDto>> PricesAsync(PosPriceRequest request, CancellationToken ct)
+    {
+        user.Require(Permissions.PosUse);
+        var ids = request.VariantIds.Distinct().Take(500).ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var prices = await pricing.RetailPricesAsync(request.CustomerId, ids, ct);
+        return prices.Select(p => new PosPriceDto(p.Key, p.Value.Price, p.Value.Source)).ToList();
+    }
+
     public async Task<PosSaleResult> CreateSaleAsync(PosSaleInput input, CancellationToken ct)
     {
         user.Require(Permissions.PosUse);

@@ -18,6 +18,10 @@ public sealed class PosController(PosService pos) : ControllerBase
     /// <summary>Perakende satış: stok düşümü, ödeme(ler), kasa ve (varsa) müşteri carisi tek işlemde.</summary>
     [HttpPost("sales")]
     public Task<PosSaleResult> CreateSale(PosSaleInput input, CancellationToken ct) => pos.CreateSaleAsync(input, ct);
+
+    /// <summary>Seçili müşteriye göre perakende fiyatları (POS sepeti canlı fiyatlandırma).</summary>
+    [HttpPost("prices")]
+    public Task<IReadOnlyList<PosPriceDto>> Prices(PosPriceRequest request, CancellationToken ct) => pos.PricesAsync(request, ct);
 }
 
 [ApiController]
