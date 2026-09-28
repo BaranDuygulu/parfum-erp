@@ -4,5 +4,16 @@
   "rules": {
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/app/router.tsx", "src/components/ui/**", "src/components/charts/chart-kit.tsx", "src/components/forms/fields.tsx",
+        "src/components/data/DateRangeFilter.tsx", "src/pages/auth/PasswordChangeForm.tsx"],
+      "rules": { "react/only-export-components": "off" }
+    },
+    {
+      "files": ["src/components/data/DataTable.tsx"],
+      "rules": { "react/incompatible-library": "off" }
+    }
+  ]
 }

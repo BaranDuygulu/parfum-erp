@@ -22,6 +22,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading')
   const [user, setUser] = useState<AuthUser | null>(null)
   const refreshTimer = useRef<number | undefined>(undefined)
+  // Zamanlayıcı geri çağrısı her zaman güncel applySession'ı kullansın diye (kendine atıf yapan useCallback yerine).
+  const applySessionRef = useRef<(result: AuthResult) => void>(() => {})
 
   const clearSession = useCallback(() => {
     window.clearTimeout(refreshTimer.current)
@@ -43,8 +45,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, delay)
   }, [clearSession])
 
-  const applySessionRef = useRef(applySession)
-  applySessionRef.current = applySession
+  useEffect(() => {
+    applySessionRef.current = applySession
+  }, [applySession])
 
   const refresh = useCallback(async () => {
     try {

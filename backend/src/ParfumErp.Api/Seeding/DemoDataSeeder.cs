@@ -78,7 +78,7 @@ public sealed class DemoDataSeeder(
 
     private sealed record PendingPurchase(DateOnly ReceiveDay, int OrderId, bool Partial);
 
-    private sealed record PendingShipment(DateOnly ShipDay, int OrderId, bool Partial);
+    private sealed record PendingShipment(DateOnly ShipDay, int OrderId, bool Partial, int Attempt = 0);
 
     private sealed record ScheduledCollection(DateOnly Day, int CustomerId, int SaleId, decimal Fraction);
 
@@ -418,8 +418,9 @@ public sealed class DemoDataSeeder(
                 break;
             }
 
-            await At(day, 14, _rng.Next(0, 50), "warehouse", () => ShipOrderAsync(s, day, ct));
+            // Önce listeden çıkarılır; sevk olmazsa ShipOrderAsync yeniden planlar (sipariş sessizce askıda kalmasın).
             _pendingShipments.Remove(s);
+            await At(day, 14, _rng.Next(0, 50), "warehouse", () => ShipOrderAsync(s, day, ct));
         }
 
         // 16:30 teslimatlar
@@ -776,24 +777,64 @@ public sealed class DemoDataSeeder(
             return;
         }
 
-        // Stok yetmeyen kalemler için acil üretim
-        foreach (var item in order.Items.Where(i => i.RemainingQuantity > 0))
+        // Kısmi sevk planı: son kalem sonraki hafta gider.
+        var splitLast = pending.Partial && order.Items.Count > 1;
+        var toShip = (splitLast ? order.Items.Take(order.Items.Count - 1) : order.Items).Where(i => i.RemainingQuantity > 0).ToList();
+
+        // Stok yetmeyen kalemler için acil üretim; üretim yapılamazsa eldeki stokla devam edilir.
+        foreach (var item in toShip)
         {
             var available = await inventory.GetOnHandAsync(StockItemRef.Variant(item.ProductVariantId), order.WarehouseId, ct);
-            if (available < item.RemainingQuantity && !pending.Partial)
+            if (available < item.RemainingQuantity)
             {
-                await ProduceAsync(item.ProductVariantId, (int)(Math.Ceiling((item.RemainingQuantity - available + 24) / 12) * 12), day, ct);
+                try
+                {
+                    await ProduceAsync(item.ProductVariantId, (int)(Math.Ceiling((item.RemainingQuantity - available + 24) / 12) * 12), day, ct);
+                }
+                catch (BusinessRuleException ex)
+                {
+                    db.ChangeTracker.Clear();
+                    logger.LogDebug("Sevkiyat için acil üretim yapılamadı ({Order}): {Message}", order.OrderNo, ex.Message);
+                }
             }
         }
 
-        List<ShipLineInput>? lines = null;
-        if (pending.Partial && order.Items.Count > 1)
+        var lines = splitLast ? toShip.Select(i => new ShipLineInput(i.Id, i.RemainingQuantity)).ToList() : null;
+        try
         {
-            // Kısmi sevk: son kalem sonraki hafta
-            lines = order.Items.Take(order.Items.Count - 1).Select(i => new ShipLineInput(i.Id, i.RemainingQuantity)).ToList();
+            order = await wholesale.ShipAsync(order.Id, new ShipInput(lines, order.ShippingCompany ?? Carriers[0], null, true), ct);
         }
+        catch (BusinessRuleException ex)
+        {
+            db.ChangeTracker.Clear();
+            if (pending.Attempt < 4)
+            {
+                // Depo, üretim/alım tamamlanınca tekrar dener.
+                _pendingShipments.Add(pending with { ShipDay = day.AddDays(2), Attempt = pending.Attempt + 1 });
+                logger.LogDebug("Sevkiyat ertelendi ({Order}): {Message}", order.OrderNo, ex.Message);
+                return;
+            }
 
-        order = await wholesale.ShipAsync(order.Id, new ShipInput(lines, order.ShippingCompany ?? Carriers[0], null, true), ct);
+            // Son deneme: eldeki stok kadar kısmi sevk; kalanı sonraki haftaya.
+            var available = new List<ShipLineInput>();
+            foreach (var item in toShip)
+            {
+                var onHand = await inventory.GetOnHandAsync(StockItemRef.Variant(item.ProductVariantId), order.WarehouseId, ct);
+                var qty = Math.Min(item.RemainingQuantity, Math.Floor(onHand));
+                if (qty > 0)
+                {
+                    available.Add(new ShipLineInput(item.Id, qty));
+                }
+            }
+
+            if (available.Count == 0)
+            {
+                _pendingShipments.Add(new PendingShipment(day.AddDays(5), order.Id, false));
+                return;
+            }
+
+            order = await wholesale.ShipAsync(order.Id, new ShipInput(available, order.ShippingCompany ?? Carriers[0], null, true), ct);
+        }
         var shipment = order.Shipments[^1];
         ScheduleCollection(order.CustomerId, shipment.SaleId, shipment.DueDate ?? day.AddDays(30));
 

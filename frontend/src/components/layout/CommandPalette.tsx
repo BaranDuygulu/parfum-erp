@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Building2, FlaskConical, Layers, Loader2, Package, Receipt, ClipboardList, Truck, User } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { allNavItems } from '@/components/layout/nav'
 import { Badge } from '@/components/ui/badge'
@@ -30,9 +30,11 @@ export function CommandPalette({ open, onOpenChange, scope }: { open: boolean; o
   const [text, setText] = useState('')
   const debounced = useDebounce(text.trim(), 250)
 
-  useEffect(() => {
-    if (!open) setText('')
-  }, [open])
+  // Kapanınca arama metni temizlenir (bir sonraki açılış boş başlar).
+  const handleOpenChange = (next: boolean) => {
+    if (!next) setText('')
+    onOpenChange(next)
+  }
 
   const { data, isFetching } = useQuery({
     queryKey: [keys.search, debounced],
@@ -48,12 +50,12 @@ export function CommandPalette({ open, onOpenChange, scope }: { open: boolean; o
     : []
 
   const go = (url: string) => {
-    onOpenChange(false)
+    handleOpenChange(false)
     navigate(url)
   }
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="Global arama" description="Kayıt veya sayfa arayın" className="sm:max-w-2xl">
+    <CommandDialog open={open} onOpenChange={handleOpenChange} title="Global arama" description="Kayıt veya sayfa arayın" className="sm:max-w-2xl">
       <Command shouldFilter={false}>
       <CommandInput value={text} onValueChange={setText} placeholder={scopePlaceholder[scope]} />
       <CommandList className="max-h-[min(70vh,480px)]">

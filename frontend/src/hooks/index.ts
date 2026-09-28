@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react'
 
 /** Arama kutuları için gecikmeli değer (varsayılan 300 ms). */
 export function useDebounce<T>(value: T, delay = 300): T {
@@ -42,8 +42,8 @@ type HotkeyHandler = (event: KeyboardEvent) => void
  * kombinasyonları yine çalışır; tek harf kısayollar çalışmaz.
  */
 export function useHotkey(combo: string, handler: HotkeyHandler, enabled = true) {
-  const handlerRef = useRef(handler)
-  handlerRef.current = handler
+  // Dinleyici yeniden bağlanmadan her zaman en güncel işleyiciyi çağırır.
+  const onHotkey = useEffectEvent(handler)
 
   useEffect(() => {
     if (!enabled) return
@@ -62,7 +62,7 @@ export function useHotkey(combo: string, handler: HotkeyHandler, enabled = true)
       const isFunctionKey = /^f\d{1,2}$/.test(key)
       if (typing && !wantCtrl && !isFunctionKey) return
       event.preventDefault()
-      handlerRef.current(event)
+      onHotkey(event)
     }
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
