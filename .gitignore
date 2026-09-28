@@ -1,0 +1,35 @@
+# Secrets / local environment
+.env
+*.env.local
+appsettings.*.local.json
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+coverage*/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+.vite/
+
+# Runtime data
+backend/src/ParfumErp.Api/uploads/
+backend/src/ParfumErp.Api/logs/
+logs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Tooling scratch
+.scratch/

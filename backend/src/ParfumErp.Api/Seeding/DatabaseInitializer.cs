@@ -1,0 +1,224 @@
+using Microsoft.EntityFrameworkCore;
+using ParfumErp.Application.Abstractions;
+using ParfumErp.Application.Common;
+using ParfumErp.Application.Features.Settings;
+using ParfumErp.Domain.Enums;
+using ParfumErp.Domain.Finance;
+using ParfumErp.Domain.Identity;
+using ParfumErp.Domain.Inventory;
+using ParfumErp.Domain.Platform;
+using ParfumErp.Domain.Pricing;
+using ParfumErp.Infrastructure.Persistence;
+
+namespace ParfumErp.Api.Seeding;
+
+public sealed record DemoAccount(string Email, string Password, string FullName, string Role);
+
+/// <summary>
+/// Açılışta: (1) veritabanı hazır olana kadar bekler, (2) migration'ları uygular, (3) kurulum verisini
+/// (roller, kullanıcılar, ayarlar, depolar, kasalar, fiyat listeleri) eksikse ekler, (4) veritabanı boşsa
+/// ve açıksa demo işletme geçmişini üretir. Her adım tekrar çalıştırılabilir (idempotent).
+/// </summary>
+public sealed class DatabaseInitializer(
+    AppDbContext db,
+    IPasswordHasher hasher,
+    IConfiguration configuration,
+    IHostEnvironment environment,
+    BusinessClock clock,
+    DemoDataSeeder demo,
+    ILogger<DatabaseInitializer> logger)
+{
+    public static readonly IReadOnlyList<DemoAccount> DemoAccounts =
+    [
+        new("admin@example.com", "Admin123!", "Admin Yönetici", SystemRoles.Admin),
+        new("cashier@example.com", "Cashier123!", "Kasiyer Elif Yılmaz", SystemRoles.Cashier),
+        new("warehouse@example.com", "Warehouse123!", "Depo Murat Kaya", SystemRoles.Warehouse),
+        new("production@example.com", "Production123!", "Üretim Selin Aydın", SystemRoles.Production),
+        new("accounting@example.com", "Accounting123!", "Muhasebe Can Demir", SystemRoles.Accounting),
+    ];
+
+    public async Task InitializeAsync(CancellationToken ct)
+    {
+        await WaitForDatabaseAsync(ct);
+
+        logger.LogInformation("Veritabanı migration'ları uygulanıyor...");
+        await db.Database.MigrateAsync(ct);
+
+        await SeedRolesAsync(ct);
+        await SeedUsersAsync(ct);
+        await SeedSettingsAsync(ct);
+        await SeedReferenceDataAsync(ct);
+
+        if (configuration.GetValue("Seed:DemoData", true) && !await db.Products.AnyAsync(ct))
+        {
+            logger.LogInformation("Veritabanı boş: demo işletme verisi üretiliyor (birkaç dakika sürebilir)...");
+            var started = DateTime.UtcNow;
+            await demo.RunAsync(ct);
+            logger.LogInformation("Demo veri hazır ({Seconds:0} sn).", (DateTime.UtcNow - started).TotalSeconds);
+        }
+    }
+
+    private async Task WaitForDatabaseAsync(CancellationToken ct)
+    {
+        for (var attempt = 1; attempt <= 30; attempt++)
+        {
+            try
+            {
+                // Veritabanı yoksa bile sunucuya bağlanabiliyorsak MigrateAsync onu oluşturur.
+                var builder = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(db.Database.GetConnectionString())
+                {
+                    InitialCatalog = "master",
+                    ConnectTimeout = 5,
+                };
+                await using var connection = new Microsoft.Data.SqlClient.SqlConnection(builder.ConnectionString);
+                await connection.OpenAsync(ct);
+                return;
+            }
+            catch (Exception ex) when (attempt < 30 && ex is not OperationCanceledException)
+            {
+                logger.LogWarning("Veritabanına bağlanılamadı (deneme {Attempt}/30): {Message}", attempt, ex.Message);
+                await Task.Delay(TimeSpan.FromSeconds(2), ct);
+            }
+        }
+    }
+
+    private async Task SeedRolesAsync(CancellationToken ct)
+    {
+        foreach (var def in SystemRoles.Definitions)
+        {
+            var role = await db.Roles.Include(r => r.Permissions).FirstOrDefaultAsync(r => r.Name == def.Name, ct);
+            if (role is null)
+            {
+                role = new Role { Name = def.Name, DisplayName = def.DisplayName, Description = def.Description, IsSystem = true };
+                role.Permissions.AddRange(def.Permissions.Select(p => new RolePermission { Permission = p }));
+                db.Roles.Add(role);
+            }
+            else if (def.Name == SystemRoles.Admin)
+            {
+                // Yönetici her zaman tüm yetkilere sahip olur (yeni eklenen yetkiler dahil).
+                var missing = def.Permissions.Except(role.Permissions.Select(p => p.Permission)).ToList();
+                role.Permissions.AddRange(missing.Select(p => new RolePermission { Permission = p }));
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task SeedUsersAsync(CancellationToken ct)
+    {
+        var forceChange = configuration.GetValue("Security:ForcePasswordChangeForSeedUsers", environment.IsProduction());
+        var roles = await db.Roles.ToDictionaryAsync(r => r.Name, ct);
+
+        foreach (var account in DemoAccounts)
+        {
+            if (await db.Users.AnyAsync(u => u.Email == account.Email, ct))
+            {
+                continue;
+            }
+
+            var user = new User
+            {
+                Email = account.Email,
+                FullName = account.FullName,
+                PasswordHash = hasher.Hash(account.Password),
+                IsActive = true,
+                IsSeedUser = true,
+                MustChangePassword = forceChange,
+            };
+            user.UserRoles.Add(new UserRole { Role = roles[account.Role] });
+            db.Users.Add(user);
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task SeedSettingsAsync(CancellationToken ct)
+    {
+        var existing = await db.Settings.Select(s => s.Key).ToListAsync(ct);
+        foreach (var (key, value) in SettingKeys.Defaults.Where(kv => !existing.Contains(kv.Key)))
+        {
+            db.Settings.Add(new Setting { Key = key, Value = value, UpdatedAt = clock.UtcNow });
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task SeedReferenceDataAsync(CancellationToken ct)
+    {
+        if (!await db.Warehouses.AnyAsync(ct))
+        {
+            db.Warehouses.AddRange(
+                new Warehouse { Code = "MRK", Name = "Merkez Depo", Type = WarehouseType.Main, Address = "Maslak, İstanbul" },
+                new Warehouse { Code = "MGZ", Name = "Nişantaşı Mağaza", Type = WarehouseType.Store, Address = "Nişantaşı, İstanbul" });
+            await db.SaveChangesAsync(ct);
+        }
+
+        if (!await db.CashAccounts.AnyAsync(ct))
+        {
+            db.CashAccounts.AddRange(
+                new CashAccount { Name = "Merkez Kasa", Type = CashAccountType.Cash },
+                new CashAccount { Name = "POS Hesabı (Kart)", Type = CashAccountType.PosTerminal },
+                new CashAccount { Name = "İş Bankası Ticari", Type = CashAccountType.Bank, Iban = "TR00 0006 4000 0011 2345 6789 01" });
+            await db.SaveChangesAsync(ct);
+        }
+
+        if (!await db.PriceLists.AnyAsync(ct))
+        {
+            db.PriceLists.AddRange(
+                new PriceList
+                {
+                    Name = "Perakende Etiket Fiyatı", Type = PriceListType.Retail, PricesIncludeVat = true, IsDefault = true,
+                    Description = "Mağaza ve POS satışlarında kullanılan KDV dahil fiyatlar.",
+                },
+                new PriceList
+                {
+                    Name = "Toptan Standart", Type = PriceListType.Wholesale, PricesIncludeVat = false, IsDefault = true,
+                    Description = "Miktar kademeli toptan fiyatlar (KDV hariç).",
+                },
+                new PriceList
+                {
+                    Name = "Toptan Bayi (Anlaşmalı)", Type = PriceListType.Wholesale, PricesIncludeVat = false,
+                    Description = "Yıllık hacim anlaşması olan bayiler için kademeli fiyatlar (KDV hariç).",
+                });
+            await db.SaveChangesAsync(ct);
+        }
+
+        // Varsayılan depo / kasa / fiyat listesi ayarlarını doldur.
+        var main = await db.Warehouses.Where(w => w.Type == WarehouseType.Main).Select(w => w.Id).FirstAsync(ct);
+        var store = await db.Warehouses.Where(w => w.Type == WarehouseType.Store).Select(w => (int?)w.Id).FirstOrDefaultAsync(ct) ?? main;
+        var cash = await db.CashAccounts.Where(a => a.Type == CashAccountType.Cash).Select(a => a.Id).FirstAsync(ct);
+        var pos = await db.CashAccounts.Where(a => a.Type == CashAccountType.PosTerminal).Select(a => a.Id).FirstAsync(ct);
+        var bank = await db.CashAccounts.Where(a => a.Type == CashAccountType.Bank).Select(a => a.Id).FirstAsync(ct);
+        var retailList = await db.PriceLists.Where(p => p.Type == PriceListType.Retail && p.IsDefault).Select(p => p.Id).FirstAsync(ct);
+        var wholesaleList = await db.PriceLists.Where(p => p.Type == PriceListType.Wholesale && p.IsDefault).Select(p => p.Id).FirstAsync(ct);
+
+        var defaults = new Dictionary<string, int>
+        {
+            [SettingKeys.PosWarehouseId] = store,
+            [SettingKeys.WholesaleWarehouseId] = main,
+            [SettingKeys.ProductionSourceWarehouseId] = main,
+            [SettingKeys.ProductionTargetWarehouseId] = main,
+            [SettingKeys.PurchasingWarehouseId] = main,
+            [SettingKeys.CashAccountForCash] = cash,
+            [SettingKeys.CashAccountForCard] = pos,
+            [SettingKeys.CashAccountForTransfer] = bank,
+            [SettingKeys.DefaultRetailPriceListId] = retailList,
+            [SettingKeys.DefaultWholesalePriceListId] = wholesaleList,
+        };
+
+        var settings = await db.Settings.Where(s => defaults.Keys.Contains(s.Key)).ToDictionaryAsync(s => s.Key, ct);
+        foreach (var (key, value) in defaults)
+        {
+            if (!settings.TryGetValue(key, out var setting))
+            {
+                db.Settings.Add(new Setting { Key = key, Value = value.ToString(), UpdatedAt = clock.UtcNow });
+            }
+            else if (string.IsNullOrWhiteSpace(setting.Value))
+            {
+                setting.Value = value.ToString();
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+}

@@ -1,0 +1,54 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using ParfumErp.Application.Abstractions;
+using ParfumErp.Infrastructure.Integrations;
+using ParfumErp.Infrastructure.Persistence;
+using ParfumErp.Infrastructure.Persistence.Interceptors;
+using ParfumErp.Infrastructure.Reporting;
+using ParfumErp.Infrastructure.Services;
+using ParfumErp.Application.Features.Reports;
+
+namespace ParfumErp.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration,
+        string uploadsRoot)
+    {
+        var connectionString = configuration.GetConnectionString("Default")
+                               ?? throw new InvalidOperationException(
+                                   "ConnectionStrings:Default tanımlı değil. .env dosyasını veya ortam değişkenlerini kontrol edin.");
+
+        services.AddScoped<EntityStampInterceptor>();
+        services.AddScoped<AuditLogInterceptor>();
+
+        services.AddDbContext<AppDbContext>((sp, options) =>
+        {
+            options.UseSqlServer(connectionString, sql =>
+            {
+                sql.EnableRetryOnFailure(3);
+                sql.CommandTimeout(60);
+                sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+            });
+            options.AddInterceptors(
+                sp.GetRequiredService<EntityStampInterceptor>(),
+                sp.GetRequiredService<AuditLogInterceptor>());
+        });
+        services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
+        services.AddScoped<IDocumentNumberService, DocumentNumberService>();
+        services.AddSingleton<IPasswordHasher, PasswordHasherService>();
+        services.AddScoped<IAuditTrail, AuditTrail>();
+        services.AddSingleton<IFileStorage>(_ => new LocalFileStorage(uploadsRoot));
+
+        // Entegrasyonlar: şimdilik yalnızca demo (sandbox) sağlayıcılar.
+        services.AddScoped<IInvoiceProvider, DemoInvoiceProvider>();
+        services.AddScoped<IEmailProvider, DemoEmailProvider>();
+        services.AddScoped<IShippingProvider, DemoShippingProvider>();
+        services.AddScoped<IPaymentProvider, DemoPaymentProvider>();
+
+        services.AddSingleton<IReportExporter, ReportExporter>();
+        return services;
+    }
+}

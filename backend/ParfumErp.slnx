@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ParfumErp.Api/ParfumErp.Api.csproj" />
+    <Project Path="src/ParfumErp.Application/ParfumErp.Application.csproj" />
+    <Project Path="src/ParfumErp.Domain/ParfumErp.Domain.csproj" />
+    <Project Path="src/ParfumErp.Infrastructure/ParfumErp.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ParfumErp.IntegrationTests/ParfumErp.IntegrationTests.csproj" />
+    <Project Path="tests/ParfumErp.UnitTests/ParfumErp.UnitTests.csproj" />
+  </Folder>
+</Solution>

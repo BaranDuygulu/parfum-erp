@@ -1,0 +1,65 @@
+# Parfüm ERP
+#   Yalnız veritabanı (geliştirme):   docker compose up -d db
+#   Tüm sistem (db + api + web):      docker compose --profile full up -d --build
+name: parfumerp
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: parfumerp-db
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${DB_SA_PASSWORD:?DB_SA_PASSWORD .env dosyasinda tanimli olmali}
+      MSSQL_PID: ${MSSQL_PID:-Express}
+      TZ: Europe/Istanbul
+    ports:
+      - "${DB_PORT:-14333}:1433"
+    volumes:
+      - parfumerp-sql:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  api:
+    profiles: ["full"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: parfumerp-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__Default: Server=db,1433;Database=ParfumErp;User Id=sa;Password=${DB_SA_PASSWORD};TrustServerCertificate=True
+      Jwt__Secret: ${Jwt__Secret:?Jwt__Secret .env dosyasinda tanimli olmali}
+      Jwt__Issuer: ${Jwt__Issuer:-ParfumErp}
+      Jwt__Audience: ${Jwt__Audience:-ParfumErp.Web}
+      Seed__DemoData: ${Seed__DemoData:-true}
+      Security__ForcePasswordChangeForSeedUsers: ${Security__ForcePasswordChangeForSeedUsers:-true}
+      Cors__Origins: http://localhost:8080
+      Ai__Provider: ${Ai__Provider:-RuleBased}
+      Ai__AnthropicApiKey: ${Ai__AnthropicApiKey:-}
+    volumes:
+      - parfumerp-uploads:/app/uploads
+    restart: unless-stopped
+
+  web:
+    profiles: ["full"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: parfumerp-web
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  parfumerp-sql:
+  parfumerp-uploads:
