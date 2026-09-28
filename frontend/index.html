@@ -7,6 +7,15 @@
     <meta name="theme-color" content="#1b1a18" />
     <meta name="description" content="Parfüm üretim, stok, perakende ve toptan satış yönetimi" />
     <title>Parfüm ERP</title>
+    <script>
+      // İlk boyamadan önce kayıtlı temayı uygula (koyu temada beyaz yanıp sönmeyi önler).
+      try {
+        var t = localStorage.getItem('perp.theme')
+        var d = t === 'dark' || ((!t || t === 'system') && matchMedia('(prefers-color-scheme: dark)').matches)
+        if (d) document.documentElement.classList.add('dark')
+        document.documentElement.style.colorScheme = d ? 'dark' : 'light'
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

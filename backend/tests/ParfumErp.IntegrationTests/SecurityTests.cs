@@ -63,6 +63,33 @@ public sealed class SecurityTests(ErpFactory factory)
         Assert.Equal(HttpStatusCode.Unauthorized, status);
     }
 
+    [Fact]
+    public async Task Two_tabs_refreshing_at_the_same_time_do_not_log_the_user_out()
+    {
+        var http = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { HandleCookies = false });
+        var login = await http.PostAsJsonAsync("/api/auth/login", new { email = "accounting@example.com", password = "Accounting123!" });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var original = RefreshCookie(login);
+
+        async Task<HttpResponseMessage> Refresh(string cookie)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/refresh");
+            request.Headers.Add("Cookie", cookie);
+            return await http.SendAsync(request);
+        }
+
+        // İki sekme aynı (henüz döndürülmüş) anahtarla yeniler: ikisi de başarılı olmalı, oturumlar kapanmamalı.
+        var first = await Refresh(original);
+        var second = await Refresh(original);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Refresh(RefreshCookie(first))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Refresh(RefreshCookie(second))).StatusCode);
+    }
+
+    private static string RefreshCookie(HttpResponseMessage response) =>
+        response.Headers.GetValues("Set-Cookie").First(c => c.StartsWith("perp_rt=", StringComparison.Ordinal)).Split(';')[0];
+
     [Theory]
     [InlineData("cashier", "/api/purchasing/orders")]
     [InlineData("cashier", "/api/reports/profit")]

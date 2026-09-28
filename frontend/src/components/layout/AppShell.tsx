@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   Bell, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Monitor, Moon, Plus, Search, Sun, LayoutGrid,
 } from 'lucide-react'
-import { useTheme } from 'next-themes'
+import { useTheme, type Theme } from '@/lib/theme'
 import { Suspense, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { PageSkeleton } from '@/components/data/states'
@@ -163,7 +163,7 @@ function AlertsButton() {
 
 function ThemeMenuItems() {
   const { theme, setTheme } = useTheme()
-  const options = [
+  const options: { value: Theme; label: string; icon: typeof Sun }[] = [
     { value: 'light', label: 'Açık', icon: Sun },
     { value: 'dark', label: 'Koyu', icon: Moon },
     { value: 'system', label: 'Sistem', icon: Monitor },

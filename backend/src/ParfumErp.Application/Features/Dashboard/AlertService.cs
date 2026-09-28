@@ -261,21 +261,23 @@ public sealed class AlertService(IAppDbContext db, ICurrentUser user, BusinessCl
             })
             .ToListAsync(ct);
 
-        foreach (var r in rows.Where(r => r.Previous >= 10))
+        // Gürültüyü önlemek için yalnız adet farkı en büyük olan birkaç ürün uyarılır (toptan tek siparişler oranı çok oynatır).
+        var changes = rows.Where(r => r.Previous >= 10)
+            .Select(r => new { r.ProductId, r.Name, r.Previous, r.Current, Change = Money.PercentChange(r.Previous, r.Current) ?? 0 })
+            .ToList();
+
+        foreach (var r in changes.Where(c => c.Change >= 25).OrderByDescending(c => c.Current - c.Previous).Take(2))
         {
-            var change = Money.PercentChange(r.Previous, r.Current) ?? 0;
-            if (change >= 25)
-            {
-                alerts.Add(new AlertDto($"trend-up-{r.ProductId}", AlertSeverity.Success, "sales", "Satış artışı",
-                    $"Bu ay {r.Name} satışları önceki ayın aynı dönemine göre %{change:0} arttı ({r.Previous:0} → {r.Current:0} adet).",
-                    false, $"/products/{r.ProductId}"));
-            }
-            else if (change <= -35)
-            {
-                alerts.Add(new AlertDto($"trend-down-{r.ProductId}", AlertSeverity.Info, "sales", "Satış düşüşü",
-                    $"Bu ay {r.Name} satışları önceki ayın aynı dönemine göre %{-change:0} azaldı ({r.Previous:0} → {r.Current:0} adet).",
-                    false, $"/products/{r.ProductId}"));
-            }
+            alerts.Add(new AlertDto($"trend-up-{r.ProductId}", AlertSeverity.Success, "sales", "Satış artışı",
+                $"Bu ay {r.Name} satışları önceki ayın aynı dönemine göre %{r.Change:0} arttı ({r.Previous:0} → {r.Current:0} adet).",
+                false, $"/products/{r.ProductId}"));
+        }
+
+        foreach (var r in changes.Where(c => c.Change <= -35).OrderByDescending(c => c.Previous - c.Current).Take(3))
+        {
+            alerts.Add(new AlertDto($"trend-down-{r.ProductId}", AlertSeverity.Info, "sales", "Satış düşüşü",
+                $"Bu ay {r.Name} satışları önceki ayın aynı dönemine göre %{-r.Change:0} azaldı ({r.Previous:0} → {r.Current:0} adet).",
+                false, $"/products/{r.ProductId}"));
         }
     }
 }

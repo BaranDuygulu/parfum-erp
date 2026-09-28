@@ -18,6 +18,15 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+// Aynı sekmede eşzamanlı yenileme istekleri (ör. geliştirmede StrictMode, aynı anda 401 alan sorgular) tek isteğe indirgenir.
+let refreshInFlight: Promise<AuthResult> | null = null
+function refreshOnce(): Promise<AuthResult> {
+  refreshInFlight ??= authApi.refresh().finally(() => {
+    refreshInFlight = null
+  })
+  return refreshInFlight
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading')
   const [user, setUser] = useState<AuthUser | null>(null)
@@ -41,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.clearTimeout(refreshTimer.current)
     const delay = Math.max(30_000, new Date(result.expiresAt).getTime() - Date.now() - 60_000)
     refreshTimer.current = window.setTimeout(() => {
-      void authApi.refresh().then(applySessionRef.current).catch(() => clearSession())
+      void refreshOnce().then(applySessionRef.current).catch(() => clearSession())
     }, delay)
   }, [clearSession])
 
@@ -51,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      applySessionRef.current(await authApi.refresh())
+      applySessionRef.current(await refreshOnce())
       return true
     } catch {
       return false

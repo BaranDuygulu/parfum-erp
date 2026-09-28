@@ -139,7 +139,10 @@ public sealed class AuthService(
         var hash = HashToken(refreshToken);
         var now = clock.UtcNow;
         var stored = await db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
-        if (stored is null || !stored.IsActive(now))
+        // Aynı anahtarla birkaç saniye içinde gelen ikinci istek (iki sekme aynı anda yeniledi) saldırı sayılmaz.
+        var concurrentRefresh = stored is { RevokedAt: { } revokedAt, ReplacedByHash: not null } &&
+                                now - revokedAt < RotationGracePeriod && stored.ExpiresAt > now;
+        if (stored is null || (!stored.IsActive(now) && !concurrentRefresh))
         {
             // Döndürülmüş (eski) bir anahtar tekrar kullanıldıysa çalınmış olabilir: kullanıcının tüm oturumlarını kapat.
             if (stored is { RevokedAt: not null, ReplacedByHash: not null })
@@ -160,11 +163,18 @@ public sealed class AuthService(
         }
 
         var session = await IssueSessionAsync(user, ip, ct);
-        stored.RevokedAt = now;
-        stored.ReplacedByHash = HashToken(session.RefreshToken);
+        if (!concurrentRefresh)
+        {
+            stored.RevokedAt = now;
+            stored.ReplacedByHash = HashToken(session.RefreshToken);
+        }
+
         await db.SaveChangesAsync(ct);
         return session;
     }
+
+    /// <summary>Döndürülmüş yenileme anahtarının eşzamanlı istekler için kabul edildiği kısa süre.</summary>
+    private static readonly TimeSpan RotationGracePeriod = TimeSpan.FromSeconds(30);
 
     public async Task LogoutAsync(string? refreshToken, CancellationToken ct)
     {
