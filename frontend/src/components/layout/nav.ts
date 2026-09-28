@@ -1,7 +1,7 @@
 import {
   ArrowLeftRight, BadgePercent, BarChart3, Boxes, Building2, Calculator, ClipboardList, Coins, Factory, FileClock, FlaskConical, FolderTree,
   HandCoins, History, LayoutDashboard, Layers, ListChecks, type LucideIcon, Package, PackageOpen, Receipt, ReceiptText, RotateCcw, ScanBarcode,
-  ScrollText, Settings2, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Store, Tags, TrendingUp, Truck, UserCog, Users, Wallet, Warehouse,
+  ScrollText, Settings2, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Tags, TrendingUp, Truck, UserCog, Users, Wallet, Warehouse,
   AlertTriangle, CalendarClock, Landmark, Beaker, Droplets,
 } from 'lucide-react'
 import { P } from '@/lib/permissions'
@@ -116,7 +116,7 @@ export const navSections: NavSection[] = [
       { label: 'Roller', to: '/settings/roles', icon: ShieldCheck, permissions: [P.UsersManage], keywords: 'yetki' },
       { label: 'Fiyat Listeleri', to: '/settings/price-lists', icon: BadgePercent, permissions: [P.PricingManage], keywords: 'kademe toptan fiyat' },
       { label: 'Sistem Ayarları', to: '/settings/system', icon: Settings2, permissions: [P.SettingsManage], keywords: 'firma kdv pos' },
-      { label: 'Audit Log', to: '/settings/audit', icon: Store, permissions: [P.AuditView], keywords: 'denetim kayıt' },
+      { label: 'Denetim Kaydı', to: '/settings/audit', icon: FileClock, permissions: [P.AuditView], keywords: 'denetim kayıt audit log geçmiş' },
     ],
   },
 ]

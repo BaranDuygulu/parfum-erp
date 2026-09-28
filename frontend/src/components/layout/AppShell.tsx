@@ -320,7 +320,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
         <div className={cn('flex h-16 items-center border-b border-sidebar-border', collapsed ? 'justify-center' : 'px-4')}>
           <Link to="/" aria-label="Ana sayfa"><BrandMark collapsed={collapsed} name={settings?.companyName} /></Link>
         </div>
-        <ScrollArea className="flex-1">
+        {/* min-h-0: esnek sütunda kaydırma alanı içerik boyuna uzamasın, taşan menü kaydırılabilsin */}
+        <ScrollArea className="min-h-0 flex-1">
           <SidebarNav collapsed={collapsed} />
         </ScrollArea>
         {isDesktop && !isPos && (
