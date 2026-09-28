@@ -122,6 +122,11 @@ public sealed class WholesaleOrderService(
             {
                 Confirm(order, customer.Account?.Balance ?? 0, customer.CreditLimit);
             }
+            else if (order.Status == WholesaleOrderStatus.Confirmed)
+            {
+                // Onaylı sipariş düzenlenince (tutar artmış olabilir) risk limiti yeniden kontrol edilir.
+                EnsureCreditLimit(order, customer.Account?.Balance ?? 0, customer.CreditLimit);
+            }
 
             await db.SaveChangesAsync(token);
             return true;
@@ -225,15 +230,19 @@ public sealed class WholesaleOrderService(
 
     private void Confirm(WholesaleOrder order, decimal currentBalance, decimal creditLimit)
     {
+        EnsureCreditLimit(order, currentBalance, creditLimit);
+        order.Status = WholesaleOrderStatus.Confirmed;
+        order.ConfirmedAt = clock.UtcNow;
+    }
+
+    private static void EnsureCreditLimit(WholesaleOrder order, decimal currentBalance, decimal creditLimit)
+    {
         if (creditLimit > 0 && currentBalance + order.GrandTotal > creditLimit)
         {
             throw new BusinessRuleException(
                 $"Müşterinin risk limiti ({Labels.Money(creditLimit)}) aşılıyor. Mevcut borç: {Labels.Money(currentBalance)}, sipariş: {Labels.Money(order.GrandTotal)}.",
                 "credit_limit");
         }
-
-        order.Status = WholesaleOrderStatus.Confirmed;
-        order.ConfirmedAt = clock.UtcNow;
     }
 
     public async Task<WholesaleOrderDetailDto> ChangeStatusAsync(int id, OrderStatusInput input, CancellationToken ct)

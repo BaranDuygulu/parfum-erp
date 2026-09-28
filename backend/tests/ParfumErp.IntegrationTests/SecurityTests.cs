@@ -170,6 +170,39 @@ public sealed class SecurityTests(ErpFactory factory)
         Assert.Equal("nosniff", file.Headers.GetValues("X-Content-Type-Options").Single());
     }
 
+        [Theory]
+    [InlineData("stock-valuation")]
+    [InlineData("material-consumption")]
+    [InlineData("product-sales")]
+    public async Task Reports_hide_cost_columns_and_cost_charts_from_users_without_cost_permission(string key)
+    {
+        var warehouse = await factory.WarehouseAsync(); // rapor görebilir, maliyet göremez
+        var table = await warehouse.GetAsync($"/api/reports/{key}?preset=ThisYear");
+
+        string[] costKeys = ["cost", "profit", "margin", "value", "unitCost", "totalCost"];
+        Assert.DoesNotContain(table.Arr("columns"), c => costKeys.Contains(c!.Str("key")));
+        var chart = table["chart"]?.AsArray();
+        if (key != "product-sales")
+        {
+            Assert.True(chart is null || chart.Count == 0, "Maliyet grafiği yetkisiz kullanıcıya gönderilmemeli.");
+        }
+        else
+        {
+            Assert.All(chart ?? [], p => Assert.Null(p!["value2"]?.GetValue<decimal?>()));
+        }
+    }
+
+    [Fact]
+    public async Task Report_list_only_contains_reports_the_user_can_open()
+    {
+        var warehouse = await factory.WarehouseAsync();
+        foreach (var report in (await warehouse.GetAsync("/api/reports")).AsArray())
+        {
+            var (status, _) = await warehouse.SendRawAsync(HttpMethod.Get, $"/api/reports/{report.Str("key")}?preset=Today");
+            Assert.Equal(HttpStatusCode.OK, status);
+        }
+    }
+
         private Task<ApiClient> ClientFor(string role) => role switch
     {
         "cashier" => factory.CashierAsync(),

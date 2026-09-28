@@ -51,8 +51,12 @@ public sealed class ReportService(IAppDbContext db, ICurrentUser user, BusinessC
         new("collections", "Tahsilat raporu", "Finans", "Dönemdeki tahsilatlar ve ödeme yöntemi dağılımı.", ["date", "customer"], true),
     ];
 
+    /// <summary>Kullanıcının açabileceği raporlar (RunAsync ile aynı yetki kuralı: listede görünen rapor açılır).</summary>
     public IReadOnlyList<ReportDefinitionDto> List() =>
-        Definitions.Where(d => !d.RequiresFinancial || user.HasPermission(Permissions.ReportsFinancial)).ToList();
+        Definitions.Where(d => user.HasPermission(d.RequiresFinancial ? Permissions.ReportsFinancial : Permissions.ReportsView)).ToList();
+
+    /// <summary>Grafiğinin ana değeri maliyet olan raporlar: maliyet yetkisi yoksa grafik hiç gönderilmez.</summary>
+    private static readonly HashSet<string> CostChartReports = ["stock-valuation", "material-consumption", "profit", "cost-changes"];
 
     public async Task<ReportTable> RunAsync(string key, ReportQuery query, CancellationToken ct)
     {
@@ -95,7 +99,8 @@ public sealed class ReportService(IAppDbContext db, ICurrentUser user, BusinessC
         var keep = columns.Select(c => c.Key).ToHashSet();
         var rows = table.Rows.Select(r => r.Where(kv => keep.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value)).ToList();
         var totals = table.Totals?.Where(kv => keep.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
-        var chart = table.Chart?.Select(p => p with { Value2 = null }).ToList();
+        // İkinci seri (kâr) her raporda maliyet türevidir; ana değeri maliyet olan grafikler tamamen kaldırılır.
+        var chart = CostChartReports.Contains(table.Key) ? null : table.Chart?.Select(p => p with { Value2 = null }).ToList();
         return table with { Columns = columns, Rows = rows, Totals = totals, Chart = chart };
     }
 

@@ -40,17 +40,31 @@ public interface IAssistantLanguageModel
 /// </summary>
 public sealed class AssistantService(AssistantTools tools, ICurrentUser user, IEnumerable<IAssistantLanguageModel> models)
 {
-    public static readonly IReadOnlyList<string> ExampleQuestions =
+    /// <summary>Örnek sorular ve cevapladıkları niyet (takip önerilerinde az önce cevaplanan konu tekrar önerilmez).</summary>
+    private static readonly (string Intent, string Question)[] Examples =
     [
-        "Bu ay kaç TL satış yaptık?",
-        "En çok hangi parfüm satıldı?",
-        "Toptan müşterilerden en yüksek borç kimde?",
-        "Hangi hammaddeler kritik?",
-        "Ocean Blue'nun maliyeti ne?",
-        "Vadesi geçen alacaklar",
-        "Bekleyen siparişler",
-        "Bu ay kaç adet üretim yaptık?",
+        ("sales_summary", "Bu ay kaç TL satış yaptık?"),
+        ("top_products", "En çok hangi parfüm satıldı?"),
+        ("top_debtors", "Toptan müşterilerden en yüksek borç kimde?"),
+        ("critical_materials", "Hangi hammaddeler kritik?"),
+        ("product_cost", "Ocean Blue'nun maliyeti ne?"),
+        ("overdue", "Vadesi geçen alacaklar"),
+        ("pending_orders", "Bekleyen siparişler"),
+        ("production", "Bu ay kaç adet üretim yaptık?"),
+        ("profit", "Bu ay ne kadar kâr ettik?"),
+        ("low_stock", "Stoğu azalan parfümler hangileri?"),
     ];
+
+    public static readonly IReadOnlyList<string> ExampleQuestions = Examples.Select(e => e.Question).ToList();
+
+    /// <summary>Cevaplanan niyetle ilgili olmayan, her seferinde farklı sıradan 3 öneri.</summary>
+    private static List<string> FollowUps(string intent)
+    {
+        var start = Math.Abs(intent.GetHashCode(StringComparison.Ordinal)) % Examples.Length;
+        return Examples.Skip(start).Concat(Examples.Take(start))
+            .Where(e => e.Intent != intent && !(intent == "top_profit" && e.Intent == "top_products"))
+            .Select(e => e.Question).Take(3).ToList();
+    }
 
     public async Task<AssistantAnswer> AskAsync(AssistantRequest request, CancellationToken ct)
     {
@@ -176,7 +190,7 @@ public sealed class AssistantService(AssistantTools tools, ICurrentUser user, IE
 
     private static AssistantAnswer From(string intent, ToolResult result) =>
         new(result.Summary, "Kural tabanlı", intent, result.Table is null ? [] : [result.Table], [result.Source], result.Link,
-            ExampleQuestions.Where(q => !q.Contains(intent, StringComparison.OrdinalIgnoreCase)).Take(3).ToList());
+            FollowUps(intent));
 
     private static AssistantAnswer Help(string text) =>
         new(text, "Kural tabanlı", null, [], [], null, ExampleQuestions);
