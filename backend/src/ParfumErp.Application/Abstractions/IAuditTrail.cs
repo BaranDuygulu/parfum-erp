@@ -18,10 +18,15 @@ public static class AuditScope
 
     public static bool IsSuppressed => Suppressed.Value;
 
-    public static IDisposable Suppress()
+    public static IDisposable Suppress() => Set(true);
+
+    /// <summary>Bastırılmış bir kapsam içinde belirli bir işlemi yine de denetim kaydına almak için.</summary>
+    public static IDisposable Allow() => Set(false);
+
+    private static IDisposable Set(bool suppressed)
     {
         var previous = Suppressed.Value;
-        Suppressed.Value = true;
+        Suppressed.Value = suppressed;
         return new Restore(() => Suppressed.Value = previous);
     }
 

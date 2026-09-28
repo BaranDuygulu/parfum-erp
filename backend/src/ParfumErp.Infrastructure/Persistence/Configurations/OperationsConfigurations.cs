@@ -265,7 +265,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         b.Property(x => x.ClientRequestId).HasMaxLength(64);
         foreach (var p in new[] { nameof(Sale.GrossAmount), nameof(Sale.DiscountTotal), nameof(Sale.NetTotal),
                      nameof(Sale.VatTotal), nameof(Sale.GrandTotal), nameof(Sale.CostTotal), nameof(Sale.GrossProfit),
-                     nameof(Sale.PaidAmount), nameof(Sale.ReturnedAmount) })
+                     nameof(Sale.PaidAmount), nameof(Sale.ReturnedAmount), nameof(Sale.ReturnedNetAmount), nameof(Sale.ReturnedCost) })
         {
             b.Property(p).HasPrecision(18, 2);
         }

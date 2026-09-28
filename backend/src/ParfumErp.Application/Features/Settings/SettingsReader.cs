@@ -75,7 +75,7 @@ public static class SettingKeys
         [WholesalePaymentTermDays] = "30",
         [DefaultCaseSize] = "24",
         [BarcodePrefix] = "8690001",
-        [MonthlySalesTarget] = "450000",
+        [MonthlySalesTarget] = "750000",
         [Theme] = "system",
     };
 }

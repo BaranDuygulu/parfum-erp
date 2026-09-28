@@ -12,9 +12,10 @@ public static class CurrentUserExtensions
     /// <summary>Kullanıcı maliyet/kâr görebilir mi? (Kasiyer göremez.)</summary>
     public static bool CanSeeCosts(this ICurrentUser user) => user.HasPermission(Permissions.CostsView);
 
-    public static void Require(this ICurrentUser user, string permission)
+    /// <summary>Verilen yetkilerden en az biri yoksa işlemi reddeder.</summary>
+    public static void Require(this ICurrentUser user, params string[] anyOf)
     {
-        if (!user.HasPermission(permission))
+        if (!anyOf.Any(user.HasPermission))
         {
             throw new ForbiddenException();
         }

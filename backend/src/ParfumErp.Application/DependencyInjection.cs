@@ -22,6 +22,8 @@ public static class DependencyInjection
         services.AddScoped<AccountLedger>();
         services.AddScoped<CashLedger>();
         services.AddScoped<ReceivableAllocator>();
+        services.AddScoped<Features.Sales.SaleComposer>();
+        services.AddScoped<Features.Assistant.AssistantTools>();
 
         // Özellik servisleri: "...Service" ile biten tüm sınıflar kendi tipleriyle scoped kaydedilir.
         var assembly = Assembly.GetExecutingAssembly();
@@ -33,7 +35,9 @@ public static class DependencyInjection
             services.AddScoped(type);
         }
 
-        services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
+        // Şifre politikası başka doğrulayıcıların içinde kullanılan yardımcıdır; string parametrelere bağlanmasın diye kaydedilmez.
+        services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true,
+            filter: r => r.ValidatorType != typeof(Features.Auth.PasswordPolicyValidator));
         return services;
     }
 }

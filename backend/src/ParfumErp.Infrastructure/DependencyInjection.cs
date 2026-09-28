@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ParfumErp.Application.Abstractions;
+using ParfumErp.Application.Features.Assistant;
+using ParfumErp.Infrastructure.Assistant;
 using ParfumErp.Infrastructure.Integrations;
 using ParfumErp.Infrastructure.Persistence;
 using ParfumErp.Infrastructure.Persistence.Interceptors;
@@ -49,6 +51,9 @@ public static class DependencyInjection
         services.AddScoped<IPaymentProvider, DemoPaymentProvider>();
 
         services.AddSingleton<IReportExporter, ReportExporter>();
+
+        // AI asistanı: dil modeli opsiyoneldir (Ai__Provider=Anthropic). Yoksa kural tabanlı motor çalışır.
+        services.AddScoped<IAssistantLanguageModel, ClaudeAssistantModel>();
         return services;
     }
 }

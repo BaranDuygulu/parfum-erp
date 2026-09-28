@@ -92,7 +92,8 @@ public sealed class ValidationFilter(IServiceProvider services) : IAsyncActionFi
     {
         foreach (var argument in context.ActionArguments.Values)
         {
-            if (argument is null)
+            // Yalnızca istek gövdesi / sorgu modelleri doğrulanır; string, sayı, tarih gibi basit parametreler değil.
+            if (argument is null || argument is string || argument.GetType().IsPrimitive || argument.GetType().IsValueType)
             {
                 continue;
             }

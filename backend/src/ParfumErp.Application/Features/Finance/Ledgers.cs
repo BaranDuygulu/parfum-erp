@@ -88,7 +88,7 @@ public sealed class CashLedger(IAppDbContext db, BusinessClock clock)
 {
     public async Task<CashTransaction> PostAsync(int cashAccountId, decimal signedAmount, CashTransactionCategory category,
         string description, string? documentNo, string? sourceType, int? sourceId, CancellationToken ct,
-        string? expenseCategory = null)
+        string? expenseCategory = null, DateTime? date = null, bool preventNegativeCash = false)
     {
         var account = db.CashAccounts.Local.FirstOrDefault(a => a.Id == cashAccountId)
                       ?? await db.CashAccounts.FirstOrDefaultAsync(a => a.Id == cashAccountId, ct)
@@ -100,11 +100,17 @@ public sealed class CashLedger(IAppDbContext db, BusinessClock clock)
         }
 
         var amount = Money.Round(signedAmount);
+        if (preventNegativeCash && account.Type == CashAccountType.Cash && account.Balance + amount < 0)
+        {
+            throw new BusinessRuleException(
+                $"{account.Name} bakiyesi yetersiz ({Labels.Money(account.Balance)}). Nakit kasa eksiye düşemez.", "insufficient_cash");
+        }
+
         account.Balance += amount;
         var tx = new CashTransaction
         {
             CashAccount = account,
-            TransactionDate = clock.UtcNow,
+            TransactionDate = date ?? clock.UtcNow,
             Amount = amount,
             BalanceAfter = account.Balance,
             Category = category,

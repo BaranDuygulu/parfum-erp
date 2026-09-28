@@ -12,7 +12,7 @@ using ParfumErp.Infrastructure.Persistence;
 namespace ParfumErp.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20260928022508_InitialCreate")]
+    [Migration("20260928030934_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -2925,6 +2925,14 @@ namespace ParfumErp.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit");
 
                     b.Property<decimal>("ReturnedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ReturnedCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ReturnedNetAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 

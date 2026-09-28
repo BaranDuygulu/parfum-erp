@@ -46,6 +46,10 @@ public class Sale : BaseEntity
     public decimal PaidAmount { get; set; }
     /// <summary>İade edilen malın tutarı (KDV dahil, bilgi amaçlı; ödeme durumu PaidAmount ile izlenir).</summary>
     public decimal ReturnedAmount { get; set; }
+    /// <summary>İadelerin KDV hariç tutarı (net ciro = NetTotal − ReturnedNetAmount).</summary>
+    public decimal ReturnedNetAmount { get; set; }
+    /// <summary>İadede stoğa geri dönen malın maliyeti (net kâr = GrossProfit − ReturnedNetAmount + ReturnedCost).</summary>
+    public decimal ReturnedCost { get; set; }
     public DateOnly? DueDate { get; set; }
     public string? InvoiceNo { get; set; }
     public string? Notes { get; set; }

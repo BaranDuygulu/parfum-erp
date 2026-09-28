@@ -41,6 +41,18 @@ public sealed class DatabaseInitializer(
     {
         await WaitForDatabaseAsync(ct);
 
+        // Geliştirmede demo veriyi bugüne göre sıfırdan üretmek için: dotnet run -- --Database:ResetOnStartup=true
+        if (configuration.GetValue("Database:ResetOnStartup", false))
+        {
+            if (!environment.IsDevelopment())
+            {
+                throw new InvalidOperationException("Database:ResetOnStartup yalnızca Development ortamında kullanılabilir.");
+            }
+
+            logger.LogWarning("Database:ResetOnStartup=true → veritabanı silinip yeniden oluşturuluyor.");
+            await db.Database.EnsureDeletedAsync(ct);
+        }
+
         logger.LogInformation("Veritabanı migration'ları uygulanıyor...");
         await db.Database.MigrateAsync(ct);
 
