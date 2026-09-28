@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Parfüm ERP Windows masaüstü uygulaması + kurulum dosyası (aynı exe).
+    Derleme: desktop\build.ps1  →  artifacts\ParfumERP-Kurulum.exe
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>ParfumErp.Desktop</RootNamespace>
+    <AssemblyName>ParfumERP</AssemblyName>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+
+    <Product>Parfüm ERP</Product>
+    <Company>Parfüm ERP</Company>
+    <Description>Parfüm üretim, stok, perakende ve toptan satış yönetimi</Description>
+    <Version>1.0.0</Version>
+    <Copyright>© 2026</Copyright>
+
+    <!-- Web API projesi (exe) sunucu olarak aynı süreçte barındırılır. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <NoWarn>$(NoWarn);CS1591;NETSDK1206</NoWarn>
+    <!-- WebView2 paketindeki (kullanılmayan) WPF denetiminin WindowsBase sürüm uyarısı -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+  </PropertyGroup>
+
+  <!-- Yayın: tek dosya, .NET çalışma zamanı içinde (hedef bilgisayarda .NET kurulu olması gerekmez). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>tr;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4191.47" />
+    <ProjectReference Include="..\..\backend\src\ParfumErp.Api\ParfumErp.Api.csproj" />
+  </ItemGroup>
+
+  <!-- Ön yüz derlemesi (frontend\dist) uygulamanın wwwroot klasörüne girer. -->
+  <ItemGroup Condition="Exists('..\..\frontend\dist\index.html')">
+    <Content Include="..\..\frontend\dist\**\*" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,61 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.Data.SqlClient;
+
+namespace ParfumErp.Desktop.Core;
+
+/// <summary>Kurulumda oluşturulan kalıcı ayarlar (%LOCALAPPDATA%\ParfumERP\config.json). Yeniden kurulumda korunur.</summary>
+internal sealed class AppConfig
+{
+    public const string DefaultDatabaseName = "ParfumErp";
+    public const string LocalDbServer = @"(localdb)\MSSQLLocalDB";
+
+    public string InstallDir { get; set; } = "";
+    public string ConnectionString { get; set; } = "";
+    public string DatabaseName { get; set; } = DefaultDatabaseName;
+    /// <summary>Veritabanı bu bilgisayardaki SQL Server LocalDB'de mi (dosyalar data klasöründe).</summary>
+    public bool UsesLocalDb { get; set; } = true;
+    public string JwtSecret { get; set; } = "";
+    public int Port { get; set; } = 5095;
+    public bool DemoData { get; set; } = true;
+    public bool ForcePasswordChange { get; set; }
+    public string InstalledVersion { get; set; } = "";
+    public DateTime InstalledAt { get; set; }
+
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public static AppConfig? Load()
+    {
+        try
+        {
+            return File.Exists(AppPaths.ConfigFile)
+                ? JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(AppPaths.ConfigFile))
+                : null;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("config.json okunamadı", ex);
+            return null;
+        }
+    }
+
+    public void Save()
+    {
+        Directory.CreateDirectory(AppPaths.DataRoot);
+        var temp = AppPaths.ConfigFile + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(this, Json));
+        File.Move(temp, AppPaths.ConfigFile, overwrite: true);
+    }
+
+    public static string NewSecret() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+
+    public static string LocalDbConnection(string database) => new SqlConnectionStringBuilder
+    {
+        DataSource = LocalDbServer,
+        InitialCatalog = database,
+        IntegratedSecurity = true,
+        TrustServerCertificate = true,
+        ConnectTimeout = 60,
+        MultipleActiveResultSets = false,
+    }.ConnectionString;
+}

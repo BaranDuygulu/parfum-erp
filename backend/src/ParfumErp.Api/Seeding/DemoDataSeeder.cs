@@ -98,7 +98,8 @@ public sealed class DemoDataSeeder(
         for (var day = start; day <= _today; day = day.AddDays(1))
         {
             await SimulateDayAsync(day, ct);
-            if (day.Day == 1 || day == _today)
+            // Haftada bir ilerleme kaydı (masaüstü kurulumu bununla ilerleme çubuğunu günceller).
+            if (day.DayOfWeek == DayOfWeek.Monday || day == _today)
             {
                 logger.LogInformation("Demo simülasyonu: {Day:yyyy-MM-dd} tamamlandı", day);
             }

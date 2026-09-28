@@ -11,6 +11,7 @@ geçmişi (üretim, satın alma, 700+ satış, toptan siparişler, tahsilatlar, 
 
 ## İçindekiler
 
+- [Windows masaüstü uygulaması (tek tuşla kurulum)](#windows-masaüstü-uygulaması-tek-tuşla-kurulum)
 - [Hızlı başlangıç](#hızlı-başlangıç)
 - [Demo hesapları](#demo-hesapları)
 - [Modüller](#modüller)
@@ -24,6 +25,43 @@ geçmişi (üretim, satın alma, 700+ satış, toptan siparişler, tahsilatlar, 
 
 Ayrıntılı belgeler: [Mimari](docs/ARCHITECTURE.md) · [İş kuralları](docs/BUSINESS_RULES.md) · [Kararlar](docs/DECISIONS.md) ·
 [API](docs/API.md) · [Ön yüz kuralları](docs/FRONTEND_CONVENTIONS.md)
+
+---
+
+## Windows masaüstü uygulaması (tek tuşla kurulum)
+
+İşletmede kullanmanın en kolay yolu: **tek dosya — `ParfumERP-Kurulum.exe`** (~75 MB). Docker, .NET ya da ayrıca veritabanı
+kurmak gerekmez.
+
+1. `ParfumERP-Kurulum.exe`'yi çift tıklayın.
+2. **Kur ve Başlat**'a basın. Kurulum şunları sırayla yapar ve bitince uygulamayı açar:
+   - sistem kontrolü (64 bit Windows 10/11, boş alan),
+   - uygulama penceresi bileşeni **Microsoft Edge WebView2** (Windows 11'de zaten var; yoksa indirir),
+   - veritabanı motoru **Microsoft SQL Server Express LocalDB** (yoksa Microsoft'tan indirip kurar; Windows **bir kez** yönetici onayı ister),
+   - uygulamayı `%LOCALAPPDATA%\Programs\ParfumERP` klasörüne kopyalar,
+   - veritabanını oluşturur, seçiliyse 6 aylık demo işletme verisini üretir (~1,5 dakika),
+   - masaüstü + Başlat menüsü kısayolu ve **Uygulamalar ve özellikler** kaydını oluşturur.
+3. Sonraki açılışlar masaüstündeki **Parfüm ERP** kısayoluyla (3–5 saniye).
+
+| Konu | Ayrıntı |
+|---|---|
+| Nasıl çalışır | Uygulama kendi penceresinde açılır; sunucu aynı süreçte ve **yalnız bu bilgisayara açık** (127.0.0.1) çalışır, pencere kapanınca durur |
+| Veriler | `%LOCALAPPDATA%\ParfumERP\` altında: `data` (veritabanı dosyaları), `uploads` (görseller), `logs` (günlük), `config.json` |
+| Güncelleme | Yeni `ParfumERP-Kurulum.exe`'yi çalıştırın → **Güncelle ve Başlat**; veriler, kullanıcılar ve ayarlar korunur, veritabanı otomatik güncellenir |
+| Kaldırma | Ayarlar → Uygulamalar → Parfüm ERP → Kaldır. İsterseniz verileri de siler; LocalDB başka programlar da kullanabileceği için kalır |
+| Demo verisiz kurulum | "Demo verileriyle kur" işaretini kaldırın: boş işletme açılır, hazır hesaplar ilk girişte şifre değiştirmek zorundadır |
+| Güvenlik | İndirilen Microsoft kurulum dosyalarının dijital imzası doğrulanır; imzasız ya da değiştirilmiş dosya çalıştırılmaz |
+| SmartScreen uyarısı | Kurulum dosyası kod imzalama sertifikasıyla imzalı olmadığından Windows "Windows bilgisayarınızı korudu" diyebilir: **Ek bilgi → Yine de çalıştır** |
+
+**Kurulum dosyasını üretmek** (geliştirici bilgisayarında, depo kökünden):
+
+```bash
+powershell -ExecutionPolicy Bypass -File desktop/build.ps1
+```
+
+Çıktı `artifacts/ParfumERP-Kurulum.exe` olur. Yöneticiler için komut satırı seçenekleri: `--install --silent` (sessiz kurulum),
+`--install-dir <klasör>`, `--no-demo`, `--no-shortcuts`, `--no-register`, `--connection "<SQL Server bağlantısı>"` (LocalDB yerine
+mevcut bir SQL Server), `--uninstall --silent [--delete-data]`, tanılama için `--check-prerequisites`.
 
 ---
 
@@ -219,6 +257,9 @@ backend/
   src/ParfumErp.Infrastructure/  EF Core, migration'lar, kesiciler, rapor dışa aktarım, demo entegrasyonlar
   src/ParfumErp.Api/             Controller'lar, güvenlik, demo veri simülasyonu (Seeding/)
   tests/                         UnitTests, IntegrationTests
+desktop/
+  ParfumErp.Desktop/             Windows masaüstü uygulaması + kurulum sihirbazı (aynı exe; WinForms + WebView2)
+  build.ps1                      Kurulum dosyasını üretir (artifacts/ParfumERP-Kurulum.exe)
 frontend/
   src/app/                       Router, yetki korumaları
   src/components/                Kabuk, tablo, form alanları, grafik kiti, ödeme diyalogları, fiş
@@ -238,4 +279,6 @@ docs/                            Mimari, iş kuralları, kararlar, API, ön yüz
 | Ekranda "Oturumun süresi doldu" | Veritabanı sıfırlandıysa normaldir; tekrar giriş yapın |
 | `dotnet test` derlemesi "dosya kullanımda" hatası veriyor | Çalışan API `ParfumErp.Api.dll`'i kilitler: API'yi durdurun ya da `dotnet test -p:OutDir=<geçici klasör>` kullanın |
 | Windows PowerShell 5.1'de Türkçe karakterler bozuluyor | Dosyaları UTF-8 düzenleyiciyle açın; betiklerde `Set-Content -Encoding utf8` kullanın |
+| Masaüstü kurulumu "SQL Server LocalDB kurulamadı" diyor | İnternet bağlantısını ve yönetici onayını kontrol edip **Tekrar dene**; olmazsa hata mesajındaki elle kurulum adımını izleyin. Ayrıntı: `%LOCALAPPDATA%\ParfumERP\logs` |
+| Masaüstü uygulaması açılmıyor | Açılış ekranındaki **Günlüğü aç** hatayı gösterir; `ParfumERP.exe --check-prerequisites` önkoşulları listeler |
 | PDF'te Türkçe karakter yok | Linux'ta `fonts-dejavu-core` kurulu olmalı (Docker imajında kurulu) |

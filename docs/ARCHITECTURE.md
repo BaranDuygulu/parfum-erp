@@ -84,6 +84,10 @@ Ayrıntılı kalıplar: [FRONTEND_CONVENTIONS.md](FRONTEND_CONVENTIONS.md).
 
 ## Dağıtım
 
+**Windows masaüstü (önerilen, tek tuş):** `desktop/ParfumErp.Desktop` — WinForms + WebView2 kabuğu. Web API projesini referans alır ve `ErpHost.Build(...)` ile aynı sunucuyu kendi sürecinde, yalnız 127.0.0.1 üzerinde çalıştırır; ön yüz derlemesi exe içindeki `wwwroot`'tan sunulur. Veritabanı SQL Server Express LocalDB, ayarlar ve veriler `%LOCALAPPDATA%\ParfumERP` altındadır. Ayrıntı: [DECISIONS.md → K-13](DECISIONS.md).
+
+**Sunucu / çok kullanıcılı (Docker):**
+
 `docker-compose.yml`:
 - `db`: SQL Server 2022 (Express varsayılan), kalıcı birim, sağlık kontrolü.
 - `api` (profil `full`): çok aşamalı .NET 10 imajı, kök olmayan kullanıcı, `/health` kontrolü, görseller kalıcı birimde.

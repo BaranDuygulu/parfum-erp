@@ -33,3 +33,6 @@ Thumbs.db
 
 # Tooling scratch
 .scratch/
+
+# Desktop installer build output
+artifacts/

@@ -59,3 +59,19 @@ Her karar kısa bağlamı, seçilen yolu ve sonucunu içerir.
 ## K-12 · Ön yüzde next-themes yerine yerel tema sağlayıcı
 - **Bağlam:** `next-themes` React 19'da istemci tarafında `<script>` render ettiği için konsol hatası üretiyordu.
 - **Karar:** 60 satırlık yerel `ThemeProvider` + index.html'de ilk boyama betiği (koyu temada beyaz yanıp sönme olmaz).
+
+## K-13 · Windows masaüstü paketi: tek exe, LocalDB, WebView2, süreç içi sunucu
+- **Bağlam:** İşletme kullanıcısı için Docker / .NET / SQL Server kurmak çok zor; "tek tuşla kur ve başlat" istendi.
+- **Karar:**
+  - Kendi .NET çalışma zamanını taşıyan tek exe (`ParfumERP.exe`, ~75 MB). Kurulum klasörü dışından açılınca kurulum sihirbazı,
+    kurulum klasöründen açılınca uygulama, `--uninstall` ile kaldırma olarak çalışır.
+  - Sunucu (web API ile aynı `ErpHost` kodu) masaüstü sürecinde, yalnız `127.0.0.1`'e açık çalışır; arayüz WebView2 penceresinde açılır.
+    Pencere kapanınca sunucu durur.
+  - Veritabanı **SQL Server Express LocalDB**. SQLite'a geçmek MERGE, rowversion ve decimal toplamları gibi SQL Server'a özgü
+    davranışları bozacaktı. Veritabanı dosyaları uygulamanın veri klasöründe durur.
+  - LocalDB, Microsoft'un kalıcı yönlendirme bağlantılarındaki SQL Express önyükleyicisiyle indirilir (2022 → 2025 → 2019 yedekli).
+    Önyükleyicinin ve MSI'nin Microsoft imzası WinVerifyTrust ile doğrulanır. Önyükleyici yönetici izni istediği için indirme ve kurulum
+    tek bir yönetici işleminde yapılır (kullanıcı bir kez onay verir).
+  - Uygulama kullanıcı klasörüne kurulur (Program Files değil); yönetici onayı gereken tek adım LocalDB'dir.
+- **Sonuç:** Kullanıcı yalnız "Kur ve Başlat"a basar; LocalDB yoksa bir kez "Evet" der. Kod imzalama sertifikası olmadığı için
+  SmartScreen uyarısı çıkabilir; ticari dağıtım için EV kod imzalama sertifikası önerilir.
