@@ -1,0 +1,146 @@
+using System.Net;
+using Microsoft.Data.SqlClient;
+using ParfumErp.Application.Features.Materials;
+using ParfumErp.Domain.Enums;
+using ParfumErp.IntegrationTests.Infrastructure;
+
+namespace ParfumErp.IntegrationTests;
+
+/// <summary>Kimlik doğrulama, rol yetkileri, maliyet gizliliği ve doğrulama hataları.</summary>
+[Collection(ErpCollection.Name)]
+public sealed class SecurityTests(ErpFactory factory)
+{
+    [Fact]
+    public async Task Anonymous_requests_are_rejected()
+    {
+        var (status, _) = await factory.Anonymous().SendRawAsync(HttpMethod.Get, "/api/products");
+        Assert.Equal(HttpStatusCode.Unauthorized, status);
+    }
+
+    [Fact]
+    public async Task Wrong_password_returns_friendly_error_without_revealing_which_field_is_wrong()
+    {
+        // 400 (401 değil): ön yüz 401'i "oturum süresi doldu" olarak yorumlar; hatalı giriş bir form hatasıdır.
+        var (status, body) = await factory.Anonymous().SendRawAsync(HttpMethod.Post, "/api/auth/login",
+            new { email = "warehouse@example.com", password = "yanlis-sifre" });
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal("invalid_credentials", body.Str("code"));
+        Assert.Contains("E-posta veya şifre", body.Str("title"));
+    }
+
+    [Fact]
+    public async Task Passwords_are_stored_as_salted_hashes()
+    {
+        await using var connection = new SqlConnection(ErpFactory.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new SqlCommand("SELECT Email, PasswordHash FROM Users", connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        var hashes = new List<string>();
+        while (await reader.ReadAsync())
+        {
+            var hash = reader.GetString(1);
+            Assert.DoesNotContain("123!", hash);
+            Assert.True(hash.Length >= 60, "Şifre özeti beklenenden kısa: " + reader.GetString(0));
+            hashes.Add(hash);
+        }
+
+        Assert.Equal(hashes.Count, hashes.Distinct().Count()); // her kullanıcıya ayrı tuz
+    }
+
+    [Fact]
+    public async Task Refresh_cookie_issues_a_new_access_token_and_logout_revokes_it()
+    {
+        var client = factory.Anonymous();
+        var login = await client.PostAsync("/api/auth/login", new { email = "production@example.com", password = "Production123!" });
+        Assert.False(string.IsNullOrEmpty(login.Str("accessToken")));
+
+        var refreshed = await client.PostAsync("/api/auth/refresh");
+        Assert.False(string.IsNullOrEmpty(refreshed.Str("accessToken")));
+
+        await client.PostAsync("/api/auth/logout");
+        var (status, _) = await client.SendRawAsync(HttpMethod.Post, "/api/auth/refresh");
+        Assert.Equal(HttpStatusCode.Unauthorized, status);
+    }
+
+    [Theory]
+    [InlineData("cashier", "/api/purchasing/orders")]
+    [InlineData("cashier", "/api/reports/profit")]
+    [InlineData("cashier", "/api/accounts")]
+    [InlineData("cashier", "/api/users")]
+    [InlineData("warehouse", "/api/accounts")]
+    [InlineData("warehouse", "/api/cash/accounts")]
+    [InlineData("production", "/api/customers")]
+    [InlineData("accounting", "/api/users")]
+    [InlineData("production", "/api/audit-logs")]
+    public async Task Roles_cannot_reach_other_modules(string role, string path)
+    {
+        var api = await ClientFor(role);
+        var (status, _) = await api.SendRawAsync(HttpMethod.Get, path);
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+    }
+
+    [Theory]
+    [InlineData("cashier", "/api/variants")]
+    [InlineData("warehouse", "/api/stock")]
+    [InlineData("production", "/api/production/orders")]
+    [InlineData("accounting", "/api/accounts")]
+    [InlineData("accounting", "/api/reports/profit")]
+    public async Task Roles_can_reach_their_own_modules(string role, string path)
+    {
+        var api = await ClientFor(role);
+        var (status, _) = await api.SendRawAsync(HttpMethod.Get, path);
+        Assert.Equal(HttpStatusCode.OK, status);
+    }
+
+    [Fact]
+    public async Task Cashier_never_sees_cost_or_profit()
+    {
+        var admin = await factory.AdminAsync();
+        var (_, store) = await TestData.WarehousesAsync(admin);
+        var (_, variant) = await TestData.CreateProductAsync(admin, TestData.Unique("Gizli Maliyet"));
+        await TestData.OpeningStockAsync(admin, store, variant, 10m, 55m);
+
+        var cashier = await factory.CashierAsync();
+        var lookup = await cashier.GetAsync($"/api/variants/{variant}?warehouseId={store}");
+        Assert.Null(lookup["unitCost"]?.GetValue<decimal?>());
+
+        var sale = await cashier.PostAsync("/api/pos/sales", TestData.PosSale(store, variant, 1m, 600m));
+        var detail = await cashier.GetAsync($"/api/sales/{sale["sale"].Int("id")}");
+        Assert.Null(detail["costTotal"]?.GetValue<decimal?>());
+        Assert.Null(detail["grossProfit"]?.GetValue<decimal?>());
+        Assert.All(detail.Arr("items"), i => Assert.Null(i!["unitCost"]?.GetValue<decimal?>()));
+
+        // Yönetici aynı satışın kârını görür.
+        var adminDetail = await admin.GetAsync($"/api/sales/{sale["sale"].Int("id")}");
+        Assert.Equal(445m, adminDetail.Dec("grossProfit")); // 500 net − 55 maliyet
+    }
+
+    [Fact]
+    public async Task Validation_errors_are_returned_per_field_in_turkish()
+    {
+        var admin = await factory.AdminAsync();
+        var (status, body) = await admin.SendRawAsync(HttpMethod.Post, "/api/materials",
+            new MaterialInput(null, "", MaterialKind.Raw, MaterialType.Essence, UnitOfMeasure.Milliliter, null, -1m, null, null, null, null));
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        var errors = body!["errors"]!.AsObject();
+        Assert.True(errors.ContainsKey("name"), body.ToJsonString());
+    }
+
+    [Fact]
+    public async Task Unknown_records_return_not_found_with_turkish_message()
+    {
+        var admin = await factory.AdminAsync();
+        var (status, body) = await admin.SendRawAsync(HttpMethod.Get, "/api/products/999999");
+        Assert.Equal(HttpStatusCode.NotFound, status);
+        Assert.Contains("bulunamadı", body.Str("title"));
+    }
+
+    private Task<ApiClient> ClientFor(string role) => role switch
+    {
+        "cashier" => factory.CashierAsync(),
+        "warehouse" => factory.WarehouseAsync(),
+        "production" => factory.ProductionAsync(),
+        "accounting" => factory.AccountingAsync(),
+        _ => factory.AdminAsync(),
+    };
+}

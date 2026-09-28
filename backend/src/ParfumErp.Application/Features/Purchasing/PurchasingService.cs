@@ -469,7 +469,7 @@ public sealed class PurchasingService(
             {
                 r.Id, r.ReceiptNo, r.ReceiptDate, r.SupplierId, Supplier = r.Supplier.CompanyName,
                 OrderNo = r.PurchaseOrder != null ? r.PurchaseOrder.OrderNo : null, r.SupplierInvoiceNo, Count = r.Items.Count,
-                r.GrandTotal, r.DueDate, Materials = r.Items.Select(i => i.Material.Name).Take(3).ToList(),
+                r.GrandTotal, r.DueDate, Materials = r.Items.OrderBy(i => i.Id).Select(i => i.Material.Name).Take(3).ToList(),
             })
             .ToPagedAsync(query, ct);
         return new PagedResult<ReceiptListItemDto>(page.Items.Select(r => new ReceiptListItemDto(r.Id, r.ReceiptNo, r.ReceiptDate, r.SupplierId,

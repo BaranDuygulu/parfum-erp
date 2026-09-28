@@ -92,7 +92,7 @@ public sealed class AssistantTools(IAppDbContext db, ICurrentUser user, Business
         var (from, to) = clock.RangeUtc(range.From, range.To);
         var row = await db.Sales.AsNoTracking()
             .Where(s => s.SaleDate >= from && s.SaleDate < to && s.Status != SaleStatus.Cancelled)
-            .GroupBy(_ => 1)
+            .GroupBy(_ => 1).OrderBy(g => g.Key)
             .Select(g => new
             {
                 Net = g.Sum(s => s.NetTotal - s.ReturnedNetAmount), Cost = g.Sum(s => s.CostTotal - s.ReturnedCost),

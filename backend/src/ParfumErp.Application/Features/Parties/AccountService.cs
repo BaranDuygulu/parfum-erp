@@ -20,7 +20,7 @@ public static class AccountStatements
         var sign = type == AccountType.Customer ? 1 : -1;
         var before = await db.AccountTransactions.AsNoTracking()
             .Where(t => t.AccountId == accountId && t.TransactionDate < fromUtc)
-            .GroupBy(_ => 1)
+            .GroupBy(_ => 1).OrderBy(g => g.Key)
             .Select(g => new { Debit = g.Sum(t => t.Debit), Credit = g.Sum(t => t.Credit) })
             .FirstOrDefaultAsync(ct);
         var opening = before is null ? 0 : sign * (before.Debit - before.Credit);

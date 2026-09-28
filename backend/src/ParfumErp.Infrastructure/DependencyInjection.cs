@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ParfumErp.Application.Abstractions;
@@ -21,6 +22,7 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Default")
                                ?? throw new InvalidOperationException(
                                    "ConnectionStrings:Default tanımlı değil. .env dosyasını veya ortam değişkenlerini kontrol edin.");
+        var strictQueries = configuration.GetValue("Database:StrictQueries", false);
 
         services.AddScoped<EntityStampInterceptor>();
         services.AddScoped<AuditLogInterceptor>();
@@ -36,6 +38,13 @@ public static class DependencyInjection
             options.AddInterceptors(
                 sp.GetRequiredService<EntityStampInterceptor>(),
                 sp.GetRequiredService<AuditLogInterceptor>());
+
+            // Testlerde (Database:StrictQueries=true) belirsiz sonuç verebilecek sorgular uyarı değil hata olur.
+            if (strictQueries)
+            {
+                options.ConfigureWarnings(w => w.Throw(CoreEventId.FirstWithoutOrderByAndFilterWarning,
+                    CoreEventId.RowLimitingOperationWithoutOrderByWarning));
+            }
         });
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 

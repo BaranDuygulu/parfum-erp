@@ -16,7 +16,7 @@ public sealed class SalesService(IAppDbContext db, ICurrentUser user, BusinessCl
         var today = clock.Today;
         var q = Filter(db.Sales.AsNoTracking(), query, today);
 
-        var summary = await q.GroupBy(_ => 1).Select(g => new
+        var summary = await q.GroupBy(_ => 1).OrderBy(g => g.Key).Select(g => new
         {
             Count = g.Count(),
             Grand = g.Sum(s => s.GrandTotal - s.ReturnedAmount),

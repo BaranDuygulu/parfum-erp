@@ -133,7 +133,7 @@ public sealed class CustomerService(
         var dueSoonDays = await settings.GetIntAsync(SettingKeys.DueSoonDays, 7, ct);
 
         var sales = db.Sales.AsNoTracking().Where(s => s.CustomerId == id && s.Status != SaleStatus.Cancelled);
-        var stats = await sales.GroupBy(_ => 1).Select(g => new
+        var stats = await sales.GroupBy(_ => 1).OrderBy(g => g.Key).Select(g => new
         {
             Revenue = g.Sum(s => s.GrandTotal - s.ReturnedAmount),
             Profit = g.Sum(s => s.GrossProfit - s.ReturnedNetAmount + s.ReturnedCost),

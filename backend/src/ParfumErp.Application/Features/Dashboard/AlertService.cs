@@ -215,6 +215,7 @@ public sealed class AlertService(IAppDbContext db, ICurrentUser user, BusinessCl
         var late = await db.WholesaleOrders.AsNoTracking()
             .Where(o => (o.Status == WholesaleOrderStatus.Confirmed || o.Status == WholesaleOrderStatus.Preparing ||
                          o.Status == WholesaleOrderStatus.Ready) && o.RequestedDeliveryDate != null && o.RequestedDeliveryDate < today)
+            .OrderBy(o => o.RequestedDeliveryDate).ThenBy(o => o.Id)
             .Select(o => new { o.Id, o.OrderNo, Customer = o.Customer.CompanyName ?? o.Customer.LastName, o.RequestedDeliveryDate })
             .Take(5)
             .ToListAsync(ct);
