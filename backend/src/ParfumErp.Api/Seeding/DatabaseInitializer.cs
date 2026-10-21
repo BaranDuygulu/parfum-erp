@@ -121,7 +121,11 @@ public sealed class DatabaseInitializer(
         var forceChange = configuration.GetValue("Security:ForcePasswordChangeForSeedUsers", environment.IsProduction());
         var roles = await db.Roles.ToDictionaryAsync(r => r.Name, ct);
 
-        foreach (var account in DemoAccounts)
+        var demoMode = configuration.GetValue("Seed:DemoData", true);
+        var accounts = demoMode ? DemoAccounts : DemoAccounts.Where(account => account.Role == SystemRoles.Admin);
+        var initialAdminPassword = configuration["Security:InitialAdminPassword"];
+
+        foreach (var account in accounts)
         {
             if (await db.Users.AnyAsync(u => u.Email == account.Email, ct))
             {
@@ -132,7 +136,9 @@ public sealed class DatabaseInitializer(
             {
                 Email = account.Email,
                 FullName = account.FullName,
-                PasswordHash = hasher.Hash(account.Password),
+                PasswordHash = hasher.Hash(!demoMode && account.Role == SystemRoles.Admin && !string.IsNullOrWhiteSpace(initialAdminPassword)
+                    ? initialAdminPassword
+                    : account.Password),
                 IsActive = true,
                 IsSeedUser = true,
                 MustChangePassword = forceChange,

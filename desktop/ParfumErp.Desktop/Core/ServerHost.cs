@@ -61,6 +61,7 @@ internal sealed partial class ServerHost : IAsyncDisposable
             ["Jwt:Secret"] = config.JwtSecret,
             ["Seed:DemoData"] = config.DemoData.ToString(),
             ["Security:ForcePasswordChangeForSeedUsers"] = config.ForcePasswordChange.ToString(),
+            ["Security:InitialAdminPassword"] = config.InitialAdminPassword,
             ["Storage:UploadsPath"] = AppPaths.UploadsDir,
             ["Cors:Origins"] = BaseUrl,
             ["Ai:Provider"] = "RuleBased",

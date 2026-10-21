@@ -4,8 +4,9 @@ Parfüm üreten ve perakende + toptan satan bir işletme için uçtan uca ERP / 
 
 **Hammadde → Reçete → Üretim → Parti (batch) → Mamul stok → Perakende / Toptan satış → Stok düşümü → Cari → Tahsilat → Kâr → Rapor**
 
-Her ekran gerçek veritabanına bağlıdır; sahte veri veya işlevsiz düğme yoktur. İlk açılışta 6 aylık gerçekçi bir işletme
-geçmişi (üretim, satın alma, 700+ satış, toptan siparişler, tahsilatlar, iadeler) gerçek iş servisleri üzerinden simüle edilir.
+Her ekran gerçek veritabanına bağlıdır; sahte veri veya işlevsiz düğme yoktur. Demo kurulumu seçilirse ilk açılışta 6 aylık gerçekçi
+bir işletme geçmişi (üretim, satın alma, 700+ satış, toptan siparişler, tahsilatlar, iadeler) gerçek iş servisleri üzerinden simüle edilir.
+Müşteri kurulumunda demo verisi varsayılan olarak kapalıdır.
 
 ---
 
@@ -49,7 +50,8 @@ kurmak gerekmez.
 | Veriler | `%LOCALAPPDATA%\ParfumERP\` altında: `data` (veritabanı dosyaları), `uploads` (görseller), `logs` (günlük), `config.json` |
 | Güncelleme | Yeni `ParfumERP-Kurulum.exe`'yi çalıştırın → **Güncelle ve Başlat**; veriler, kullanıcılar ve ayarlar korunur, veritabanı otomatik güncellenir |
 | Kaldırma | Ayarlar → Uygulamalar → Parfüm ERP → Kaldır. İsterseniz verileri de siler; LocalDB başka programlar da kullanabileceği için kalır |
-| Demo verisiz kurulum | "Demo verileriyle kur" işaretini kaldırın: boş işletme açılır, hazır hesaplar ilk girişte şifre değiştirmek zorundadır |
+| Müşteri kurulumu (önerilen) | Demo seçeneği varsayılan olarak kapalıdır. Boş işletme ve tek yönetici hesabı açılır; güçlü geçici şifre kurulum sonunda bir kez gösterilir ve ilk girişte değiştirilir |
+| Demo kurulumu | "Demo verileri ekle" seçeneğini açın: altı aylık örnek işletme verisi ve demo rol hesapları eklenir |
 | Güvenlik | İndirilen Microsoft kurulum dosyalarının dijital imzası doğrulanır; imzasız ya da değiştirilmiş dosya çalıştırılmaz |
 | SmartScreen uyarısı | Kurulum dosyası kod imzalama sertifikasıyla imzalı olmadığından Windows "Windows bilgisayarınızı korudu" diyebilir: **Ek bilgi → Yine de çalıştır** |
 
@@ -129,8 +131,9 @@ dotnet run --project src/ParfumErp.Api --launch-profile http -- --Database:Reset
 | Üretim | `production@example.com` | `Production123!` | Reçete, üretim emri, parti |
 | Muhasebe | `accounting@example.com` | `Accounting123!` | Cari, tahsilat, ödeme, kasa/banka, fiyat, finansal raporlar |
 
-Giriş ekranındaki rol düğmeleri formu doldurur. Üretimde (`Security__ForcePasswordChangeForSeedUsers=true`) bu hesaplar ilk girişte
-yeni şifre belirlemeden hiçbir ekrana erişemez.
+Bu hazır hesaplar yalnızca demo kurulumu seçilince oluşturulur; giriş ekranındaki rol düğmeleri formu doldurur. Müşteri kurulumunda
+yalnızca yönetici hesabı açılır. Geçici şifre kurulum sonunda bir kez gösterilir, yapılandırma dosyasına veya günlüğe yazılmaz ve
+ilk girişte değiştirilmesi gerekir.
 
 ---
 
@@ -157,6 +160,9 @@ yeni şifre belirlemeden hiçbir ekrana erişemez.
 
 **Kısayollar:** `F1` POS · `F2` ürün arama · `F3` müşteri arama · `Ctrl+K` genel arama · `F8` sepeti beklet · `F9` / `Ctrl+Enter` ödeme ·
 `Enter` onayla · `Esc` kapat/temizle.
+
+**Kişisel menü:** Sol menüdeki yıldızla sayfaları favorilere ekleyin; favoriler menünün üstünde ve mobil menüde görünür. Üst çubuktaki
+**Sayfa rehberi** her erişilebilir ekranın amacını açıklar ve seçilen ekrana götürür.
 
 **Duyarlı tasarım:** masaüstünde kenar menü, tablette daraltılmış menü, telefonda alt menü; tablolar mobilde karta dönüşür. 375 px'ten
 1920 px'e kadar yatay kaydırma olmadan test edildi. Açık/koyu tema.

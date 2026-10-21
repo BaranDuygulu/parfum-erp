@@ -44,6 +44,7 @@ export const keys = {
 } as const
 
 export const authApi = {
+  demoMode: () => api.get<{ demoMode: boolean }>('/auth/demo-mode'),
   login: (email: string, password: string) => api.auth<T.AuthResult>('/auth/login', { email, password }),
   refresh: () => api.auth<T.AuthResult>('/auth/refresh'),
   logout: () => api.auth<void>('/auth/logout'),

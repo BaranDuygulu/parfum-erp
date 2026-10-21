@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery } from '@tanstack/react-query'
 import { Eye, EyeOff, Loader2, LockKeyhole } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -13,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks'
 import { errorMessage } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
+import { authApi } from '@/services'
 
 const schema = z.object({
   email: z.string().trim().min(1, 'E-posta zorunludur.').email('Geçerli bir e-posta girin.'),
@@ -31,6 +33,7 @@ const demoAccounts = [
 export default function LoginPage() {
   usePageTitle('Giriş')
   const { status, login, can } = useAuth()
+  const { data: installMode } = useQuery({ queryKey: ['auth', 'demo-mode'], queryFn: authApi.demoMode, staleTime: Infinity, retry: false })
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [error, setError] = useState<string | null>(null)
@@ -121,7 +124,7 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="space-y-2.5">
+          {installMode?.demoMode && <div className="space-y-2.5">
             <div className="text-xs font-medium text-muted-foreground">Demo hesapları (tıklayınca doldurulur)</div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {demoAccounts.map((a) => (
@@ -139,7 +142,7 @@ export default function LoginPage() {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

@@ -14,7 +14,7 @@ internal sealed class InstallerForm : Form
     private readonly InstallerDefaults _defaults;
     private readonly TextBox _dir = new() { ReadOnly = true, TabStop = false, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Body, BackColor = Color.White };
     private readonly Button _browse = Theme.SecondaryButton("Değiştir…");
-    private readonly CheckBox _demo = new() { AutoSize = true, Checked = true, Font = Theme.Body, Text = "Demo verileriyle kur — 6 aylık örnek işletme verisi (denemek için önerilir)" };
+    private readonly CheckBox _demo = new() { AutoSize = true, Checked = false, Font = Theme.Body, Text = "Demo verileri ekle — yalnızca tanıtım/test için; müşteri kurulumu için kapalı bırakın" };
     private readonly CheckBox _desktop = new() { AutoSize = true, Checked = true, Font = Theme.Body, Text = "Masaüstüne kısayol ekle" };
     private readonly ProgressBar _progress = new() { Height = 8, Style = ProgressBarStyle.Continuous, Dock = DockStyle.Fill };
     private readonly Label _status = new() { AutoSize = true, Font = Theme.Body, ForeColor = Theme.Muted, MaximumSize = new Size(600, 0) };
@@ -206,7 +206,8 @@ internal sealed class InstallerForm : Form
             SetStep(i, StepState.Pending, "");
         }
 
-        var options = new InstallOptions(_dir.Text, DemoData: _demo.Checked, DesktopShortcut: _desktop.Checked,
+        var firstRunPassword = _demo.Checked ? null : AppConfig.NewTemporaryPassword();
+        var options = new InstallOptions(_dir.Text, DemoData: _demo.Checked, InitialAdminPassword: firstRunPassword, DesktopShortcut: _desktop.Checked,
             StartMenuShortcut: _defaults.Shortcuts, RegisterUninstall: _defaults.Register, ConnectionOverride: _defaults.ConnectionOverride);
         var installer = new Installer(options, new Progress<StepUpdate>(OnStep));
         _spin.Start();
@@ -220,6 +221,12 @@ internal sealed class InstallerForm : Form
                 ? "Kurulum tamamlandı. Parfüm ERP açılıyor… Giriş ekranındaki \"Yönetici\" düğmesiyle demo hesabına girebilirsiniz."
                 : "Kurulum tamamlandı. Parfüm ERP açılıyor…";
             _busy = false;
+            if (_existing is null && !options.DemoData && firstRunPassword is not null)
+            {
+                MessageBox.Show(this,
+                    $"İlk yönetici hesabı hazır.\n\nE-posta: admin@example.com\nGeçici şifre: {firstRunPassword}\n\nİlk girişte yeni bir şifre belirlemeniz istenecek. Bu geçici şifre tekrar gösterilmeyecek.",
+                    "Yönetici hesabı", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
             await Task.Delay(1500);
             installer.LaunchInstalledApp();
             Close();

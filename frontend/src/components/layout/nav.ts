@@ -16,6 +16,55 @@ export interface NavItem {
   keywords?: string
 }
 
+/** Kısa açıklamalar; menü rehberinde her ekranın amacı gösterilir. */
+export const navDescriptions: Record<string, string> = {
+  '/dashboard': 'Satış, kâr, stok, tahsilat ve yaklaşan işleri tek ekranda izleyin.',
+  '/pos': 'Barkod veya ürün aramasıyla perakende satışı oluşturup ödeme alın.',
+  '/sales/retail': 'POS üzerinden tamamlanan perakende satışları ve fişleri inceleyin.',
+  '/sales/wholesale': 'Toptan sevkiyat ve satış belgelerini, tutarlarıyla takip edin.',
+  '/orders': 'Toptan müşterilerin siparişlerini hazırlayın, sevk edin ve durumlarını yönetin.',
+  '/returns': 'Satış iadelerini kaydedin; sağlam ürünleri stoğa, hasarlıları fireye alın.',
+  '/products': 'Parfüm çeşitlerini, hacim varyantlarını, fiyatları ve barkodları yönetin.',
+  '/materials/raw': 'Esans, alkol ve diğer üretim hammaddelerinin stok ve lotlarını izleyin.',
+  '/materials/packaging': 'Şişe, kapak, kutu ve etiket gibi ambalaj stoklarını yönetin.',
+  '/catalog/categories': 'Ürünleri rapor ve filtrelerde kullanılacak kategorilere ayırın.',
+  '/catalog/brands': 'Ürünlerde kullanılacak marka kayıtlarını yönetin.',
+  '/production/orders': 'Reçeteye göre üretim emri oluşturun, ihtiyaçları kontrol edip üretimi tamamlayın.',
+  '/production/recipes': 'Ürün bileşenlerini ve reçete sürümlerini tanımlayıp maliyeti hesaplayın.',
+  '/production/history': 'Tamamlanan ve iptal edilen üretim emirlerinin geçmişini inceleyin.',
+  '/production/batches': 'Üretim partilerini, kullanılan hammaddeleri ve izlenebilirliği takip edin.',
+  '/stock': 'Ürün ve malzemelerin depo bazında mevcut miktarını görün.',
+  '/stock/movements': 'Üretim, satış, satın alma ve düzeltmelerden doğan stok hareketlerini inceleyin.',
+  '/stock/critical': 'Minimum seviyenin altındaki veya kritik seviyeye yaklaşan stokları görün.',
+  '/stock/lots': 'Lot numaralarını ve son kullanma tarihlerini izleyin.',
+  '/stock/documents': 'Stok açılışı, sayım, fire, numune, hediye ve depo transferi kaydedin.',
+  '/stock/warehouses': 'Depoları tanımlayın ve depo bazındaki stokları düzenleyin.',
+  '/customers/retail': 'Perakende müşterilerini, alışveriş geçmişlerini ve iletişim bilgilerini yönetin.',
+  '/customers/wholesale': 'Bayi ve toptan müşterileri, özel fiyatları ve risk bilgilerini yönetin.',
+  '/accounts': 'Müşteri ve tedarikçi cari bakiyelerini ve belge bakiyelerini takip edin.',
+  '/suppliers': 'Tedarikçi kartlarını, iletişim bilgilerini ve cari durumlarını yönetin.',
+  '/purchasing': 'Satın alma siparişi açın ve gelen malzemeleri stoklara kabul edin.',
+  '/purchasing/receipts': 'Geçmiş mal kabullerini, lotları ve satın alma belgelerini inceleyin.',
+  '/finance/collections': 'Müşteri tahsilatlarını kaydedip açık bakiyelere dağıtın.',
+  '/finance/payments': 'Tedarikçi ödemelerini kaydedip cari bakiyeleri güncelleyin.',
+  '/finance/cash': 'Kasa ve banka hesaplarındaki gelir, gider ve virmanları izleyin.',
+  '/finance/transactions': 'Cari hesaplarda oluşan satış, ödeme ve düzeltme hareketlerini inceleyin.',
+  '/reports/sales-summary': 'Seçilen dönemin satışlarını kanal ve tarih bazında özetleyin.',
+  '/reports/profit': 'Satışların maliyet sonrası kârını ve ürün kârlılığını raporlayın.',
+  '/reports/stock-valuation': 'Eldeki stok miktarını ve maliyet bazlı stok değerini inceleyin.',
+  '/reports/production': 'Üretim miktarlarını, tüketimleri ve üretim maliyetlerini raporlayın.',
+  '/reports/customers': 'Müşteri cirosu, sipariş sıklığı ve bakiye analizlerini görün.',
+  '/reports/suppliers': 'Tedarikçi satın alma ve ödeme hareketlerini raporlayın.',
+  '/reports': 'Satış, kâr, stok, üretim, cari ve tahsilat raporlarını açın ve dışa aktarın.',
+  '/assistant': 'Gerçek işletme verilerine dayalı sorular sorun; asistan bilmediğini belirtir.',
+  '/tools/price-calculator': 'Maliyet, hedef marj ve vergilerle fiyat senaryolarını hesaplayın.',
+  '/settings/users': 'Kullanıcı hesaplarını, durumlarını ve rol atamalarını yönetin.',
+  '/settings/roles': 'Rollere göre ekran ve işlem yetkilerini düzenleyin.',
+  '/settings/price-lists': 'Toptan fiyat kademelerini ve fiyat listelerini tanımlayın.',
+  '/settings/system': 'Firma bilgisi, para birimi, KDV, stok ve POS tercihlerini ayarlayın.',
+  '/settings/audit': 'Kullanıcıların önemli değişikliklerini ve önceki/yeni değerleri inceleyin.',
+}
+
 export interface NavSection {
   title?: string
   items: NavItem[]

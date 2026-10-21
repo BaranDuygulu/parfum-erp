@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  Bell, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Monitor, Moon, Plus, Search, Sun, LayoutGrid,
+  Bell, BookOpen, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Monitor, Moon, Plus, Search, Sun, LayoutGrid, Star,
 } from 'lucide-react'
 import { useTheme, type Theme } from '@/lib/theme'
 import { Suspense, useState, type ReactNode } from 'react'
@@ -8,6 +8,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { PageSkeleton } from '@/components/data/states'
 import { CommandPalette, type PaletteScope } from '@/components/layout/CommandPalette'
 import { allNavItems, visibleSections, type NavItem } from '@/components/layout/nav'
+import { PageGuideDialog } from '@/components/layout/PageGuideDialog'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -42,12 +43,20 @@ export function BrandMark({ collapsed, name }: { collapsed?: boolean; name?: str
   )
 }
 
-function SidebarNav({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
+function SidebarNav({ collapsed, onNavigate, favorites, onToggleFavorite }: { collapsed?: boolean; onNavigate?: () => void; favorites: string[]; onToggleFavorite: (to: string) => void }) {
   const { can } = useAuth()
   const sections = visibleSections(can)
+  const favoriteItems = favorites.map((to) => allNavItems.find((item) => item.to === to)).filter((item): item is NavItem => !!item && (!item.permissions || can(...item.permissions)))
+  const favoriteSet = new Set(favoriteItems.map((item) => item.to))
+  const regularSections = sections.map((section) => ({ ...section, items: section.items.filter((item) => !favoriteSet.has(item.to)) })).filter((section) => section.items.length > 0)
   return (
     <nav className="space-y-5 px-3 py-4" aria-label="Ana menü">
-      {sections.map((section, index) => (
+      {favoriteItems.length > 0 && <div>
+        {!collapsed && <div className="mb-1.5 flex items-center gap-1 px-2.5 text-[10.5px] font-semibold tracking-[0.14em] text-sidebar-muted uppercase"><Star className="size-3 fill-current text-gold" /> Favoriler</div>}
+        {collapsed && <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border" />}
+        <ul className="space-y-0.5">{favoriteItems.map((item) => <li key={item.to}><SidebarLink item={item} collapsed={collapsed} onNavigate={onNavigate} favorite onToggleFavorite={onToggleFavorite} /></li>)}</ul>
+      </div>}
+      {regularSections.map((section, index) => (
         <div key={section.title ?? index}>
           {section.title && !collapsed && (
             <div className="mb-1.5 px-2.5 text-[10.5px] font-semibold tracking-[0.14em] text-sidebar-muted uppercase">{section.title}</div>
@@ -56,7 +65,7 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate
           <ul className="space-y-0.5">
             {section.items.map((item) => (
               <li key={item.to}>
-                <SidebarLink item={item} collapsed={collapsed} onNavigate={onNavigate} />
+                <SidebarLink item={item} collapsed={collapsed} onNavigate={onNavigate} favorite={false} onToggleFavorite={onToggleFavorite} />
               </li>
             ))}
           </ul>
@@ -66,7 +75,7 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate
   )
 }
 
-function SidebarLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed?: boolean; onNavigate?: () => void }) {
+function SidebarLink({ item, collapsed, onNavigate, favorite, onToggleFavorite }: { item: NavItem; collapsed?: boolean; onNavigate?: () => void; favorite: boolean; onToggleFavorite: (to: string) => void }) {
   const link = (
     <NavLink
       to={item.to}
@@ -74,7 +83,7 @@ function SidebarLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(
-          'group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[0.85rem] text-sidebar-foreground/75 transition-colors',
+          'group relative flex h-9 items-center gap-3 rounded-lg px-2.5 pr-7 text-[0.85rem] text-sidebar-foreground/75 transition-colors',
           'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
           collapsed && 'justify-center px-0',
           isActive && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
@@ -93,13 +102,12 @@ function SidebarLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed
       )}
     </NavLink>
   )
-  if (!collapsed) return link
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <TooltipContent side="right">{item.label}</TooltipContent>
-    </Tooltip>
-  )
+  const star = <button type="button" aria-label={favorite ? `${item.label} favorilerden çıkar` : `${item.label} favorilere ekle`} title={favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onToggleFavorite(item.to) }} className={cn('absolute right-1 top-1/2 z-10 -translate-y-1/2 rounded p-1 text-sidebar-muted hover:bg-sidebar-accent hover:text-gold focus-visible:opacity-100', onNavigate ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}>
+    <Star className={cn('size-3.5', favorite && 'fill-current text-gold')} />
+  </button>
+  const row = <div className="group relative">{link}{star}</div>
+  if (!collapsed) return row
+  return <Tooltip><TooltipTrigger asChild>{row}</TooltipTrigger><TooltipContent side="right">{item.label}</TooltipContent></Tooltip>
 }
 
 const severityDot: Record<AlertSeverity, string> = {
@@ -291,7 +299,7 @@ function MobileBottomNav({ onMenu }: { onMenu: () => void }) {
 export function AppShell({ children }: { children?: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { can } = useAuth()
+  const { can, user } = useAuth()
   const isDesktop = useMediaQuery('(min-width: 1280px)')
   const isTablet = useMediaQuery('(min-width: 768px)')
   const [collapsedPref, setCollapsedPref] = useLocalStorage('perp.sidebarCollapsed', false)
@@ -299,6 +307,10 @@ export function AppShell({ children }: { children?: ReactNode }) {
   // POS ekranında ürün ızgarası ve sepet için yer açmak adına menü daraltılır.
   const collapsed = isTablet && (!isDesktop || collapsedPref || isPos)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [favoritesByUser, setFavoritesByUser] = useLocalStorage<Record<string, string[]>>('perp.favoriteNavItems.v1', {})
+  const favoriteKey = user ? String(user.id) : 'guest'
+  const favorites = favoritesByUser[favoriteKey] ?? []
+  const [guideOpen, setGuideOpen] = useState(false)
   const [palette, setPalette] = useState<{ open: boolean; scope: PaletteScope }>({ open: false, scope: 'all' })
   const { data: settings } = useQuery({ queryKey: [keys.publicSettings], queryFn: settingsApi.public, staleTime: 5 * 60_000 })
 
@@ -307,6 +319,10 @@ export function AppShell({ children }: { children?: ReactNode }) {
   // POS ekranında F2/F3 sayfanın kendi ürün/müşteri alanlarına gider.
   useHotkey('F2', () => setPalette({ open: true, scope: 'product' }), !isPos)
   useHotkey('F3', () => setPalette({ open: true, scope: 'customer' }), !isPos)
+  const toggleFavorite = (to: string) => setFavoritesByUser((all) => {
+    const current = all[favoriteKey] ?? []
+    return { ...all, [favoriteKey]: current.includes(to) ? current.filter((item) => item !== to) : [...current, to] }
+  })
 
   return (
     <div className="min-h-svh bg-background">
@@ -322,7 +338,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
         </div>
         {/* min-h-0: esnek sütunda kaydırma alanı içerik boyuna uzamasın, taşan menü kaydırılabilsin */}
         <ScrollArea className="min-h-0 flex-1">
-          <SidebarNav collapsed={collapsed} />
+          <SidebarNav collapsed={collapsed} favorites={favorites} onToggleFavorite={toggleFavorite} />
         </ScrollArea>
         {isDesktop && !isPos && (
           <button
@@ -343,7 +359,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <BrandMark name={settings?.companyName} />
           </div>
           <ScrollArea className="h-[calc(100svh-4rem)]">
-            <SidebarNav onNavigate={() => setMobileOpen(false)} />
+            <SidebarNav onNavigate={() => setMobileOpen(false)} favorites={favorites} onToggleFavorite={toggleFavorite} />
           </ScrollArea>
         </SheetContent>
       </Sheet>
@@ -363,6 +379,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <kbd className="ml-auto hidden rounded border bg-muted px-1.5 text-[10px] font-medium sm:inline">Ctrl K</kbd>
           </button>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <Button variant="ghost" size="icon" aria-label="Sayfa rehberini aç" title="Sayfa rehberi" onClick={() => setGuideOpen(true)}><BookOpen /></Button>
             <QuickCreate />
             <AlertsButton />
             <UserMenu />
@@ -376,6 +393,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
 
       {!isPos && <MobileBottomNav onMenu={() => setMobileOpen(true)} />}
       <CommandPalette open={palette.open} scope={palette.scope} onOpenChange={(open) => setPalette((p) => ({ ...p, open }))} />
+      <PageGuideDialog open={guideOpen} onOpenChange={setGuideOpen} />
     </div>
   )
 }

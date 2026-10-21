@@ -6,6 +6,7 @@ namespace ParfumErp.Desktop.Core;
 internal sealed record InstallOptions(
     string InstallDir,
     bool DemoData = true,
+    string? InitialAdminPassword = null,
     bool DesktopShortcut = true,
     bool StartMenuShortcut = true,
     bool RegisterUninstall = true,
@@ -17,7 +18,7 @@ internal enum StepState { Pending, Running, Done, Skipped, Failed }
 internal sealed record StepUpdate(int Step, StepState State, string? Detail = null, double? Fraction = null);
 
 /// <summary>
-/// Tek tuşla kurulum: sistem kontrolü → WebView2 → SQL Server LocalDB → uygulama dosyaları → veritabanı + demo veriler → kısayollar.
+/// Tek tuşla kurulum: sistem kontrolü → WebView2 → SQL Server LocalDB → uygulama dosyaları → veritabanı → kısayollar.
 /// Yeniden çalıştırıldığında güncelleme yapar; ayarlar ve veriler korunur.
 /// </summary>
 internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> progress)
@@ -28,7 +29,7 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
         "Uygulama penceresi bileşeni (Microsoft Edge WebView2)",
         "Veritabanı motoru (Microsoft SQL Server LocalDB)",
         "Uygulama dosyaları",
-        "Veritabanı ve demo veriler",
+        "Veritabanı ve başlangıç ayarları",
         "Kısayollar",
     ];
 
@@ -136,6 +137,7 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
             DemoData = options.DemoData,
             // Demo verisiz (gerçek kullanım) kurulumda hazır hesaplar ilk girişte şifre değiştirmek zorundadır.
             ForcePasswordChange = !options.DemoData,
+            InitialAdminPassword = options.InitialAdminPassword,
             InstalledAt = DateTime.Now,
         };
 
@@ -165,6 +167,7 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
         await using var server = new ServerHost();
         server.Build(config, ServerHost.PickPort(config.Port), dbProgress);
         await server.InitializeDatabaseAsync(config, dbProgress, ct);
+        config.InitialAdminPassword = null;
 
         return existing is null
             ? config.DemoData ? "Veritabanı oluşturuldu, demo veriler yüklendi" : "Veritabanı oluşturuldu (boş işletme)"

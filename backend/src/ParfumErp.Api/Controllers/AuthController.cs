@@ -7,9 +7,13 @@ namespace ParfumErp.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthController(AuthService auth) : ControllerBase
+public sealed class AuthController(AuthService auth, IConfiguration configuration) : ControllerBase
 {
     private const string RefreshCookie = "perp_rt";
+
+    [HttpGet("demo-mode")]
+    [AllowAnonymous]
+    public ActionResult<object> DemoMode() => new { demoMode = configuration.GetValue("Seed:DemoData", true) };
 
     [HttpPost("login")]
     [AllowAnonymous]

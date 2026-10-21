@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Data.SqlClient;
 
 namespace ParfumErp.Desktop.Core;
@@ -19,6 +20,8 @@ internal sealed class AppConfig
     public int Port { get; set; } = 5095;
     public bool DemoData { get; set; } = true;
     public bool ForcePasswordChange { get; set; }
+    [JsonIgnore]
+    public string? InitialAdminPassword { get; set; }
     public string InstalledVersion { get; set; } = "";
     public DateTime InstalledAt { get; set; }
 
@@ -48,6 +51,8 @@ internal sealed class AppConfig
     }
 
     public static string NewSecret() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+
+    public static string NewTemporaryPassword() => RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@$", 18);
 
     public static string LocalDbConnection(string database) => new SqlConnectionStringBuilder
     {
