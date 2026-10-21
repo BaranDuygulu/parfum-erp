@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
-  AlertTriangle, Boxes, CalendarClock, CheckCircle2, ClipboardList, Factory, FlaskConical, History, PackageX, ShoppingCart,
+  AlertTriangle, Boxes, CalendarClock, CheckCircle2, ClipboardList, Factory, FlaskConical, History, PackagePlus, PackageX, ShoppingCart,
 } from 'lucide-react'
 import type { MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -150,6 +150,11 @@ export default function StockPage({ mode }: { mode: Mode }) {
         }
         actions={
           <>
+            {!critical && can(P.StockManage) && (
+              <Button onClick={() => navigate('/stock/documents?new=Opening')}>
+                <PackagePlus /> Stok girişi
+              </Button>
+            )}
             <Button asChild variant="outline">
               <Link to="/stock/movements"><History /> Hareket defteri</Link>
             </Button>
