@@ -20,6 +20,8 @@ interface VariantEditorProps {
   showCost: boolean
   vatRates: number[]
   defaults: { vatRate: number; caseSize: number }
+  /** Yeni ürün kaydında varyant başına başlangıç stoğunu da al. */
+  showInitialStock?: boolean
   /** Mevcut varyantların toplam stoğu (stoklu varyant silinemez, pasife alınır). */
   stockByVariant: Map<number, number>
 }
@@ -30,7 +32,7 @@ const QUICK_SIZES = [30, 50, 100]
  * Varyant (boyut) editörü. Her varyant bir kart: kimlik (hacim, ad, SKU, barkod), fiyat ve stok ayarları.
  * Geniş ekranda kart satır gibi yoğun dizilir; mobilde alanlar iki sütuna iner.
  */
-export function VariantEditor({ form, showCost, vatRates, defaults, stockByVariant }: VariantEditorProps) {
+export function VariantEditor({ form, showCost, vatRates, defaults, stockByVariant, showInitialStock = false }: VariantEditorProps) {
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'variants' })
   const variants = useWatch({ control: form.control, name: 'variants' })
   const arrayError = form.formState.errors.variants
@@ -53,6 +55,7 @@ export function VariantEditor({ form, showCost, vatRates, defaults, stockByVaria
           form={form}
           index={index}
           showCost={showCost}
+          showInitialStock={showInitialStock}
           vatRates={vatRates}
           stock={field.variantId ? stockByVariant.get(field.variantId) ?? 0 : null}
           canRemove={fields.length > 1}
@@ -79,6 +82,7 @@ interface VariantRowProps {
   form: UseFormReturn<ProductFormInput, unknown, ProductFormValues>
   index: number
   showCost: boolean
+  showInitialStock: boolean
   vatRates: number[]
   /** Kayıtlı varyantın stoğu; yeni satırda null. */
   stock: number | null
@@ -86,7 +90,7 @@ interface VariantRowProps {
   onRemove: () => void
 }
 
-function VariantRow({ form, index, showCost, vatRates, stock, canRemove, onRemove }: VariantRowProps) {
+function VariantRow({ form, index, showCost, showInitialStock, vatRates, stock, canRemove, onRemove }: VariantRowProps) {
   const { control, register, setValue } = form
   const productName = useWatch({ control, name: 'name' })
   const v = useWatch({ control, name: `variants.${index}` }) as VariantFormValues | undefined
@@ -272,6 +276,17 @@ function VariantRow({ form, index, showCost, vatRates, stock, canRemove, onRemov
             )}
           />
         </Field>
+        {showInitialStock && stock === null && (
+          <Field label="Başlangıç stoğu" htmlFor={id('initialStock')} error={errors?.initialStock?.message} hint="Reçete / üretim gerekmez">
+            <Controller
+              control={control}
+              name={`variants.${index}.initialStock`}
+              render={({ field }) => (
+                <NumberInput id={id('initialStock')} value={field.value} onChange={field.onChange} decimals={0} min={0} suffix="adet" invalid={!!errors?.initialStock} />
+              )}
+            />
+          </Field>
+        )}
         <Field label="Koli içi" htmlFor={id('caseSize')} required error={errors?.caseSize?.message}>
           <Controller
             control={control}
