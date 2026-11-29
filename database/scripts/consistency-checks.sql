@@ -1,5 +1,7 @@
 -- Parfüm ERP — veri tutarlılık kontrolleri
 -- Her sorgu 0 satır döndürmelidir. (sqlcmd veya SSMS/Azure Data Studio ile çalıştırın)
+-- Aynı dosya backend/src/ParfumErp.Infrastructure/Backups/consistency-checks.sql olarak programa gömülüdür (yedek geri yükleme testi).
+-- İkisini birlikte güncelleyin; birim testi iki dosyanın aynı olduğunu kontrol eder.
 SET NOCOUNT ON;
 
 PRINT '1) Lot kalanlarının toplamı depo bakiyesine eşit olmalı';

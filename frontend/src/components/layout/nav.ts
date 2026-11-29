@@ -2,7 +2,7 @@ import {
   ArrowLeftRight, BadgePercent, BarChart3, Boxes, Building2, Calculator, ClipboardList, Coins, Factory, FileClock, FlaskConical, FolderTree,
   HandCoins, History, LayoutDashboard, Layers, ListChecks, type LucideIcon, Package, PackageOpen, Receipt, ReceiptText, RotateCcw, ScanBarcode,
   ScrollText, Settings2, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Tags, TrendingUp, Truck, UserCog, Users, Wallet, Warehouse,
-  AlertTriangle, CalendarClock, Landmark, Beaker, Droplets,
+  AlertTriangle, CalendarClock, Landmark, Beaker, Droplets, DatabaseBackup,
 } from 'lucide-react'
 import { P } from '@/lib/permissions'
 
@@ -63,6 +63,7 @@ export const navDescriptions: Record<string, string> = {
   '/settings/price-lists': 'Toptan fiyat kademelerini ve fiyat listelerini tanımlayın.',
   '/settings/system': 'Firma bilgisi, para birimi, KDV, stok ve POS tercihlerini ayarlayın.',
   '/settings/audit': 'Kullanıcıların önemli değişikliklerini ve önceki/yeni değerleri inceleyin.',
+  '/settings/backups': 'Veritabanını yedekleyin, yedeklerin sağlamlığını test edin, ek kopya konumlarını ve geri yüklemeyi yönetin.',
 }
 
 export interface NavSection {
@@ -166,6 +167,7 @@ export const navSections: NavSection[] = [
       { label: 'Fiyat Listeleri', to: '/settings/price-lists', icon: BadgePercent, permissions: [P.PricingManage], keywords: 'kademe toptan fiyat' },
       { label: 'Sistem Ayarları', to: '/settings/system', icon: Settings2, permissions: [P.SettingsManage], keywords: 'firma kdv pos' },
       { label: 'Denetim Kaydı', to: '/settings/audit', icon: FileClock, permissions: [P.AuditView], keywords: 'denetim kayıt audit log geçmiş' },
+      { label: 'Yedekleme', to: '/settings/backups', icon: DatabaseBackup, permissions: [P.BackupsManage], keywords: 'yedek geri yükleme backup kopya bulut' },
     ],
   },
 ]

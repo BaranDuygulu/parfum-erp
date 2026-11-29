@@ -104,3 +104,28 @@ export interface AuditLog {
   entityId: string | null; description: string; oldValues: string | null; newValues: string | null; ipAddress: string | null
 }
 export interface AuditQuery extends PageQuery { userId?: number; action?: AuditAction; entityType?: string; from?: IsoDate; to?: IsoDate }
+
+// ---------------- Yedekleme ----------------
+
+export type BackupKind = 'Automatic' | 'PreMigration' | 'Manual' | 'PreRestore'
+export interface BackupSettings { copyFolders: string[]; keepAutomatic: number }
+export interface BackupCopyStatus { folder: string; success: boolean; message: string | null; copiedAt: IsoDateTime | null }
+export interface BackupRestoreTest {
+  testedAt: IsoDateTime; success: boolean; integrityOk: boolean; checksRun: number; violations: string[]; lastMigration: string | null
+  message: string | null
+}
+export interface BackupInfo {
+  id: string; fileName: string; kind: BackupKind; createdAt: IsoDateTime; sizeBytes: number; sha256: string; databaseName: string
+  appVersion: string | null; lastMigration: string | null; note: string | null; createdBy: string | null; verified: boolean
+  verifiedAt: IsoDateTime | null; restoreTest: BackupRestoreTest | null; copies: BackupCopyStatus[]; location: string; isInPrimaryFolder: boolean
+}
+export interface BackupOverview {
+  enabled: boolean; directory: string | null; settings: BackupSettings; automaticIntervalHours: number; lastSuccessfulAt: IsoDateTime | null
+  lastAutomaticAt: IsoDateTime | null; nextAutomaticAt: IsoDateTime | null; lastError: string | null; lastErrorAt: IsoDateTime | null
+  isBusy: boolean; suggestedCloudFolder: string | null; backups: BackupInfo[]
+}
+export interface RestoreResult {
+  restoredBackupId: string; safetyBackupId: string; restoredAt: IsoDateTime; test: BackupRestoreTest; migrationsApplied: boolean
+  preMigrationBackupId: string | null
+}
+export interface CopyFolderTestResult { success: boolean; message: string; sameDiskAsPrimary: boolean; looksLikeCloudFolder: boolean }

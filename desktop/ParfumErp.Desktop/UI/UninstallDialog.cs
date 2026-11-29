@@ -13,7 +13,7 @@ internal static class UninstallDialog
             return 0;
         }
 
-        var deleteData = new TaskDialogVerificationCheckBox("Tüm verileri de sil (veritabanı, ürün görselleri, ayarlar)");
+        var deleteData = new TaskDialogVerificationCheckBox("Tüm verileri de sil (veritabanı, ürün görselleri, ayarlar; yedekler korunur)");
         var remove = new TaskDialogButton("Kaldır");
         var page = new TaskDialogPage
         {
@@ -38,7 +38,8 @@ internal static class UninstallDialog
             {
                 Caption = AppPaths.DisplayName,
                 Heading = "Tüm veriler kalıcı olarak silinecek",
-                Text = $"Veritabanı ve {AppPaths.DataRoot} klasörü silinecek. Bu işlem geri alınamaz.",
+                Text = $"Veritabanı ve {AppPaths.DataRoot} klasöründeki veriler silinecek. Bu işlem geri alınamaz.\n\n" +
+                       $"Veritabanı yedekleri silinmez: {AppPaths.BackupsDir}. Yedekleri de silmek isterseniz bu klasörü kendiniz silin.",
                 Icon = TaskDialogIcon.ShieldWarningYellowBar,
                 Buttons = { TaskDialogButton.Yes, TaskDialogButton.No },
                 DefaultButton = TaskDialogButton.No,
@@ -56,7 +57,9 @@ internal static class UninstallDialog
             {
                 Caption = AppPaths.DisplayName,
                 Heading = "Parfüm ERP kaldırıldı",
-                Text = deleteData.Checked ? "Uygulama ve tüm veriler silindi." : $"Uygulama kaldırıldı. Verileriniz korunuyor: {AppPaths.DataRoot}",
+                Text = deleteData.Checked
+                    ? $"Uygulama ve veriler silindi. Veritabanı yedekleri korunuyor: {AppPaths.BackupsDir}"
+                    : $"Uygulama kaldırıldı. Verileriniz korunuyor: {AppPaths.DataRoot}",
                 Icon = TaskDialogIcon.ShieldSuccessGreenBar,
             });
             return 0;

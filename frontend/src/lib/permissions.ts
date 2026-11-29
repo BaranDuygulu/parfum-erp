@@ -35,6 +35,7 @@ export const P = {
   SettingsManage: 'settings.manage',
   UsersManage: 'users.manage',
   AuditView: 'audit.view',
+  BackupsManage: 'backups.manage',
   AssistantUse: 'assistant.use',
 } as const
 

@@ -21,6 +21,9 @@ internal static class AppPaths
     public static string DatabaseDir => Path.Combine(DataRoot, "data");
     public static string UploadsDir => Path.Combine(DataRoot, "uploads");
     public static string LogsDir => Path.Combine(DataRoot, "logs");
+    /// <summary>Veritabanı yedekleri. "Tüm verileri sil" ile kaldırmada bile silinmez.</summary>
+    public static string BackupsDir => Path.Combine(DataRoot, BackupsFolderName);
+    public const string BackupsFolderName = "backups";
     public static string WebViewDir => Path.Combine(DataRoot, "webview");
     public static string SetupWorkDir => Path.Combine(Path.GetTempPath(), AppId + "-kurulum");
 

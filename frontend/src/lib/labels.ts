@@ -1,5 +1,5 @@
 import type {
-  AccountTransactionType, AuditAction, CashAccountType, CashTransactionCategory, CostChangeReason, CustomerType, FragranceFamily, Gender,
+  AccountTransactionType, AuditAction, BackupKind, CashAccountType, CashTransactionCategory, CostChangeReason, CustomerType, FragranceFamily, Gender,
   MaterialKind, MaterialType, PaymentMethod, PriceListType, ProductionOrderStatus, PurchaseOrderStatus, ReturnCondition, SaleChannel,
   SaleStatus, StockDocumentType, StockMovementType, UnitOfMeasure, WarehouseType, WholesaleOrderStatus,
 } from '@/types'
@@ -8,6 +8,11 @@ import type {
 export type Tone = 'neutral' | 'gold' | 'success' | 'warning' | 'danger' | 'info' | 'muted'
 
 export const genderLabels: Record<Gender, string> = { Unisex: 'Unisex', Female: 'Kadın', Male: 'Erkek' }
+
+export const backupKindLabels: Record<BackupKind, [string, Tone]> = {
+  Automatic: ['Otomatik', 'info'], PreMigration: ['Güncelleme öncesi', 'gold'], Manual: ['Elle', 'neutral'],
+  PreRestore: ['Geri yükleme öncesi', 'warning'],
+}
 
 export const fragranceFamilyLabels: Record<FragranceFamily, string> = {
   Woody: 'Odunsu', Floral: 'Çiçeksi', Oriental: 'Oryantal / Amber', Citrus: 'Narenciye', Aromatic: 'Aromatik', Gourmand: 'Gurme',

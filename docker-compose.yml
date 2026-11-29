@@ -4,9 +4,19 @@
 name: parfumerp
 
 services:
+  # Yedek klasörü (./backups) hem SQL Server'ın (yedeği yazan) hem API'nin (doğrulayan, kopyalayan) yazabileceği hale getirilir.
+  backup-folder:
+    image: busybox:1.36
+    command: ["sh", "-c", "mkdir -p /backups && chmod 0777 /backups"]
+    volumes:
+      - ./backups:/backups
+
   db:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: parfumerp-db
+    depends_on:
+      backup-folder:
+        condition: service_completed_successfully
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: ${DB_SA_PASSWORD:?DB_SA_PASSWORD .env dosyasinda tanimli olmali}
@@ -16,6 +26,7 @@ services:
       - "${DB_PORT:-14333}:1433"
     volumes:
       - parfumerp-sql:/var/opt/mssql
+      - ./backups:/var/opt/mssql/backups
     healthcheck:
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1"]
       interval: 10s
@@ -44,8 +55,11 @@ services:
       Cors__Origins: http://localhost:8080
       Ai__Provider: ${Ai__Provider:-RuleBased}
       Ai__AnthropicApiKey: ${Ai__AnthropicApiKey:-}
+      # API ve SQL Server aynı klasörü aynı yoldan görür (ServerDirectory gerekmez).
+      Backup__Directory: /var/opt/mssql/backups
     volumes:
       - parfumerp-uploads:/app/uploads
+      - ./backups:/var/opt/mssql/backups
     restart: unless-stopped
 
   web:

@@ -41,6 +41,7 @@ export const keys = {
   roles: 'roles',
   audit: 'audit',
   assistant: 'assistant',
+  backups: 'backups',
 } as const
 
 export const authApi = {
@@ -258,6 +259,15 @@ export const settingsApi = {
   update: (input: T.SystemSettings) => api.put<T.SystemSettings>('/settings', input),
   uploadLogo: (file: File) => api.upload<{ url: string }>('/settings/logo', file),
   integrationLogs: (take = 100) => api.get<T.IntegrationLog[]>('/settings/integration-logs', { take }),
+}
+
+export const backupsApi = {
+  overview: () => api.get<T.BackupOverview>('/backups'),
+  create: (note: string | null) => api.post<T.BackupInfo>('/backups', { note }),
+  verify: (id: string) => api.post<T.BackupInfo>(`/backups/${encodeURIComponent(id)}/verify`),
+  restore: (id: string, confirmation: string) => api.post<T.RestoreResult>(`/backups/${encodeURIComponent(id)}/restore`, { confirmation }),
+  updateSettings: (input: T.BackupSettings) => api.put<T.BackupSettings>('/backups/settings', input),
+  testFolder: (folder: string) => api.post<T.CopyFolderTestResult>('/backups/settings/test-folder', { folder }),
 }
 
 export const usersApi = {

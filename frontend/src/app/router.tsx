@@ -54,6 +54,7 @@ const PriceListsPage = lazy(() => import('@/pages/settings/PriceListsPage'))
 const PriceListDetailPage = lazy(() => import('@/pages/settings/PriceListDetailPage'))
 const SystemSettingsPage = lazy(() => import('@/pages/settings/SystemSettingsPage'))
 const AuditLogPage = lazy(() => import('@/pages/settings/AuditLogPage'))
+const BackupsPage = lazy(() => import('@/pages/settings/BackupsPage'))
 const ProfilePage = lazy(() => import('@/pages/auth/ProfilePage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
@@ -134,6 +135,7 @@ export const router = createBrowserRouter([
       { path: 'settings/price-lists/:id', element: guard([P.PricingManage], <PriceListDetailPage />) },
       { path: 'settings/system', element: guard([P.SettingsManage], <SystemSettingsPage />) },
       { path: 'settings/audit', element: guard([P.AuditView], <AuditLogPage />) },
+      { path: 'settings/backups', element: guard([P.BackupsManage], <BackupsPage />) },
 
       { path: 'profile', element: <ProfilePage /> },
       { path: '*', element: <NotFoundPage /> },

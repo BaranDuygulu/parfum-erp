@@ -23,6 +23,9 @@ frontend/dist/
 backend/src/ParfumErp.Api/uploads/
 backend/src/ParfumErp.Api/logs/
 logs/
+# Veritabanı yedekleri (docker compose ./backups klasörü) — müşteri verisi içerir, depoya girmez.
+# Başında "/" var: yalnız depo kökündeki klasör (kaynak koddaki Backups klasörleri hariç).
+/backups/
 
 # OS / editor
 .DS_Store

@@ -161,6 +161,7 @@ public static class ErpHost
 
         app.UseForwardedHeaders();
         app.UseExceptionHandler();
+        app.UseMiddleware<BackupMaintenanceMiddleware>();
 
         if (app.Environment.IsDevelopment())
         {

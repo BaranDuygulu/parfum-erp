@@ -223,14 +223,7 @@ internal static class Uninstaller
             }
 
             SqlConnection.ClearAllPools();
-            try
-            {
-                Directory.Delete(AppPaths.DataRoot, recursive: true);
-            }
-            catch (Exception ex)
-            {
-                Log.Warn("Veri klasörü silinemedi: " + ex.Message);
-            }
+            DeleteDataKeepingBackups();
         }
 
         if (Directory.Exists(installDir) && AppPaths.SamePath(Path.GetDirectoryName(AppPaths.CurrentExe)!, installDir))
@@ -241,6 +234,44 @@ internal static class Uninstaller
         {
             Directory.Delete(installDir, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// Veri klasörünü siler ama yedek klasörünü korur: "tüm verileri sil" yanlışlıkla seçilse bile son yedeklerden geri dönülebilir.
+    /// Yedekleri silmek isteyen kullanıcı klasörü elle siler (kaldırma ekranında yolu gösterilir).
+    /// </summary>
+    private static void DeleteDataKeepingBackups()
+    {
+        if (!Directory.Exists(AppPaths.DataRoot))
+        {
+            return;
+        }
+
+        foreach (var entry in Directory.EnumerateFileSystemEntries(AppPaths.DataRoot))
+        {
+            if (AppPaths.SamePath(entry, AppPaths.BackupsDir))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (Directory.Exists(entry))
+                {
+                    Directory.Delete(entry, recursive: true);
+                }
+                else
+                {
+                    File.Delete(entry);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Silinemedi ({entry}): {ex.Message}");
+            }
+        }
+
+        Log.Info($"Veriler silindi; yedekler korundu: {AppPaths.BackupsDir}");
     }
 
     private static async Task DropLocalDatabaseAsync(AppConfig config)

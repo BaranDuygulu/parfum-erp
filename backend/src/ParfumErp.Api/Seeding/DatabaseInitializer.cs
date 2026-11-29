@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using ParfumErp.Application.Abstractions;
 using ParfumErp.Application.Common;
+using ParfumErp.Application.Features.Backups;
 using ParfumErp.Application.Features.Settings;
 using ParfumErp.Domain.Enums;
 using ParfumErp.Domain.Finance;
@@ -14,6 +16,9 @@ namespace ParfumErp.Api.Seeding;
 
 public sealed record DemoAccount(string Email, string Password, string FullName, string Role);
 
+/// <summary>Güncelleme öncesi yedek alınamadığı için veritabanı güncellemesi başlatılmadı. Mesaj doğrudan kullanıcıya gösterilir.</summary>
+public sealed class DatabaseUpdateBlockedException(string message, Exception? inner = null) : Exception(message, inner);
+
 /// <summary>
 /// Açılışta: (1) veritabanı hazır olana kadar bekler, (2) migration'ları uygular, (3) kurulum verisini
 /// (roller, kullanıcılar, ayarlar, depolar, kasalar, fiyat listeleri) eksikse ekler, (4) veritabanı boşsa
@@ -26,7 +31,9 @@ public sealed class DatabaseInitializer(
     IHostEnvironment environment,
     BusinessClock clock,
     DemoDataSeeder demo,
-    ILogger<DatabaseInitializer> logger)
+    ILogger<DatabaseInitializer> logger,
+    IDatabaseBackupService backups,
+    IOptions<BackupOptions> backupOptions)
 {
     public static readonly IReadOnlyList<DemoAccount> DemoAccounts =
     [
@@ -49,9 +56,17 @@ public sealed class DatabaseInitializer(
                 throw new InvalidOperationException("Database:ResetOnStartup yalnızca Development ortamında kullanılabilir.");
             }
 
+            // Silmeden önce mevcut verinin doğrulanmış yedeği alınır; alınamazsa hiçbir şey silinmez.
+            if (await backups.DatabaseExistsAsync(ct))
+            {
+                await BackupOrBlockAsync(BackupKind.PreMigration, "Database:ResetOnStartup ile silinmeden önce", ct);
+            }
+
             logger.LogWarning("Database:ResetOnStartup=true → veritabanı silinip yeniden oluşturuluyor.");
             await db.Database.EnsureDeletedAsync(ct);
         }
+
+        await BackupBeforeMigrationAsync(ct);
 
         logger.LogInformation("Veritabanı migration'ları uygulanıyor...");
         await db.Database.MigrateAsync(ct);
@@ -67,6 +82,64 @@ public sealed class DatabaseInitializer(
             var started = DateTime.UtcNow;
             await demo.RunAsync(ct);
             logger.LogInformation("Demo veri hazır ({Seconds:0} sn).", (DateTime.UtcNow - started).TotalSeconds);
+        }
+    }
+
+    /// <summary>
+    /// Veritabanı varsa ve uygulanmamış migration bekliyorsa önce doğrulanmış bir yedek alır. Yedek alınamazsa
+    /// <see cref="DatabaseUpdateBlockedException"/> fırlatır: migration hiç başlamaz, veri değişmez.
+    /// Yeni kurulumda (veritabanı yok) ya da bekleyen migration yoksa yedek gerekmez ve null döner.
+    /// </summary>
+    public async Task<BackupInfo?> BackupBeforeMigrationAsync(CancellationToken ct)
+    {
+        if (!await backups.DatabaseExistsAsync(ct))
+        {
+            return null;
+        }
+
+        var pending = (await db.Database.GetPendingMigrationsAsync(ct)).ToList();
+        if (pending.Count == 0)
+        {
+            return null;
+        }
+
+        logger.LogInformation("{Count} veritabanı güncellemesi bekliyor ({Migrations}); önce yedek alınıyor...", pending.Count, string.Join(", ", pending));
+        return await BackupOrBlockAsync(BackupKind.PreMigration, "Güncelleme öncesi: " + string.Join(", ", pending), ct);
+    }
+
+    private async Task<BackupInfo?> BackupOrBlockAsync(BackupKind kind, string note, CancellationToken ct)
+    {
+        var required = backupOptions.Value.RequiredBeforeMigration;
+        if (!backups.IsEnabled)
+        {
+            if (required)
+            {
+                throw new DatabaseUpdateBlockedException(
+                    "Veritabanı güncellemesi bekliyor ama yedekleme yapılandırılmamış (Backup:Directory). Veri güvenliği için güncelleme " +
+                    "başlatılmadı; verileriniz değiştirilmedi.");
+            }
+
+            logger.LogWarning("Yedekleme kapalı ve Backup:RequiredBeforeMigration=false: yedeksiz devam ediliyor.");
+            return null;
+        }
+
+        try
+        {
+            var backup = await backups.CreateAsync(kind, note, "Sistem", ct);
+            logger.LogInformation("Güncelleme öncesi yedek hazır ve doğrulandı: {File}", backup.FileName);
+            return backup;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (!required)
+            {
+                logger.LogWarning(ex, "Güncelleme öncesi yedek alınamadı; Backup:RequiredBeforeMigration=false olduğu için devam ediliyor.");
+                return null;
+            }
+
+            logger.LogError(ex, "Güncelleme öncesi yedek alınamadı; veritabanı güncellemesi başlatılmadı.");
+            throw new DatabaseUpdateBlockedException(
+                $"Veritabanı yedeği alınamadığı için güncelleme başlatılmadı. Verileriniz değiştirilmedi. Neden: {ex.Message}", ex);
         }
     }
 

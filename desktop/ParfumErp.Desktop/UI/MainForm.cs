@@ -201,7 +201,8 @@ internal sealed class MainForm : Form
         _splash.Visible = true;
         _progress.Visible = false;
         _status.ForeColor = Color.FromArgb(0xFC, 0xA5, 0xA5);
-        _status.Text = "Parfüm ERP başlatılamadı: " + (ex is InstallException ? ex.Message : ex.GetBaseException().Message);
+        _status.Text = "Parfüm ERP başlatılamadı: " +
+                       (ex is InstallException or ParfumErp.Api.Seeding.DatabaseUpdateBlockedException ? ex.Message : ex.GetBaseException().Message);
         _errorButtons.Visible = true;
         OnResize(EventArgs.Empty);
         _splash.PerformLayout();

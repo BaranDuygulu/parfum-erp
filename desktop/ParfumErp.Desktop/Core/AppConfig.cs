@@ -22,6 +22,10 @@ internal sealed class AppConfig
     public bool ForcePasswordChange { get; set; }
     [JsonIgnore]
     public string? InitialAdminPassword { get; set; }
+    /// <summary>İsteğe bağlı: yedek klasörü (boşsa veri klasöründeki "backups").</summary>
+    public string? BackupDirectory { get; set; }
+    /// <summary>İsteğe bağlı: SQL Server başka bir bilgisayardaysa aynı klasörün o sunucudan görülen yolu.</summary>
+    public string? BackupServerDirectory { get; set; }
     public string InstalledVersion { get; set; } = "";
     public DateTime InstalledAt { get; set; }
 

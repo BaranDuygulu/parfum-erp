@@ -20,6 +20,7 @@ Müşteri kurulumunda demo verisi varsayılan olarak kapalıdır.
 - [Testler](#testler)
 - [Yapılandırma](#yapılandırma)
 - [Güvenlik](#güvenlik)
+- [Yedekleme ve geri yükleme](#yedekleme-ve-geri-yükleme)
 - [Entegrasyonlar (demo modu)](#entegrasyonlar-demo-modu)
 - [Klasör yapısı](#klasör-yapısı)
 - [Sorun giderme](#sorun-giderme)
@@ -202,8 +203,9 @@ npm run build
 
 | Paket | Sayı | Kapsam |
 |---|---|---|
-| Backend birim | 48 | Belge hesaplayıcı (KDV dahil/hariç, satır + belge iskontosu, yuvarlama), kademe fiyatı, koli, EAN-13, marj/markup, birim dönüşümü, stok tahmini, lot özeti |
-| Backend entegrasyon | 83 | Gerçek SQL Server'da ayrı test veritabanı (`ParfumErp_IntegrationTests`): 17+ adımlı uçtan uca iş senaryosu, rol yetkileri, maliyet gizliliği, oturum yenileme (eşzamanlı sekmeler dahil), doğrulama hataları, görsel yükleme güvenliği, eşzamanlı satışta eksi stok olmaması, tekrarlanan isteğin tek işlenmesi, tüm ekran uçları + raporlar + Excel/PDF, asistan, veritabanı tutarlılık kontrolleri |
+| Backend birim | 70 | Belge hesaplayıcı (KDV dahil/hariç, satır + belge iskontosu, yuvarlama), kademe fiyatı, koli, EAN-13, marj/markup, birim dönüşümü, stok tahmini, lot özeti; yedek saklama kuralı, yedek kimliği güvenliği, kopya doğrulama, gömülü tutarlılık betiğinin depodakiyle aynılığı |
+| Backend entegrasyon | 94 | Gerçek SQL Server'da ayrı test veritabanı (`ParfumErp_IntegrationTests`): 17+ adımlı uçtan uca iş senaryosu, rol yetkileri, maliyet gizliliği, oturum yenileme (eşzamanlı sekmeler dahil), doğrulama hataları, görsel yükleme güvenliği, eşzamanlı satışta eksi stok olmaması, tekrarlanan isteğin tek işlenmesi, tüm ekran uçları + raporlar + Excel/PDF, asistan, veritabanı tutarlılık kontrolleri; yedek alma/doğrulama, geri yükleme testi, geri yükleme ve geri dönüş, bozuk yedeğin reddi, kopya klasörleri, "yedek alınamazsa güncelleme başlamaz" kuralı |
+| Yedek tatbikatı (isteğe bağlı) | 1 | Gerçek bir kurulumun veritabanında yedek → test → geri yükleme ve tüm tabloların içerik özeti karşılaştırması. Yalnız `PARFUMERP_DRILL_CONNECTION` ve `PARFUMERP_DRILL_BACKUP_DIR` tanımlıyken çalışır: `dotnet test --filter FullyQualifiedName~BackupDrillTests` |
 | Ön yüz birim | 14 | POS sepet hesabının backend ile aynı sonucu vermesi, Türkçe sayı girişi/biçimi, EAN-13, fiyat hesaplayıcı |
 
 Entegrasyon testleri `Database:StrictQueries` açık çalışır: sıralanmamış `First`/`Take` gibi belirsiz sonuç verebilecek sorgular hata üretir.
@@ -242,6 +244,24 @@ ekranından yönetilir.
 - Tüm veri değişiklikleri denetim kaydına (kim, ne zaman, eski → yeni) yazılır; kayıtlar yumuşak silinir.
 - Görsel yüklemede yalnız PNG/JPG/WEBP, dosya imzası doğrulaması, 5 MB sınırı; `/uploads` yanıtlarında `nosniff`.
 - Sırlar Git'e girmez (`.env` yok sayılır). Üretimde demo hesapları ilk girişte şifre değiştirmek zorundadır.
+
+---
+
+## Yedekleme ve geri yükleme
+
+**Ayarlar → Yedekleme** ekranı (yalnız Yönetici, `backups.manage` yetkisi).
+
+| Konu | Ayrıntı |
+|---|---|
+| Güncelleme öncesi | Bekleyen veritabanı güncellemesi (migration) varsa önce yedek alınır ve doğrulanır. **Yedek alınamazsa güncelleme hiç başlamaz**, veriler değişmez |
+| Otomatik | Program açıkken son otomatik yedeğin üzerinden 24 saat geçtiyse yedek alınır ve hemen geri yükleme testinden geçirilir |
+| Elle | "Şimdi yedekle" düğmesi |
+| Doğrulama | SQL Server sağlama toplamı (`BACKUP … WITH CHECKSUM` + `RESTORE VERIFYONLY`) ve dosyanın SHA-256 özeti |
+| Geri yükleme testi | Yedek geçici bir veritabanına açılır, `DBCC CHECKDB` ve 11 tutarlılık kontrolü çalışır, geçici veritabanı silinir. Asıl veriye dokunulmaz |
+| Geri yükleme | Önce test, sonra mevcut durumun yedeği (alınamazsa başlamaz), sonra geri yükleme. Hata olursa önceki durum otomatik geri yüklenir. Onay için "GERİ YÜKLE" yazılır; işlem sırasında API diğer isteklere "bakımda" yanıtı verir |
+| Ek kopyalar | En fazla 5 klasör (USB disk, ağ klasörü, OneDrive / Google Drive klasörü). Her kopya özetle doğrulanır. Bulut gönderimini eşitleme programı yapar |
+| Saklama | Otomatik yedeklerin en yeni 30'u (7–365 ayarlanabilir). Güncelleme öncesi, elle ve geri yükleme öncesi yedekler otomatik silinmez |
+| Konum | Masaüstü: `%LOCALAPPDATA%\ParfumERP\backups`. Docker: depo kökündeki `backups` klasörü. Kaldırmada "tüm verileri sil" seçilse bile yedek klasörü silinmez |
 
 ---
 
@@ -288,3 +308,5 @@ docs/                            Mimari, iş kuralları, kararlar, API, ön yüz
 | Masaüstü kurulumu "SQL Server LocalDB kurulamadı" diyor | İnternet bağlantısını ve yönetici onayını kontrol edip **Tekrar dene**; olmazsa hata mesajındaki elle kurulum adımını izleyin. Ayrıntı: `%LOCALAPPDATA%\ParfumERP\logs` |
 | Masaüstü uygulaması açılmıyor | Açılış ekranındaki **Günlüğü aç** hatayı gösterir; `ParfumERP.exe --check-prerequisites` önkoşulları listeler |
 | PDF'te Türkçe karakter yok | Linux'ta `fonts-dejavu-core` kurulu olmalı (Docker imajında kurulu) |
+| "Veritabanı yedeği alınamadığı için güncelleme başlatılmadı" | Verileriniz değişmedi. Mesajdaki nedeni (disk dolu, klasör izni…) giderip programı yeniden açın; güncelleme yedek alındıktan sonra kendiliğinden yapılır |
+| Yerel geliştirmede "yedekleme yapılandırılmamış" | `.env` içinde `Backup__Directory` ve `Backup__ServerDirectory` satırlarını açın (bkz. `.env.example`) |

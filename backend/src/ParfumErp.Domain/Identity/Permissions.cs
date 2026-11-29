@@ -50,6 +50,7 @@ public static class Permissions
     public const string SettingsManage = "settings.manage";
     public const string UsersManage = "users.manage";
     public const string AuditView = "audit.view";
+    public const string BackupsManage = "backups.manage";
     public const string AssistantUse = "assistant.use";
 
     public static readonly IReadOnlyList<PermissionInfo> All =
@@ -89,6 +90,7 @@ public static class Permissions
         new(SettingsManage, "Sistem", "Sistem ayarları"),
         new(UsersManage, "Sistem", "Kullanıcı ve rol yönetimi"),
         new(AuditView, "Sistem", "Denetim kayıtlarını görüntüleme"),
+        new(BackupsManage, "Sistem", "Veritabanı yedekleme ve yedekten geri yükleme"),
         new(AssistantUse, "Genel", "AI asistanını kullanma"),
     ];
 }

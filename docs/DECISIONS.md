@@ -75,3 +75,22 @@ Her karar kısa bağlamı, seçilen yolu ve sonucunu içerir.
   - Uygulama kullanıcı klasörüne kurulur (Program Files değil); yönetici onayı gereken tek adım LocalDB'dir.
 - **Sonuç:** Kullanıcı yalnız "Kur ve Başlat"a basar; LocalDB yoksa bir kez "Evet" der. Kod imzalama sertifikası olmadığı için
   SmartScreen uyarısı çıkabilir; ticari dağıtım için EV kod imzalama sertifikası önerilir.
+
+## K-14 · Yedekleme: SQL Server'ın kendi yedeği + doğrulama + geri yükleme testi; yedeksiz güncelleme yok
+- **Bağlam:** Her kurulum güncellemesi veritabanını otomatik dönüştürüyor (migration) ama öncesinde yedek alınmıyordu. İşletme
+  "yedek alınamazsa güncelleme başlamasın, veriler hiçbir koşulda silinmesin" istedi.
+- **Karar:**
+  - `BACKUP DATABASE … WITH COPY_ONLY, CHECKSUM` (LocalDB dahil çalışır; COPY_ONLY dış yedek zincirini bozmaz) → `RESTORE VERIFYONLY`
+    → SHA-256 → yanında JSON bilgi dosyası. Bilgi dosyası olmayan .bak yarım sayılır. Yedek ayarları ve durum veritabanında değil
+    yedek klasöründe tutulur (veritabanı bozuksa da okunabilsin).
+  - "Sağlam" = geçici veritabanına gerçekten açılabiliyor + `DBCC CHECKDB` temiz + 11 tutarlılık kontrolü 0 ihlal. Tutarlılık
+    betiği programa gömülüdür; depodaki `database/scripts` kopyasıyla aynılığı birim testiyle korunur (Docker derleme bağlamı yalnız
+    `backend` klasörünü gördüğü için).
+  - Geri yükleme sırası değişmez: test → mevcut durumun yedeği → geri yükleme → (hata olursa) önceki duruma otomatik dönüş. Tek
+    kullanıcı moduna alma ve RESTORE aynı komut grubunda; işlem sürerken API 503 "bakımda" döner.
+  - `DatabaseInitializer` bekleyen migration görürse önce yedek ister; alınamazsa `DatabaseUpdateBlockedException` ile durur.
+    Yedekleme hiç yapılandırılmamışsa da durur (`Backup:RequiredBeforeMigration=false` yalnız geliştirme içindir).
+  - Bulut kopyası için API anahtarı tutmak yerine eşitleme klasörü (OneDrive vb.) kullanılır; program yalnız klasöre kopyalandığını
+    doğrulayabildiğini açıkça söyler. Yedek şifreleme bu aşamada yok (SQL Server Express yedek şifrelemesini desteklemiyor; anahtar
+    yönetimi ayrı karar gerektirir).
+- **Sonuç:** 11 entegrasyon + 22 birim testi; gerçek kurulum veritabanında tatbikat testi (54 tablo, içerik özetleri birebir aynı).
