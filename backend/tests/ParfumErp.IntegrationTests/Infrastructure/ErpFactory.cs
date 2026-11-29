@@ -1,21 +1,34 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using System.Runtime.CompilerServices;
 using ParfumErp.Api.Infrastructure;
+using ParfumErp.Api.Seeding;
+using ParfumErp.Application.Abstractions;
+using ParfumErp.Domain.Identity;
+using ParfumErp.Infrastructure.Persistence;
 
 namespace ParfumErp.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// Gerçek SQL Server üzerinde, geliştirme veritabanından AYRI bir test veritabanıyla (ParfumErp_IntegrationTests) API'yi ayağa kaldırır.
-/// Her test koşusunun başında veritabanı silinip migration + kurulum verisiyle (roller, kullanıcılar, depolar, kasalar,
+/// Her test koşusunun başında veritabanı silinip migration + kurulum verisiyle (roller, yönetici, depolar, kasalar,
 /// fiyat listeleri) sıfırdan oluşturulur. Demo işletme geçmişi üretilmez; testler kendi verisini API üzerinden kurar.
+/// Demo kapalıyken kurulum yalnız yönetici hesabını açtığı için rol testlerinin kullandığı demo rol hesapları burada eklenir.
 /// Bağlantı bilgisi depo kökündeki .env dosyasından (ConnectionStrings__Default) alınır; yalnızca veritabanı adı değiştirilir.
 /// </summary>
 public sealed class ErpFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string DatabaseName = "ParfumErp_IntegrationTests";
     public static readonly string ConnectionString = BuildConnectionString();
+
+    /// <summary>
+    /// Testlerin yedek klasörü. SQL Server Docker'daysa .env içindeki Backup__Directory / Backup__ServerDirectory kullanılır;
+    /// yoksa (LocalDB / yerel SQL Server) geçici klasör.
+    /// </summary>
+    public static readonly string BackupDirectory = BuildBackupDirectory();
 
     private readonly Dictionary<string, string> _tokens = [];
     private readonly SemaphoreSlim _tokenLock = new(1, 1);
@@ -38,7 +51,24 @@ public sealed class ErpFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Environment.SetEnvironmentVariable("Database__ResetOnStartup", "false");
         Environment.SetEnvironmentVariable("Ai__Provider", "RuleBased");
         Environment.SetEnvironmentVariable("Database__StrictQueries", "true");
+        Environment.SetEnvironmentVariable("Backup__SchedulerEnabled", "false");
         return connection;
+    }
+
+    private static string BuildBackupDirectory()
+    {
+        _ = ConnectionString; // .env önce yüklensin
+        var directory = Environment.GetEnvironmentVariable("Backup__Directory") is { Length: > 0 } configured
+            ? Path.Combine(configured, "integration-tests")
+            : Path.Combine(Path.GetTempPath(), "parfumerp-test-backups", Guid.NewGuid().ToString("N")[..8]);
+        if (Environment.GetEnvironmentVariable("Backup__ServerDirectory") is { Length: > 0 } server)
+        {
+            Environment.SetEnvironmentVariable("Backup__ServerDirectory", server.TrimEnd('/') + "/integration-tests");
+        }
+
+        Directory.CreateDirectory(directory);
+        Environment.SetEnvironmentVariable("Backup__Directory", directory);
+        return directory;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -47,6 +77,8 @@ public sealed class ErpFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Default", ConnectionString);
         builder.UseSetting("Seed:DemoData", "false");
         builder.UseSetting("Storage:UploadsPath", Path.Combine(Path.GetTempPath(), "parfumerp-test-uploads"));
+        builder.UseSetting("Backup:Directory", BackupDirectory);
+        builder.UseSetting("Backup:SchedulerEnabled", "false");
     }
 
     public async Task InitializeAsync()
@@ -54,12 +86,58 @@ public sealed class ErpFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await DropDatabaseAsync();
         // Sunucu oluşturulurken Program.cs veritabanını migration + kurulum verisiyle hazırlar.
         _ = Server;
+        await SeedRoleAccountsAsync();
+    }
+
+    /// <summary>
+    /// Kurulum, demo verisi kapalıyken yalnız yönetici hesabını açar (müşteri kurulumu). Testler kasiyer, depo, üretim ve
+    /// muhasebe hesaplarıyla da giriş yaptığı için bu hesaplar demo kurulumundakiyle aynı bilgilerle eklenir.
+    /// </summary>
+    private async Task SeedRoleAccountsAsync()
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        var roles = await db.Roles.ToDictionaryAsync(r => r.Name);
+
+        foreach (var account in DatabaseInitializer.DemoAccounts)
+        {
+            if (await db.Users.AnyAsync(u => u.Email == account.Email))
+            {
+                continue;
+            }
+
+            var user = new User
+            {
+                Email = account.Email,
+                FullName = account.FullName,
+                PasswordHash = hasher.Hash(account.Password),
+                IsActive = true,
+                IsSeedUser = true,
+                MustChangePassword = false,
+            };
+            user.UserRoles.Add(new UserRole { Role = roles[account.Role] });
+            db.Users.Add(user);
+        }
+
+        await db.SaveChangesAsync();
     }
 
     public new async Task DisposeAsync()
     {
         await base.DisposeAsync();
         SqlConnection.ClearAllPools();
+        try
+        {
+            // Yalnız testlerin kendi geçici yedek klasörü silinir.
+            if (BackupDirectory.Contains("parfumerp-test-backups", StringComparison.OrdinalIgnoreCase) && Directory.Exists(BackupDirectory))
+            {
+                Directory.Delete(BackupDirectory, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+        }
     }
 
     private static async Task DropDatabaseAsync()
