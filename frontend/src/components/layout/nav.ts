@@ -2,7 +2,7 @@ import {
   ArrowLeftRight, BadgePercent, BarChart3, Boxes, Building2, Calculator, ClipboardList, Coins, Factory, FileClock, FlaskConical, FolderTree,
   HandCoins, History, LayoutDashboard, Layers, ListChecks, type LucideIcon, Package, PackageOpen, Receipt, ReceiptText, RotateCcw, ScanBarcode,
   ScrollText, Settings2, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Tags, TrendingUp, Truck, UserCog, Users, Wallet, Warehouse,
-  AlertTriangle, CalendarClock, Landmark, Beaker, Droplets, DatabaseBackup,
+  AlertTriangle, CalendarClock, Landmark, Beaker, Droplets, DatabaseBackup, Handshake,
 } from 'lucide-react'
 import { P } from '@/lib/permissions'
 
@@ -63,6 +63,7 @@ export const navDescriptions: Record<string, string> = {
   '/settings/price-lists': 'Toptan fiyat kademelerini ve fiyat listelerini tanımlayın.',
   '/settings/system': 'Firma bilgisi, para birimi, KDV, stok ve POS tercihlerini ayarlayın.',
   '/settings/audit': 'Kullanıcıların önemli değişikliklerini ve önceki/yeni değerleri inceleyin.',
+  '/intermediaries': 'Aracı satıcıları, onların satışlarını, ana işletmeye borçlarını ve ciro ayrımını izleyin.',
   '/settings/backups': 'Veritabanını yedekleyin, yedeklerin sağlamlığını test edin, ek kopya konumlarını ve geri yüklemeyi yönetin.',
 }
 
@@ -122,6 +123,7 @@ export const navSections: NavSection[] = [
     ],
   },
   { items: [{ label: 'Tedarikçiler', to: '/suppliers', icon: Truck, permissions: [P.SuppliersView] }] },
+  { items: [{ label: 'Aracı Satıcılar', to: '/intermediaries', icon: Handshake, permissions: [P.IntermediariesManage], keywords: 'aracı bayi komisyoncu mobil' }] },
   {
     title: 'Cari Hesaplar',
     icon: Landmark,
@@ -206,5 +208,8 @@ export function visibleSections(can: (...p: string[]) => boolean, showAdvanced =
 }
 /** Kullanıcının ilk erişebildiği sayfa (giriş sonrası yönlendirme). */
 export function homePath(can: (...p: string[]) => boolean): string {
-  return allNavItems.find((i) => !i.permissions || can(...i.permissions))?.to ?? '/profile'
+  const first = allNavItems.find((i) => !i.permissions || can(...i.permissions))?.to
+  // Yalnız aracı portalı yetkisi olan hesap (Aracı Satıcı) doğrudan portala gider.
+  if (!first && can(P.IntermediaryPortal)) return '/portal'
+  return first ?? '/profile'
 }

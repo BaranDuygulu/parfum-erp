@@ -914,6 +914,304 @@ namespace ParfumErp.Infrastructure.Persistence.Migrations
                     b.ToTable("UserRoles");
                 });
 
+            modelBuilder.Entity("ParfumErp.Domain.Intermediaries.Intermediary", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedById")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("WarehouseId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("[UserId] IS NOT NULL");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.ToTable("Intermediaries");
+                });
+
+            modelBuilder.Entity("ParfumErp.Domain.Intermediaries.IntermediaryCollection", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("ClientRequestId")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTime>("CollectedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IntermediaryCustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IntermediaryId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IntermediarySaleId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedById")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientRequestId")
+                        .IsUnique()
+                        .HasFilter("[ClientRequestId] IS NOT NULL");
+
+                    b.HasIndex("IntermediaryCustomerId");
+
+                    b.HasIndex("IntermediarySaleId");
+
+                    b.HasIndex("IntermediaryId", "CollectedAt");
+
+                    b.ToTable("IntermediaryCollections");
+                });
+
+            modelBuilder.Entity("ParfumErp.Domain.Intermediaries.IntermediaryCustomer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IntermediaryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedById")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IntermediaryId", "Name");
+
+                    b.ToTable("IntermediaryCustomers");
+                });
+
+            modelBuilder.Entity("ParfumErp.Domain.Intermediaries.IntermediarySale", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClientRequestId")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("EndTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int?>("IntermediaryCustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IntermediaryId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Margin")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<decimal>("PurchaseTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTime>("SaleDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SaleId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SaleNo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedById")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientRequestId")
+                        .IsUnique()
+                        .HasFilter("[ClientRequestId] IS NOT NULL");
+
+                    b.HasIndex("IntermediaryCustomerId");
+
+                    b.HasIndex("SaleId")
+                        .IsUnique();
+
+                    b.HasIndex("SaleNo")
+                        .IsUnique();
+
+                    b.HasIndex("IntermediaryId", "SaleDate");
+
+                    b.ToTable("IntermediarySales");
+                });
+
+            modelBuilder.Entity("ParfumErp.Domain.Intermediaries.IntermediarySaleItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("EndTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("EndUnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int>("IntermediarySaleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductVariantId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PurchaseTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("PurchaseUnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("ReferencePrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IntermediarySaleId");
+
+                    b.HasIndex("ProductVariantId");
+
+                    b.ToTable("IntermediarySaleItems");
+                });
+
             modelBuilder.Entity("ParfumErp.Domain.Inventory.StockBalance", b =>
                 {
                     b.Property<int>("Id")
@@ -3483,6 +3781,103 @@ namespace ParfumErp.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ParfumErp.Domain.Intermediaries.Intermediary", b =>
+                {
+                    b.HasOne("ParfumErp.Domain.Parties.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ParfumErp.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId");
+
+                    b.HasOne("ParfumErp.Domain.Inventory.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId");
+
+                    b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("ParfumErp.Domain.Intermediaries.IntermediaryCollection", b =>
+                {
+                    b.HasOne("ParfumErp.Domain.Intermediaries.IntermediaryCustomer", "IntermediaryCustomer")
+                        .WithMany()
+                        .HasForeignKey("IntermediaryCustomerId");
+
+                    b.HasOne("ParfumErp.Domain.Intermediaries.Intermediary", "Intermediary")
+                        .WithMany()
+                        .HasForeignKey("IntermediaryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ParfumErp.Domain.Intermediaries.IntermediarySale", "IntermediarySale")
+                        .WithMany()
+                        .HasForeignKey("IntermediarySaleId");
+
+                    b.Navigation("Intermediary");
+
+                    b.Navigation("IntermediaryCustomer");
+
+                    b.Navigation("IntermediarySale");
+                });
+
+            modelBuilder.Entity("ParfumErp.Domain.Intermediaries.IntermediaryCustomer", b =>
+                {
+                    b.HasOne("ParfumErp.Domain.Intermediaries.Intermediary", "Intermediary")
+                        .WithMany()
+                        .HasForeignKey("IntermediaryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Intermediary");
+                });
+
+            modelBuilder.Entity("ParfumErp.Domain.Intermediaries.IntermediarySale", b =>
+                {
+                    b.HasOne("ParfumErp.Domain.Intermediaries.IntermediaryCustomer", "IntermediaryCustomer")
+                        .WithMany()
+                        .HasForeignKey("IntermediaryCustomerId");
+
+                    b.HasOne("ParfumErp.Domain.Intermediaries.Intermediary", "Intermediary")
+                        .WithMany()
+                        .HasForeignKey("IntermediaryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ParfumErp.Domain.Sales.Sale", "Sale")
+                        .WithMany()
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Intermediary");
+
+                    b.Navigation("IntermediaryCustomer");
+
+                    b.Navigation("Sale");
+                });
+
+            modelBuilder.Entity("ParfumErp.Domain.Intermediaries.IntermediarySaleItem", b =>
+                {
+                    b.HasOne("ParfumErp.Domain.Intermediaries.IntermediarySale", "IntermediarySale")
+                        .WithMany("Items")
+                        .HasForeignKey("IntermediarySaleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ParfumErp.Domain.Catalog.ProductVariant", "ProductVariant")
+                        .WithMany()
+                        .HasForeignKey("ProductVariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("IntermediarySale");
+
+                    b.Navigation("ProductVariant");
+                });
+
             modelBuilder.Entity("ParfumErp.Domain.Inventory.StockBalance", b =>
                 {
                     b.HasOne("ParfumErp.Domain.Catalog.Material", "Material")
@@ -4159,6 +4554,11 @@ namespace ParfumErp.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ParfumErp.Domain.Identity.User", b =>
                 {
                     b.Navigation("UserRoles");
+                });
+
+            modelBuilder.Entity("ParfumErp.Domain.Intermediaries.IntermediarySale", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("ParfumErp.Domain.Inventory.StockDocument", b =>

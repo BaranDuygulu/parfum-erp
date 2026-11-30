@@ -58,6 +58,9 @@ Save (Resize $logo $full 640) 'frontend\public\brand\altayli-logo.png'
 Save (Resize $logo $full 480) 'backend\src\ParfumErp.Infrastructure\Reporting\altayli-logo.png'
 Save (Resize $logo $emblem 256 22) 'frontend\public\brand\altayli-amblem.png'
 Save (Resize $logo $emblem 64 22) 'frontend\public\favicon.png'
+# Telefon "ana ekrana ekle" (PWA) simgeleri
+Save (Resize $logo $emblem 192 0) 'frontend\public\brand\icon-192.png'
+Save (Resize $logo $emblem 512 0) 'frontend\public\brand\icon-512.png'
 
 # Zemin rengi (UI tokenlari icin bilgi)
 $c = $logo.GetPixel(8, 8)

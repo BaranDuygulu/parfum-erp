@@ -1,0 +1,15 @@
+{
+  "name": "Altaylı Parfüme — Aracı Satıcı",
+  "short_name": "Altaylı",
+  "description": "Altaylı Parfüme aracı satıcı portalı: satış, müşteri ve rapor",
+  "lang": "tr",
+  "start_url": "/portal",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#030912",
+  "theme_color": "#050a12",
+  "icons": [
+    { "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

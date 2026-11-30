@@ -42,6 +42,8 @@ export const keys = {
   audit: 'audit',
   assistant: 'assistant',
   backups: 'backups',
+  intermediaries: 'intermediaries',
+  portal: 'portal',
 } as const
 
 export const authApi = {
@@ -269,6 +271,28 @@ export const backupsApi = {
   restore: (id: string, confirmation: string) => api.post<T.RestoreResult>(`/backups/${encodeURIComponent(id)}/restore`, { confirmation }),
   updateSettings: (input: T.BackupSettings) => api.put<T.BackupSettings>('/backups/settings', input),
   testFolder: (folder: string) => api.post<T.CopyFolderTestResult>('/backups/settings/test-folder', { folder }),
+}
+
+export const intermediariesApi = {
+  list: () => api.get<T.IntermediaryListItem[]>('/intermediaries'),
+  get: (id: number) => api.get<T.IntermediaryDetail>(`/intermediaries/${id}`),
+  sales: (id: number, from?: string, to?: string) => api.get<T.IntermediarySale[]>(`/intermediaries/${id}/sales`, { from, to }),
+  create: (input: T.IntermediaryInput) => api.post<T.IntermediaryDetail>('/intermediaries', input),
+  update: (id: number, input: T.IntermediaryInput) => api.put<T.IntermediaryDetail>(`/intermediaries/${id}`, input),
+  channelSplit: (from?: string, to?: string) => api.get<T.ChannelSplit>('/intermediaries/channel-split', { from, to }),
+}
+
+/** Aracı satıcı portalı: yalnız oturumdaki aracının kendi kayıtları. */
+export const portalApi = {
+  summary: () => api.get<T.PortalSummary>('/portal/summary'),
+  products: (search?: string) => api.get<T.PortalProduct[]>('/portal/products', { search }),
+  customers: (search?: string) => api.get<T.PortalCustomer[]>('/portal/customers', { search }),
+  createCustomer: (input: { name: string; phone: string | null; notes: string | null }) => api.post<T.PortalCustomer>('/portal/customers', input),
+  sales: (from?: string, to?: string) => api.get<T.IntermediarySale[]>('/portal/sales', { from, to }),
+  createSale: (input: T.PortalSaleInput) => api.post<T.IntermediarySale>('/portal/sales', input),
+  collections: () => api.get<T.IntermediaryCollection[]>('/portal/collections'),
+  createCollection: (input: T.PortalCollectionInput) => api.post<T.IntermediaryCollection>('/portal/collections', input),
+  report: (groupBy: 'day' | 'month', from?: string, to?: string) => api.get<T.PortalReport>('/portal/report', { groupBy, from, to }),
 }
 
 export const usersApi = {

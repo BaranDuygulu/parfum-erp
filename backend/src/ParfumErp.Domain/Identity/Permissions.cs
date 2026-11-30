@@ -31,6 +31,9 @@ public static class Permissions
 
     public const string CustomersView = "customers.view";
     public const string CustomersManage = "customers.manage";
+    public const string IntermediariesManage = "intermediaries.manage";
+    /// <summary>Aracı satıcı portalı (mobil): yalnız kendi satışları, müşterileri ve raporları.</summary>
+    public const string IntermediaryPortal = "intermediary.portal";
     public const string AccountsView = "accounts.view";
     public const string PaymentsManage = "payments.manage";
     public const string CashView = "cash.view";
@@ -76,6 +79,8 @@ public static class Permissions
         new(WholesaleFulfill, "Satış", "Sipariş hazırlama ve sevkiyat"),
         new(CustomersView, "Müşteriler", "Müşterileri görüntüleme"),
         new(CustomersManage, "Müşteriler", "Müşteri ekleme / düzenleme"),
+        new(IntermediariesManage, "Aracı satıcılar", "Aracı satıcıları ve satışlarını yönetme / görme"),
+        new(IntermediaryPortal, "Aracı satıcılar", "Aracı satıcı portalı (yalnız aracı hesapları için)"),
         new(AccountsView, "Finans", "Cari hesapları görüntüleme"),
         new(PaymentsManage, "Finans", "Tahsilat ve ödeme kaydetme"),
         new(CashView, "Finans", "Kasa ve banka hesaplarını görüntüleme"),
@@ -107,6 +112,7 @@ public static class SystemRoles
     public const string Warehouse = "Warehouse";
     public const string Production = "Production";
     public const string Accounting = "Accounting";
+    public const string Intermediary = "Intermediary";
 
     public static readonly IReadOnlyList<SystemRoleDefinition> Definitions =
     [
@@ -143,8 +149,11 @@ public static class SystemRoles
             Permissions.CustomersView, Permissions.CustomersManage, Permissions.AccountsView, Permissions.PaymentsManage,
             Permissions.CashView, Permissions.CashManage, Permissions.SuppliersView, Permissions.SuppliersManage,
             Permissions.PurchasingView, Permissions.PricingManage, Permissions.PriceOverride, Permissions.CostsView,
-            Permissions.ReportsView, Permissions.ReportsFinancial, Permissions.AuditView, Permissions.AssistantUse,
+            Permissions.ReportsView, Permissions.ReportsFinancial, Permissions.AuditView, Permissions.AssistantUse, Permissions.IntermediariesManage,
         ]),
+
+        new(Intermediary, "Aracı Satıcı", "Yalnız aracı portalı: kendi satış, müşteri, tahsilat ve raporları. Maliyet ve ana işletme verisi göremez.",
+        [Permissions.IntermediaryPortal]),
     ];
 }
 

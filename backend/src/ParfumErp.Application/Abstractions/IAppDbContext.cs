@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ParfumErp.Domain.Catalog;
 using ParfumErp.Domain.Finance;
 using ParfumErp.Domain.Identity;
+using ParfumErp.Domain.Intermediaries;
 using ParfumErp.Domain.Inventory;
 using ParfumErp.Domain.Parties;
 using ParfumErp.Domain.Platform;
@@ -76,6 +77,12 @@ public interface IAppDbContext
     DbSet<CashTransaction> CashTransactions { get; }
     DbSet<Payment> Payments { get; }
     DbSet<PaymentAllocation> PaymentAllocations { get; }
+
+    DbSet<Intermediary> Intermediaries { get; }
+    DbSet<IntermediaryCustomer> IntermediaryCustomers { get; }
+    DbSet<IntermediarySale> IntermediarySales { get; }
+    DbSet<IntermediarySaleItem> IntermediarySaleItems { get; }
+    DbSet<IntermediaryCollection> IntermediaryCollections { get; }
 
     DbSet<AuditLog> AuditLogs { get; }
     DbSet<Setting> Settings { get; }

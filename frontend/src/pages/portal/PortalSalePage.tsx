@@ -1,0 +1,169 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { CheckCircle2, Loader2, Minus, Plus, Search, Send, Trash2, UserPlus } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { Field, NumberInput, SelectField } from '@/components/forms/fields'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { useDebounce, usePageTitle } from '@/hooks'
+import { errorMessage } from '@/lib/api'
+import { formatMoney, formatNumber } from '@/lib/format'
+import { queryClient } from '@/lib/query'
+import { keys, portalApi } from '@/services'
+import type { PortalProduct, PortalSaleInput } from '@/types'
+import { enqueue, isNetworkError } from './outbox'
+
+interface Line { product: PortalProduct; quantity: number; endUnitPrice: number }
+
+const methods = [
+  { value: 'Cash', label: 'Nakit' }, { value: 'Card', label: 'Kart' }, { value: 'BankTransfer', label: 'Havale / EFT' }, { value: 'Other', label: 'Diğer' },
+]
+
+/**
+ * Aracının satış girişi: ürün seç, son müşteri fiyatını yaz (referans fiyat önerilir), müşteri ve tahsilat ekle, gönder.
+ * İnternet yoksa satış telefonda bekletilir ve bağlantı gelince aynı kimlikle gönderilir (mükerrer satış oluşmaz).
+ */
+export default function PortalSalePage() {
+  usePageTitle('Aracı · Yeni satış')
+  const [search, setSearch] = useState('')
+  const debounced = useDebounce(search.trim(), 300)
+  const [lines, setLines] = useState<Line[]>([])
+  const [customerId, setCustomerId] = useState<number | null>(null)
+  const [newCustomer, setNewCustomer] = useState('')
+  const [collect, setCollect] = useState<number | null>(null)
+  const [method, setMethod] = useState('Cash')
+  const [done, setDone] = useState<string | null>(null)
+  const requestId = useRef(crypto.randomUUID())
+
+  const products = useQuery({ queryKey: [keys.portal, 'products', debounced], queryFn: () => portalApi.products(debounced || undefined) })
+  const customers = useQuery({ queryKey: [keys.portal, 'customers'], queryFn: () => portalApi.customers() })
+  const endTotal = lines.reduce((s, l) => s + l.quantity * l.endUnitPrice, 0)
+  const purchaseTotal = lines.reduce((s, l) => s + l.quantity * l.product.purchasePrice, 0)
+
+  const add = (p: PortalProduct) => setLines((ls) => {
+    const found = ls.find((l) => l.product.productVariantId === p.productVariantId)
+    return found ? ls.map((l) => (l === found ? { ...l, quantity: l.quantity + 1 } : l)) : [...ls, { product: p, quantity: 1, endUnitPrice: p.referencePrice }]
+  })
+  const update = (id: number, changes: Partial<Line>) => setLines((ls) => ls.map((l) => (l.product.productVariantId === id ? { ...l, ...changes } : l)).filter((l) => l.quantity > 0))
+
+  const reset = (message: string) => {
+    setLines([]); setCollect(null); setCustomerId(null); setNewCustomer(''); setDone(message)
+    requestId.current = crypto.randomUUID()
+    void queryClient.invalidateQueries({ queryKey: [keys.portal] })
+  }
+
+  const submit = useMutation({
+    mutationFn: async () => {
+      let cid = customerId
+      if (!cid && newCustomer.trim()) cid = (await portalApi.createCustomer({ name: newCustomer.trim(), phone: null, notes: null })).id
+      const input: PortalSaleInput = {
+        clientRequestId: requestId.current,
+        customerId: cid,
+        lines: lines.map((l) => ({ productVariantId: l.product.productVariantId, quantity: l.quantity, endUnitPrice: l.endUnitPrice })),
+        notes: null,
+        collection: collect && collect > 0 ? { amount: collect, method } : null,
+      }
+      try {
+        const sale = await portalApi.createSale(input)
+        return { sent: true as const, label: sale.saleNo }
+      } catch (e) {
+        if (!isNetworkError(e)) throw e
+        enqueue({ id: input.clientRequestId, kind: 'sale', payload: input, createdAt: new Date().toISOString(),
+          label: `${lines.length} kalem · ${formatMoney(endTotal)}` })
+        return { sent: false as const, label: '' }
+      }
+    },
+    onSuccess: (r) => reset(r.sent
+      ? `Satış kaydedildi (${r.label}).`
+      : 'İnternet yok: satış telefonda bekletildi, bağlantı gelince otomatik gönderilecek.'),
+    onError: (e) => toast.error(errorMessage(e), { duration: 10000 }),
+  })
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold">Yeni satış</h1>
+      {done && (
+        <Alert><CheckCircle2 /><AlertDescription className="flex items-center justify-between gap-2">{done}<Button size="sm" variant="ghost" onClick={() => setDone(null)}>Tamam</Button></AlertDescription></Alert>
+      )}
+
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Ürün adı, kodu ya da barkod" className="h-12 pl-11 text-base" enterKeyHint="search" />
+      </div>
+      <ul className="max-h-72 divide-y overflow-y-auto rounded-xl border bg-card">
+        {products.isLoading && <li className="p-4 text-sm text-muted-foreground">Yükleniyor…</li>}
+        {products.data?.length === 0 && <li className="p-4 text-sm text-muted-foreground">Ürün bulunamadı.</li>}
+        {products.data?.map((p) => (
+          <li key={p.productVariantId}>
+            <button type="button" onClick={() => add(p)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-surface">
+              <span className="min-w-0">
+                <span className="block truncate font-medium">{p.productName}</span>
+                <span className="block text-xs text-muted-foreground">
+                  Referans {formatMoney(p.referencePrice)} · Alışınız {formatMoney(p.purchasePrice)}{p.purchasePriceIncludesVat ? ' (KDV dahil)' : ' + KDV'}
+                  {p.available <= 0 ? ' · stokta yok' : ''}
+                </span>
+              </span>
+              <Plus className="size-5 shrink-0 text-gold" />
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {lines.length > 0 && (
+        <div className="space-y-3 rounded-xl border bg-card p-3">
+          <div className="text-sm font-semibold">Sepet</div>
+          {lines.map((l) => (
+            <div key={l.product.productVariantId} className="space-y-2 border-b pb-3 last:border-0 last:pb-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-sm font-medium">{l.product.productName}</span>
+                <Button size="icon" variant="ghost" aria-label="Sil" onClick={() => update(l.product.productVariantId, { quantity: 0 })}><Trash2 /></Button>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button size="icon" variant="outline" aria-label="Azalt" onClick={() => update(l.product.productVariantId, { quantity: l.quantity - 1 })}><Minus /></Button>
+                <span className="w-10 text-center text-base tabular">{formatNumber(l.quantity)}</span>
+                <Button size="icon" variant="outline" aria-label="Artır" onClick={() => update(l.product.productVariantId, { quantity: l.quantity + 1 })}><Plus /></Button>
+                <NumberInput className="ml-auto h-10 w-36" value={l.endUnitPrice} prefix="₺" min={0}
+                  onChange={(v) => update(l.product.productVariantId, { endUnitPrice: v ?? 0 })} />
+              </div>
+              <div className="text-xs text-muted-foreground">Müşteriye birim satış fiyatınız · referans {formatMoney(l.product.referencePrice)}</div>
+            </div>
+          ))}
+          <div className="space-y-1 border-t pt-2 text-sm">
+            <div className="flex justify-between"><span>Müşteriye satış toplamı</span><span className="font-semibold tabular">{formatMoney(endTotal)}</span></div>
+            <div className="flex justify-between text-muted-foreground"><span>Ana işletmeden alış (tahmini)</span><span className="tabular">{formatMoney(purchaseTotal)}</span></div>
+            <div className="flex justify-between text-muted-foreground"><span>Fiyat farkınız (tahmini)</span><span className="tabular">{formatMoney(endTotal - purchaseTotal)}</span></div>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-3 rounded-xl border bg-card p-3">
+        <Field label="Müşteri">
+          <SelectField value={customerId ? String(customerId) : null} onChange={(v) => setCustomerId(v ? Number(v) : null)}
+            emptyLabel="Müşteri seçilmedi" options={(customers.data ?? []).map((c) => ({ value: String(c.id), label: c.phone ? `${c.name} · ${c.phone}` : c.name }))} />
+        </Field>
+        {!customerId && (
+          <Field label="ya da yeni müşteri adı" hint="Yazarsanız satışla birlikte müşterilerinize eklenir.">
+            <div className="relative"><UserPlus className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={newCustomer} onChange={(e) => setNewCustomer(e.target.value)} className="h-11 pl-9" /></div>
+          </Field>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Müşteriden aldığım">
+            <NumberInput value={collect} onChange={setCollect} prefix="₺" min={0} className="h-11" />
+          </Field>
+          <Field label="Ödeme türü">
+            <SelectField value={method} onChange={(v) => setMethod(v ?? 'Cash')} options={methods} />
+          </Field>
+        </div>
+      </div>
+
+      <Button size="lg" className="h-14 w-full text-base" disabled={lines.length === 0 || submit.isPending} onClick={() => submit.mutate()}>
+        {submit.isPending ? <Loader2 className="animate-spin" /> : <Send />} Satışı kaydet · {formatMoney(endTotal)}
+      </Button>
+      <p className="text-center text-xs text-muted-foreground">
+        Satış kaydedildiğinde ana işletmenin stoğundan düşülür ve alış tutarı ana işletmeye borcunuza eklenir.
+      </p>
+    </div>
+  )
+}

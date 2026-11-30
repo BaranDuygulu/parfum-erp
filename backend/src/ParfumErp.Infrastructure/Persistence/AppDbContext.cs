@@ -4,6 +4,7 @@ using ParfumErp.Application.Abstractions;
 using ParfumErp.Domain.Catalog;
 using ParfumErp.Domain.Finance;
 using ParfumErp.Domain.Identity;
+using ParfumErp.Domain.Intermediaries;
 using ParfumErp.Domain.Inventory;
 using ParfumErp.Domain.Parties;
 using ParfumErp.Domain.Platform;
@@ -76,7 +77,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
 
+    public DbSet<Intermediary> Intermediaries => Set<Intermediary>();
+    public DbSet<IntermediaryCustomer> IntermediaryCustomers => Set<IntermediaryCustomer>();
+    public DbSet<IntermediarySale> IntermediarySales => Set<IntermediarySale>();
+    public DbSet<IntermediarySaleItem> IntermediarySaleItems => Set<IntermediarySaleItem>();
+    public DbSet<IntermediaryCollection> IntermediaryCollections => Set<IntermediaryCollection>();
+
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<NumberSequence> NumberSequences => Set<NumberSequence>();
     public DbSet<IntegrationLog> IntegrationLogs => Set<IntegrationLog>();
@@ -168,6 +177,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         (typeof(PurchaseOrder), typeof(PurchaseOrderItem)),
         (typeof(PurchaseReceipt), typeof(PurchaseReceiptItem)),
         (typeof(Payment), typeof(PaymentAllocation)),
+        (typeof(IntermediarySale), typeof(IntermediarySaleItem)),
     ];
 
     // Tüm zamanlar UTC saklanır; okunurken Kind=Utc işaretlenir (JSON'da "Z" sonekiyle döner).

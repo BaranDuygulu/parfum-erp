@@ -134,3 +134,57 @@ export interface RestoreResult {
   preMigrationBackupId: string | null
 }
 export interface CopyFolderTestResult { success: boolean; message: string; sameDiskAsPrimary: boolean; looksLikeCloudFolder: boolean }
+
+// ---------------- Aracı satıcılar ----------------
+
+/** Ana işletme cirosu (mainRevenue) ile aracı cirosu (endTurnover) ayrı alanlardır; asla toplanmaz. */
+export interface IntermediaryFigures {
+  salesCount: number; mainRevenue: number; endTurnover: number; intermediaryMargin: number; intermediaryCollections: number
+}
+export interface IntermediaryListItem {
+  id: number; name: string; phone: string | null; email: string | null; isActive: boolean; customerId: number; loginEmail: string | null
+  balance: number; thisMonth: IntermediaryFigures; thisMonthMainProfit: number | null
+}
+export interface IntermediarySaleLine {
+  productVariantId: number; productName: string; sku: string; quantity: number; referencePrice: number; purchaseUnitPrice: number
+  endUnitPrice: number; purchaseTotal: number; endTotal: number
+}
+export interface IntermediarySale {
+  id: number; saleNo: string; saleDate: IsoDateTime; status: 'Completed' | 'Cancelled'; customerId: number | null; customerName: string | null
+  mainSaleId: number; mainSaleNo: string; endTotal: number; purchaseTotal: number; margin: number; mainGrandTotal: number; notes: string | null
+  lines: IntermediarySaleLine[]
+}
+export interface IntermediaryCollection {
+  id: number; collectedAt: IsoDateTime; amount: number; method: string; customerName: string | null; saleNo: string | null; notes: string | null
+}
+export interface IntermediaryDetail {
+  id: number; name: string; phone: string | null; email: string | null; notes: string | null; isActive: boolean; customerId: number
+  customerCode: string; warehouseId: number | null; paymentTermDays: number; creditLimit: number; loginEmail: string | null
+  loginMustChangePassword: boolean; balance: number; thisMonth: IntermediaryFigures; allTime: IntermediaryFigures
+  thisMonthMainProfit: number | null; allTimeMainProfit: number | null; recentSales: IntermediarySale[]; recentCollections: IntermediaryCollection[]
+}
+export interface IntermediaryInput {
+  name: string; phone: string | null; email: string | null; notes: string | null; isActive: boolean; warehouseId: number | null
+  paymentTermDays: number; creditLimit: number; loginEmail: string | null; loginPassword: string | null
+}
+export interface ChannelSplit {
+  from: IsoDate; to: IsoDate; totalRevenue: number; directRevenue: number; intermediaryRevenue: number; totalGrossProfit: number | null
+  directGrossProfit: number | null; intermediaryGrossProfit: number | null; intermediaryEndTurnover: number; intermediaryMargin: number
+}
+export interface PortalSummary { intermediaryId: number; name: string; debtToMain: number; today: IntermediaryFigures; thisMonth: IntermediaryFigures }
+export interface PortalProduct {
+  productVariantId: number; productName: string; sku: string; barcode: string | null; imageUrl: string | null; referencePrice: number
+  purchasePrice: number; purchasePriceIncludesVat: boolean; available: number
+}
+export interface PortalCustomer { id: number; name: string; phone: string | null; notes: string | null; createdAt: IsoDateTime }
+export interface PortalSaleInput {
+  clientRequestId: string; customerId: number | null; lines: { productVariantId: number; quantity: number; endUnitPrice: number }[]
+  notes: string | null; collection: { amount: number; method: string } | null
+}
+export interface PortalCollectionInput {
+  clientRequestId: string; customerId: number | null; saleId: number | null; amount: number; method: string; notes: string | null
+}
+export interface PortalReport {
+  from: IsoDate; to: IsoDate; groupBy: 'day' | 'month'; total: IntermediaryFigures; debtToMain: number
+  rows: { period: string; figures: IntermediaryFigures }[]
+}

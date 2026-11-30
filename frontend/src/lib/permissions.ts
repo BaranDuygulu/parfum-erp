@@ -20,6 +20,8 @@ export const P = {
   WholesaleFulfill: 'wholesale.fulfill',
   CustomersView: 'customers.view',
   CustomersManage: 'customers.manage',
+  IntermediariesManage: 'intermediaries.manage',
+  IntermediaryPortal: 'intermediary.portal',
   AccountsView: 'accounts.view',
   PaymentsManage: 'payments.manage',
   CashView: 'cash.view',

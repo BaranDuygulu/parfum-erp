@@ -1,6 +1,6 @@
-import { lazy, type ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router'
-import { HomeRedirect, RequireAuth, RequirePermission } from '@/app/guards'
+import { FullScreenLoader, HomeRedirect, RequireAuth, RequirePermission } from '@/app/guards'
 import { AppShell } from '@/components/layout/AppShell'
 import { P } from '@/lib/permissions'
 import LoginPage from '@/pages/auth/LoginPage'
@@ -55,6 +55,14 @@ const PriceListDetailPage = lazy(() => import('@/pages/settings/PriceListDetailP
 const SystemSettingsPage = lazy(() => import('@/pages/settings/SystemSettingsPage'))
 const AuditLogPage = lazy(() => import('@/pages/settings/AuditLogPage'))
 const BackupsPage = lazy(() => import('@/pages/settings/BackupsPage'))
+const IntermediariesPage = lazy(() => import('@/pages/intermediaries/IntermediariesPage'))
+const IntermediaryDetailPage = lazy(() => import('@/pages/intermediaries/IntermediaryDetailPage'))
+const PortalShell = lazy(() => import('@/pages/portal/PortalShell'))
+const PortalHomePage = lazy(() => import('@/pages/portal/PortalHomePage'))
+const PortalSalePage = lazy(() => import('@/pages/portal/PortalSalePage'))
+const PortalSalesPage = lazy(() => import('@/pages/portal/PortalSalesPage'))
+const PortalCustomersPage = lazy(() => import('@/pages/portal/PortalCustomersPage'))
+const PortalReportPage = lazy(() => import('@/pages/portal/PortalReportPage'))
 const ProfilePage = lazy(() => import('@/pages/auth/ProfilePage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
@@ -62,6 +70,24 @@ const guard = (permissions: string[], element: ReactNode) => <RequirePermission 
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // Aracı satıcı portalı: ana işletme menüsü olmadan, telefon yerleşiminde.
+  {
+    path: '/portal',
+    element: (
+      <RequireAuth>
+        <RequirePermission permissions={[P.IntermediaryPortal]}>
+          <Suspense fallback={<FullScreenLoader />}><PortalShell /></Suspense>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+    children: [
+      { index: true, element: <PortalHomePage /> },
+      { path: 'satis', element: <PortalSalePage /> },
+      { path: 'satislar', element: <PortalSalesPage /> },
+      { path: 'musteriler', element: <PortalCustomersPage /> },
+      { path: 'rapor', element: <PortalReportPage /> },
+    ],
+  },
   {
     element: (
       <RequireAuth>
@@ -113,6 +139,8 @@ export const router = createBrowserRouter([
       { path: 'customers/:id', element: guard([P.CustomersView], <CustomerDetailPage />) },
       { path: 'accounts', element: guard([P.AccountsView], <AccountsPage />) },
 
+      { path: 'intermediaries', element: guard([P.IntermediariesManage], <IntermediariesPage />) },
+      { path: 'intermediaries/:id', element: guard([P.IntermediariesManage], <IntermediaryDetailPage />) },
       { path: 'suppliers', element: guard([P.SuppliersView, P.PurchasingView], <SuppliersPage />) },
       { path: 'suppliers/:id', element: guard([P.SuppliersView, P.PurchasingView], <SupplierDetailPage />) },
       { path: 'purchasing', element: guard([P.PurchasingView], <PurchaseOrdersPage />) },

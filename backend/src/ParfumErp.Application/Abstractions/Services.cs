@@ -53,4 +53,5 @@ public static class DocumentPrefixes
     public const string Customer = "MUS";
     public const string Supplier = "TED";
     public const string Material = "HM";
+    public const string IntermediarySale = "ARS";
 }
