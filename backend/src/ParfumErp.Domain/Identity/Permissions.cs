@@ -23,6 +23,7 @@ public static class Permissions
 
     public const string PosUse = "pos.use";
     public const string SalesView = "sales.view";
+    public const string SalesCancel = "sales.cancel";
     public const string ReturnsManage = "returns.manage";
     public const string WholesaleView = "wholesale.view";
     public const string WholesaleManage = "wholesale.manage";
@@ -68,6 +69,7 @@ public static class Permissions
         new(StockManage, "Stok", "Fire, numune, sayım ve transfer işlemleri"),
         new(PosUse, "Satış", "POS ile perakende satış"),
         new(SalesView, "Satış", "Satış kayıtlarını görüntüleme"),
+        new(SalesCancel, "Satış", "Tamamlanmış perakende satışı iptal etme (ters kayıtla)"),
         new(ReturnsManage, "Satış", "İade alma"),
         new(WholesaleView, "Satış", "Toptan siparişleri görüntüleme"),
         new(WholesaleManage, "Satış", "Toptan sipariş oluşturma / düzenleme"),
@@ -111,11 +113,12 @@ public static class SystemRoles
         new(Admin, "Yönetici", "Tüm modüllere tam erişim.",
             Permissions.All.Select(p => p.Code).ToArray()),
 
-        new(Cashier, "Kasiyer", "POS satışı ve iade yapar; maliyet ve kâr göremez.",
+        // Kasiyer satışta fiyatı değiştirebilir (referans fiyat kilitli değildir); her değişiklik denetim kaydına yazılır.
+        new(Cashier, "Kasiyer", "POS satışı ve iade yapar, satışta fiyat değiştirebilir; maliyet ve kâr göremez.",
         [
             Permissions.DashboardView, Permissions.PosUse, Permissions.SalesView, Permissions.ReturnsManage,
             Permissions.CustomersView, Permissions.CustomersManage, Permissions.ProductsView, Permissions.StockView,
-            Permissions.AssistantUse,
+            Permissions.PriceOverride, Permissions.AssistantUse,
         ]),
 
         new(Warehouse, "Depo", "Stok, mal kabul, transfer ve sevkiyat.",
@@ -136,7 +139,7 @@ public static class SystemRoles
         new(Accounting, "Muhasebe", "Cari, tahsilat, ödeme, kasa, fiyat ve finansal raporlar.",
         [
             Permissions.DashboardView, Permissions.ProductsView, Permissions.MaterialsView, Permissions.StockView,
-            Permissions.SalesView, Permissions.WholesaleView, Permissions.WholesaleManage, Permissions.ReturnsManage,
+            Permissions.SalesView, Permissions.SalesCancel, Permissions.WholesaleView, Permissions.WholesaleManage, Permissions.ReturnsManage,
             Permissions.CustomersView, Permissions.CustomersManage, Permissions.AccountsView, Permissions.PaymentsManage,
             Permissions.CashView, Permissions.CashManage, Permissions.SuppliersView, Permissions.SuppliersManage,
             Permissions.PurchasingView, Permissions.PricingManage, Permissions.PriceOverride, Permissions.CostsView,

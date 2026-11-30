@@ -13,6 +13,7 @@ export const P = {
   StockManage: 'stock.manage',
   PosUse: 'pos.use',
   SalesView: 'sales.view',
+  SalesCancel: 'sales.cancel',
   ReturnsManage: 'returns.manage',
   WholesaleView: 'wholesale.view',
   WholesaleManage: 'wholesale.manage',

@@ -25,6 +25,7 @@ import { CustomerDialog } from './components/CustomerDialog'
 import { PaymentDialog } from './components/PaymentDialog'
 import { ProductGrid } from './components/ProductGrid'
 import { SaleCompleteDialog } from './components/SaleCompleteDialog'
+import { UnknownBarcodeDialog } from './components/UnknownBarcodeDialog'
 import { parseScan } from './pos-math'
 import { unitPriceOf, usePosCart, type PosCart } from './use-pos-cart'
 
@@ -61,6 +62,7 @@ export default function PosPage() {
   const [cartOpen, setCartOpen] = useState(false)
   const [scanning, setScanning] = useState(false)
   const [completed, setCompleted] = useState<PosSaleResult | null>(null)
+  const [unknownCode, setUnknownCode] = useState<string | null>(null)
   const [printSale, setPrintSale] = useState<PosSaleResult | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   // Aynı satışın çift gönderilmesini sunucu bu kimlikle engeller (idempotent).
@@ -137,8 +139,11 @@ export default function PosPage() {
     if (!text) return
     const { quantity, code } = parseScan(text)
     setScanning(true)
+    // Barkod olabilecek her kod (rakam, harf, tire; boşluksuz) önce tam eşleşmeyle aranır: eski barkodlar harf içerebilir.
+    // En az bir rakam şartı: yanlış yazılmış bir ürün adı "tanımsız barkod" sanılmasın.
+    const looksLikeBarcode = /^[0-9A-Za-z][0-9A-Za-z\-._]{2,39}$/.test(code) && /\d/.test(code)
     try {
-      if (/^\d{6,14}$/.test(code)) {
+      if (looksLikeBarcode) {
         try {
           const found = await variantsApi.byBarcode(code, warehouseId)
           addToCart(found.variant, quantity * found.multiplier)
@@ -154,7 +159,12 @@ export default function PosPage() {
         addToCart(results.items[0], quantity)
         setSearch('')
       } else if (results.items.length === 0) {
-        toast.error(`"${code}" ile eşleşen ürün ya da barkod bulunamadı.`)
+        if (looksLikeBarcode) {
+          setSearch('')
+          setUnknownCode(code)
+        } else {
+          toast.error(`"${code}" ile eşleşen ürün bulunamadı.`)
+        }
       } else {
         setSearch(code)
         toast.info('Birden fazla ürün eşleşti; listeden seçin.')
@@ -245,7 +255,7 @@ export default function PosPage() {
     }
   }, [cart.lines.length, confirm, dispatch, focusSearch])
 
-  const dialogOpen = customerOpen || paymentOpen || !!completed
+  const dialogOpen = customerOpen || paymentOpen || !!completed || !!unknownCode
   useHotkey('F2', () => searchRef.current?.focus(), !dialogOpen)
   useHotkey('F3', () => setCustomerOpen(true), !dialogOpen)
   useHotkey('F8', park, !dialogOpen)
@@ -401,6 +411,19 @@ export default function PosPage() {
         result={completed}
         onClose={() => {
           setCompleted(null)
+          focusSearch()
+        }}
+      />
+      <UnknownBarcodeDialog
+        code={unknownCode}
+        warehouseId={warehouseId}
+        onClose={() => {
+          setUnknownCode(null)
+          focusSearch()
+        }}
+        onLinked={(variant, multiplier) => {
+          setUnknownCode(null)
+          addToCart(variant, multiplier)
           focusSearch()
         }}
       />

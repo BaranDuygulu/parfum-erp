@@ -138,7 +138,7 @@ public sealed class SalesService(IAppDbContext db, ICurrentUser user, BusinessCl
             $"{i.ProductVariant.Product.Name} {i.ProductVariant.Name}", i.ProductVariant.Sku, i.Quantity, i.ProductVariant.CaseSize,
             i.UnitPrice, i.DiscountPercent, i.DiscountAmount, i.VatRate, i.NetAmount, i.VatAmount, i.LineTotal,
             showCost ? i.UnitCost : null, showCost ? i.CostTotal : null, showCost ? i.GrossProfit : null, i.IsGift, i.PriceSource,
-            i.ReturnedQuantity, i.Lots.Select(l => new SaleLotDto(l.StockLotId, l.StockLot.LotNo, l.Quantity)).ToList())).ToList();
+            i.ReturnedQuantity, i.Lots.Select(l => new SaleLotDto(l.StockLotId, l.StockLot.LotNo, l.Quantity)).ToList(), i.ReferencePrice)).ToList();
 
         return new SaleDetailDto(s.Id, s.SaleNo, s.Channel, s.Status, s.SaleDate, s.CustomerId, s.Customer?.DisplayName ?? "Genel Müşteri",
             s.Customer?.Phone, s.WarehouseId, s.Warehouse.Name, s.WholesaleOrderId, s.WholesaleOrder?.OrderNo, s.PricesIncludeVat,

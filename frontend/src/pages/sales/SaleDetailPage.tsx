@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Banknote, Building2, ChevronRight, Gift, Phone, Printer, RotateCcw, Store, User } from 'lucide-react'
+import { Ban, Banknote, Building2, ChevronRight, Gift, Phone, Printer, RotateCcw, Store, User } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { LabelBadge, StatusBadge } from '@/components/data/badges'
@@ -17,9 +17,10 @@ import { P } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { keys, salesApi } from '@/services'
 import type { SaleDetail, SaleItem } from '@/types'
+import { CancelSaleDialog } from './components/CancelSaleDialog'
 import { ReturnDialog } from './components/ReturnDialog'
 import { refundMethodLabel, todayIso } from './components/list-params'
-import { canReturnSale, returnableQuantity } from './components/return-rules'
+import { canCancelSale, canReturnSale, returnableQuantity } from './components/return-rules'
 
 export default function SaleDetailPage() {
   const { id } = useParams()
@@ -53,6 +54,8 @@ function SaleView({ sale }: { sale: SaleDetail }) {
   const { can } = useAuth()
   const [returnOpen, setReturnOpen] = useState(false)
   const [collectOpen, setCollectOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const canCancel = can(P.SalesCancel) && canCancelSale(sale)
   const retail = sale.channel === 'Retail'
   const showCost = can(P.CostsView)
   const canReturn = can(P.ReturnsManage) && canReturnSale(sale)
@@ -83,6 +86,11 @@ function SaleView({ sale }: { sale: SaleDetail }) {
             {canCollect && (
               <Button variant="outline" onClick={() => setCollectOpen(true)}>
                 <Banknote /> Tahsilat al
+              </Button>
+            )}
+            {canCancel && (
+              <Button variant="outline" className="text-danger" onClick={() => setCancelOpen(true)}>
+                <Ban /> Satışı iptal et
               </Button>
             )}
             {canReturn && (
@@ -147,6 +155,7 @@ function SaleView({ sale }: { sale: SaleDetail }) {
 
       <SaleReceiptPrintPortal sale={sale} />
       <ReturnDialog open={returnOpen} onOpenChange={setReturnOpen} saleId={sale.id} />
+      {canCancel && <CancelSaleDialog sale={sale} open={cancelOpen} onOpenChange={setCancelOpen} />}
       {canCollect && (
         <CollectionDialog
           open={collectOpen}
@@ -167,6 +176,9 @@ function LineMeta({ item, wholesale }: { item: SaleItem; wholesale: boolean }) {
       <span className="tabular">{item.sku}</span>
       {wholesale && item.caseSize > 0 && item.quantity >= item.caseSize && <span>· {formatCases(item.quantity, item.caseSize)}</span>}
       {item.priceSource && <span className="truncate">· {item.priceSource}</span>}
+      {item.referencePrice !== null && item.referencePrice !== item.unitPrice && (
+        <span className="text-warning">· referans {formatMoney(item.referencePrice)}</span>
+      )}
       {item.isGift && (
         <StatusBadge tone="gold" dot={false} className="h-5 px-1.5">
           <Gift className="size-3" /> Hediye

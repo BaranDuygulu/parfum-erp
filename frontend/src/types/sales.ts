@@ -23,6 +23,8 @@ export interface SaleItem {
   discountPercent: number; discountAmount: number; vatRate: number; netAmount: number; vatAmount: number; lineTotal: number
   unitCost: number | null; costTotal: number | null; grossProfit: number | null; isGift: boolean; priceSource: string | null
   returnedQuantity: number; lots: SaleLot[]
+  /** Satış anındaki referans fiyat (elle değiştirildiyse unitPrice'tan farklıdır; 2.0 öncesi satışlarda null). */
+  referencePrice: number | null
 }
 
 export interface SalePayment { method: PaymentMethod; amount: number; cashAccountName: string | null; reference: string | null }

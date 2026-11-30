@@ -13,7 +13,8 @@ public sealed record ComposedLine(
     decimal VatRate,
     bool IsGift,
     string? PriceSource,
-    int? WholesaleOrderItemId = null);
+    int? WholesaleOrderItemId = null,
+    decimal? ReferencePrice = null);
 
 /// <summary>
 /// Satış belgesini oluşturur: satır/belge toplamlarını hesaplar, stoğu FEFO ile düşer ve her satırın gerçek
@@ -56,6 +57,7 @@ public sealed class SaleComposer(InventoryEngine inventory)
                 GrossProfit = calc.NetAmount - exit.TotalCost,
                 IsGift = line.IsGift,
                 PriceSource = line.IsGift ? "Hediye" : line.PriceSource,
+                ReferencePrice = line.ReferencePrice,
             };
             item.Lots.AddRange(exit.Allocations.Select(a => new SaleItemLot
             {

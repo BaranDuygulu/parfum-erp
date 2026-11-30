@@ -47,7 +47,8 @@ public sealed record SaleItemDto(
     bool IsGift,
     string? PriceSource,
     decimal ReturnedQuantity,
-    IReadOnlyList<SaleLotDto> Lots);
+    IReadOnlyList<SaleLotDto> Lots,
+    decimal? ReferencePrice = null);
 
 public sealed record SalePaymentDto(PaymentMethod Method, decimal Amount, string? CashAccountName, string? Reference);
 

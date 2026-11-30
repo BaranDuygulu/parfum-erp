@@ -159,6 +159,7 @@ export const posApi = {
 export const salesApi = {
   list: (query: T.SaleQuery) => api.get<T.SaleListResult>('/sales', q(query)),
   get: (id: number) => api.get<T.SaleDetail>(`/sales/${id}`),
+  cancel: (id: number, reason: string) => api.post<T.SaleDetail>(`/sales/${id}/cancel`, { reason }),
 }
 
 export const returnsApi = {

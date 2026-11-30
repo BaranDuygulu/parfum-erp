@@ -20,3 +20,8 @@ export function returnableQuantity(item: Pick<SaleItem, 'quantity' | 'returnedQu
 export function canReturnSale(sale: Pick<SaleDetail, 'status' | 'items'>): boolean {
   return sale.status !== 'Cancelled' && sale.status !== 'Returned' && sale.items.some((i) => returnableQuantity(i) > 0)
 }
+
+/** Perakende satış iptal edilebilir mi (sunucudaki kuralla aynı): tamamlanmış, iadesiz, sonradan tahsilat dağıtılmamış POS satışı. */
+export function canCancelSale(sale: SaleDetail): boolean {
+  return sale.channel === 'Retail' && sale.status === 'Completed' && sale.returnedAmount === 0 && sale.allocations.length === 0
+}

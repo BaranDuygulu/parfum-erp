@@ -84,6 +84,11 @@ public class SaleItem
     public decimal GrossProfit { get; set; }
     public bool IsGift { get; set; }
     public string? PriceSource { get; set; }
+    /// <summary>
+    /// Satış anındaki referans (liste / müşteriye özel) fiyat. Satıcı fiyatı elle değiştirdiyse <see cref="UnitPrice"/> farklıdır;
+    /// değişiklik ayrıca denetim kaydına (kim, ne zaman, eski → yeni) yazılır. 2.0 öncesi satışlarda boştur.
+    /// </summary>
+    public decimal? ReferencePrice { get; set; }
     public decimal ReturnedQuantity { get; set; }
 
     public List<SaleItemLot> Lots { get; set; } = [];

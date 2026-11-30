@@ -28,7 +28,8 @@ public sealed class PosService(
     ReceivableAllocator allocator,
     SettingsReader settings,
     IDocumentNumberService numbers,
-    SalesService sales)
+    SalesService sales,
+    IAuditTrail audit)
 {
     /// <summary>Sepetteki ürünlerin, seçili müşteriye göre uygulanacak perakende fiyatları (satışta aynı kural kullanılır).</summary>
     public async Task<IReadOnlyList<PosPriceDto>> PricesAsync(PosPriceRequest request, CancellationToken ct)
@@ -70,6 +71,7 @@ public sealed class PosService(
                 .Where(v => variantIds.Contains(v.Id)).ToDictionaryAsync(v => v.Id, token);
             var prices = await pricing.RetailPricesAsync(customer?.Id, variantIds, token);
             var canOverride = user.HasPermission(Permissions.PriceOverride);
+            var overrides = new List<string>();
 
             var lines = input.Lines.Select(l =>
             {
@@ -92,11 +94,17 @@ public sealed class PosService(
                         throw new BusinessRuleException("Fiyatı değiştirme yetkiniz yok. İndirim alanını kullanın.", "price_override");
                     }
 
+                    if (requested < 0)
+                    {
+                        throw new BusinessRuleException("Satış fiyatı negatif olamaz.");
+                    }
+
                     price = requested;
                     source = "Elle girilen fiyat";
+                    overrides.Add($"{v.Product.Name} {v.Name}: {Labels.Money(listPrice)} → {Labels.Money(requested)}");
                 }
 
-                return new ComposedLine(v.Id, l.Quantity, price, l.DiscountPercent, v.VatRate, l.IsGift, source);
+                return new ComposedLine(v.Id, l.Quantity, price, l.DiscountPercent, v.VatRate, l.IsGift, source, ReferencePrice: listPrice);
             }).ToList();
 
             var sale = new Sale
@@ -116,6 +124,12 @@ public sealed class PosService(
             await db.SaveChangesAsync(token);
 
             await composer.ComposeAsync(sale, lines, input.CartDiscountAmount, input.CartDiscountPercent, token);
+
+            // Elle değiştirilen fiyatlar: kim (kayıttaki kullanıcı), ne zaman (kayıt saati), referans → gerçek fiyat.
+            if (overrides.Count > 0)
+            {
+                audit.Record($"{sale.SaleNo} satışında fiyat değiştirildi: {string.Join("; ", overrides)}", nameof(Sale), sale.Id.ToString());
+            }
 
             // ---- Ödemeler ----
             var total = sale.GrandTotal;

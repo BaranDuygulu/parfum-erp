@@ -27,13 +27,17 @@ public sealed class PosController(PosService pos) : ControllerBase
 [ApiController]
 [Route("api/sales")]
 [HasPermission(P.SalesView, P.PosUse)]
-public sealed class SalesController(SalesService sales) : ControllerBase
+public sealed class SalesController(SalesService sales, SaleCancellationService cancellation) : ControllerBase
 {
     [HttpGet]
     public Task<SaleListResult> List([FromQuery] SaleQuery query, CancellationToken ct) => sales.ListAsync(query, ct);
 
     [HttpGet("{id:int}")]
     public Task<SaleDetailDto> Get(int id, CancellationToken ct) => sales.GetAsync(id, ct);
+
+    /// <summary>Perakende satışı iptal eder (silinmez; stok, kasa ve cari ters kayıtla geri alınır).</summary>
+    [HttpPost("{id:int}/cancel"), HasPermission(P.SalesCancel)]
+    public Task<SaleDetailDto> Cancel(int id, CancelSaleInput input, CancellationToken ct) => cancellation.CancelAsync(id, input, ct);
 }
 
 [ApiController]

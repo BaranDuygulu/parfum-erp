@@ -158,7 +158,7 @@ function CartLineRow({ line, lineTotal, shortage, expanded, onToggle, pos }: {
             <span>{line.variant.name}</span>
             <span className="tabular">{formatMoney(price)}</span>
             {line.priceSource !== 'Etiket fiyatı' && line.overridePrice === null && <span className="text-gold">{line.priceSource}</span>}
-            {line.overridePrice !== null && <span className="text-warning">Elle fiyat</span>}
+            {line.overridePrice !== null && <span className="text-warning">Elle fiyat · referans {formatMoney(line.listPrice)}</span>}
             {line.isGift && <span className="inline-flex items-center gap-0.5 text-success"><Gift className="size-3" />Hediye</span>}
             {!line.isGift && line.discountPercent > 0 && <span className="text-success">%{formatNumber(line.discountPercent)} indirim</span>}
           </div>
@@ -170,24 +170,27 @@ function CartLineRow({ line, lineTotal, shortage, expanded, onToggle, pos }: {
         </div>
       </div>
       <div className="mt-2 flex items-center gap-1.5">
-        <Button variant="outline" size="icon-sm" aria-label="Azalt" onClick={() => dispatch({ type: 'setQuantity', key: line.key, quantity: line.quantity - 1 })}>
+        <Button variant="outline" size="icon" aria-label="Azalt" onClick={() => dispatch({ type: 'setQuantity', key: line.key, quantity: line.quantity - 1 })}>
           <Minus />
         </Button>
         <Input
           value={line.quantity}
           inputMode="numeric"
           aria-label="Miktar"
-          className="h-8 w-14 text-center tabular"
+          className="h-9 w-16 text-center text-base tabular"
           onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => {
             const n = Number(e.target.value.replace(/\D/g, ''))
             if (Number.isFinite(n) && n > 0) dispatch({ type: 'setQuantity', key: line.key, quantity: Math.min(n, 9999) })
           }}
         />
-        <Button variant="outline" size="icon-sm" aria-label="Artır" onClick={() => dispatch({ type: 'setQuantity', key: line.key, quantity: line.quantity + 1 })}>
+        <Button variant="outline" size="icon" aria-label="Artır" onClick={() => dispatch({ type: 'setQuantity', key: line.key, quantity: line.quantity + 1 })}>
           <Plus />
         </Button>
-        <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground hover:text-danger" aria-label="Satırı sil" onClick={() => dispatch({ type: 'remove', key: line.key })}>
+        <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={onToggle} aria-expanded={expanded}>
+          Fiyat / indirim
+        </Button>
+        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-danger" aria-label="Satırı sil" onClick={() => dispatch({ type: 'remove', key: line.key })}>
           <Trash2 />
         </Button>
       </div>
@@ -215,20 +218,25 @@ function CartLineRow({ line, lineTotal, shortage, expanded, onToggle, pos }: {
             />
           </div>
           {can(P.PriceOverride) && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Birim fiyat</span>
-              <NumberInput
-                className="h-7 w-32"
-                value={line.overridePrice ?? line.listPrice}
-                prefix="₺"
-                min={0}
-                onChange={(v) => dispatch({ type: 'update', key: line.key, changes: { overridePrice: v === null || v === line.listPrice ? null : v } })}
-              />
-              {line.overridePrice !== null && (
-                <Button size="xs" variant="ghost" onClick={() => dispatch({ type: 'update', key: line.key, changes: { overridePrice: null } })}>
-                  Liste fiyatına dön
-                </Button>
-              )}
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">Satış fiyatı</span>
+                <NumberInput
+                  className="h-9 w-36"
+                  value={line.overridePrice ?? line.listPrice}
+                  prefix="₺"
+                  min={0}
+                  onChange={(v) => dispatch({ type: 'update', key: line.key, changes: { overridePrice: v === null || v === line.listPrice ? null : v } })}
+                />
+                {line.overridePrice !== null && (
+                  <Button size="sm" variant="ghost" onClick={() => dispatch({ type: 'update', key: line.key, changes: { overridePrice: null } })}>
+                    Referans fiyata dön
+                  </Button>
+                )}
+              </div>
+              <div className="text-[11px] text-muted-foreground">
+                Referans fiyat {formatMoney(line.listPrice)} ({line.priceSource}). Değişiklik, kullanıcı adı ve saatle kayda geçer.
+              </div>
             </div>
           )}
           <label className="flex items-center justify-between gap-2 text-xs">
