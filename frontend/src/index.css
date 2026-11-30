@@ -8,8 +8,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Parfüm ERP tasarım dili
- * Kömür (charcoal) + beyaz + yumuşak gri; sıcak altın yalnızca vurgu (aktif menü, marka, odak halkası, önemli rakam).
+ * Altaylı Parfüme tasarım dili
+ * Siyah / koyu antrasit + metalik altın ve turuncu-altın (logo). Altın yalnızca vurgu ve birincil eylem için; metin her zaman yüksek kontrastlı.
  */
 @theme inline {
   --font-heading: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
@@ -73,36 +73,37 @@
 :root {
   --radius: 0.75rem;
 
-  --background: #f8f7f4;
-  --surface: #f2f1ed;
-  --foreground: #1c1b19;
+  /* Altaylı Parfüme — açık tema: fildişi zemin, antrasit metin ve düğmeler, koyu altın vurgu */
+  --background: #f7f5f0;
+  --surface: #f0ede6;
+  --foreground: #10141c;
   --card: #ffffff;
-  --card-foreground: #1c1b19;
+  --card-foreground: #10141c;
   --popover: #ffffff;
-  --popover-foreground: #1c1b19;
-  --primary: #1f1e1c;
-  --primary-foreground: #faf9f6;
-  --secondary: #f1efeb;
-  --secondary-foreground: #1f1e1c;
-  --muted: #f1efeb;
-  --muted-foreground: #6f6b64;
-  --accent: #f1efeb;
-  --accent-foreground: #1f1e1c;
-  --destructive: #c0443a;
-  --border: #e6e3dd;
-  --input: #dedad3;
-  --ring: #b8893b;
+  --popover-foreground: #10141c;
+  --primary: #121826;
+  --primary-foreground: #fbf7ee;
+  --secondary: #efebe3;
+  --secondary-foreground: #121826;
+  --muted: #efebe3;
+  --muted-foreground: #5f646e;
+  --accent: #f3ecdd;
+  --accent-foreground: #121826;
+  --destructive: #b93a30;
+  --border: #e4dfd4;
+  --input: #d9d3c6;
+  --ring: #c98a1e;
 
-  --gold: #b0843a;
+  --gold: #9a5f0c;
   --gold-foreground: #ffffff;
-  --gold-soft: #f6eedd;
+  --gold-soft: #fbefd8;
   --success: #2e7d5b;
   --success-soft: #e3f1e9;
-  --warning: #a8701a;
+  --warning: #9c6512;
   --warning-soft: #fbf0d9;
-  --danger: #c0443a;
+  --danger: #b93a30;
   --danger-soft: #fbe6e3;
-  --info: #3a6aa3;
+  --info: #335f96;
   --info-soft: #e5eef8;
 
   /* Grafik serileri (dataviz doğrulayıcısından geçti: CVD ve normal görüş ayrımı, 3:1 kontrast).
@@ -113,68 +114,72 @@
   --chart-4: #d9d5cd;
   --chart-5: #9b978f;
 
-  /* Kenar çubuğu her iki temada da kömür rengindedir */
-  --sidebar: #1b1a18;
-  --sidebar-foreground: #e9e6df;
-  --sidebar-muted: #8f8a80;
-  --sidebar-primary: #c9a15a;
-  --sidebar-primary-foreground: #1b1a18;
-  --sidebar-accent: #2a2826;
-  --sidebar-accent-foreground: #faf8f3;
-  --sidebar-border: #2e2c29;
-  --sidebar-ring: #c9a15a;
+  /* Kenar çubuğu her iki temada da logodaki lacivert-siyah zemin + altın */
+  --sidebar: #050a12;
+  --sidebar-foreground: #ece6da;
+  --sidebar-muted: #8a909b;
+  --sidebar-primary: #e9a23b;
+  --sidebar-primary-foreground: #050a12;
+  --sidebar-accent: #111a27;
+  --sidebar-accent-foreground: #fff8ea;
+  --sidebar-border: #162130;
+  --sidebar-ring: #e9a23b;
+
+  /* Marka gradyanı (logo, giriş ekranı, vurgu çizgileri) */
+  --brand-gold-from: #f8c15a;
+  --brand-gold-to: #c86b0e;
 }
 
 .dark {
-  --background: #121110;
-  --surface: #1a1917;
-  --foreground: #efece6;
-  --card: #1b1a18;
-  --card-foreground: #efece6;
-  --popover: #1f1e1c;
-  --popover-foreground: #efece6;
-  --primary: #efece6;
-  --primary-foreground: #1b1a18;
-  --secondary: #262422;
-  --secondary-foreground: #efece6;
-  --muted: #262422;
-  --muted-foreground: #a19c93;
-  --accent: #292725;
-  --accent-foreground: #efece6;
+  /* Koyu tema: logonun lacivert-siyah zemini, altın birincil düğmeler */
+  --background: #060a11;
+  --surface: #0b111a;
+  --foreground: #efe9dd;
+  --card: #0e1520;
+  --card-foreground: #efe9dd;
+  --popover: #111a26;
+  --popover-foreground: #efe9dd;
+  --primary: #e6a03a;
+  --primary-foreground: #0a0e15;
+  --secondary: #172130;
+  --secondary-foreground: #efe9dd;
+  --muted: #151e2b;
+  --muted-foreground: #9aa1ab;
+  --accent: #1a2433;
+  --accent-foreground: #efe9dd;
   --destructive: #e0685d;
-  --border: #2d2b28;
-  --input: #3a3733;
-  --ring: #c9a15a;
+  --border: #1d2838;
+  --input: #263243;
+  --ring: #e6a03a;
 
-  --gold: #c9a15a;
-  --gold-foreground: #1b1a18;
-  --gold-soft: #3a3120;
+  --gold: #eaa940;
+  --gold-foreground: #0a0e15;
+  --gold-soft: #2e2413;
   --success: #5bb58c;
-  --success-soft: #1d3329;
-  --warning: #d9a14a;
-  --warning-soft: #392c16;
+  --success-soft: #142c22;
+  --warning: #e0a64e;
+  --warning-soft: #33270f;
   --danger: #e0685d;
-  --danger-soft: #3d201d;
+  --danger-soft: #3a1b19;
   --info: #7aa6dc;
-  --info-soft: #1c2a3b;
+  --info-soft: #172536;
 
   --chart-1: #bb8a31;
   --chart-2: #4d8ad6;
   --chart-3: #22a77b;
-  --chart-4: #34312d;
+  --chart-4: #263243;
   --chart-5: #77736b;
 
-  --sidebar: #0e0d0c;
-  --sidebar-foreground: #e9e6df;
-  --sidebar-muted: #7f7a71;
-  --sidebar-primary: #c9a15a;
-  --sidebar-primary-foreground: #0e0d0c;
-  --sidebar-accent: #1f1e1c;
-  --sidebar-accent-foreground: #faf8f3;
-  --sidebar-border: #24221f;
-  --sidebar-ring: #c9a15a;
+  --sidebar: #03070d;
+  --sidebar-foreground: #ece6da;
+  --sidebar-muted: #7f8692;
+  --sidebar-primary: #e9a23b;
+  --sidebar-primary-foreground: #03070d;
+  --sidebar-accent: #0e1620;
+  --sidebar-accent-foreground: #fff8ea;
+  --sidebar-border: #121b27;
+  --sidebar-ring: #e9a23b;
 }
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -203,6 +208,13 @@
 }
 
 @layer utilities {
+  .text-brand-gradient {
+    background: linear-gradient(180deg, var(--brand-gold-from), var(--brand-gold-to));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
   .font-brand {
     font-family: var(--font-brand);
     font-variant-numeric: lining-nums;

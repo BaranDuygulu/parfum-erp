@@ -44,7 +44,7 @@ internal static class WindowsIntegration
 
     public static void RemoveShortcuts()
     {
-        foreach (var path in new[] { DesktopShortcut, StartMenuShortcut })
+        foreach (var path in new[] { DesktopShortcut, StartMenuShortcut }.Concat(LegacyShortcuts))
         {
             try
             {
@@ -57,12 +57,36 @@ internal static class WindowsIntegration
         }
     }
 
+    /// <summary>1.x sürümünün "Parfüm ERP" adlı kısayolları (yeni ad: Altaylı Parfüme).</summary>
+    private static IEnumerable<string> LegacyShortcuts =>
+    [
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), AppPaths.LegacyDisplayName + ".lnk"),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), AppPaths.LegacyDisplayName + ".lnk"),
+    ];
+
+    /// <summary>Güncellemede eski adlı kısayolları kaldırır (yeni adlı kısayollar ayrıca oluşturulur).</summary>
+    public static void RemoveLegacyShortcuts()
+    {
+        foreach (var path in LegacyShortcuts.Where(File.Exists))
+        {
+            try
+            {
+                File.Delete(path);
+                Log.Info($"Eski kısayol kaldırıldı: {path}");
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Eski kısayol silinemedi {path}: {ex.Message}");
+            }
+        }
+    }
+
     public static void RegisterUninstall(string installedExe, long estimatedSizeBytes)
     {
         using var key = Registry.CurrentUser.CreateSubKey(UninstallKey);
         key.SetValue("DisplayName", AppPaths.DisplayName);
         key.SetValue("DisplayVersion", AppPaths.Version);
-        key.SetValue("Publisher", AppPaths.DisplayName);
+        key.SetValue("Publisher", "Altaylı Parfüme");
         key.SetValue("DisplayIcon", installedExe + ",0");
         key.SetValue("InstallLocation", Path.GetDirectoryName(installedExe)!);
         key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
@@ -75,7 +99,7 @@ internal static class WindowsIntegration
 
     public static void UnregisterUninstall() => Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
 
-    /// <summary>Verilen klasördeki (bu süreç dışındaki) çalışan Parfüm ERP kopyalarını kapatır.</summary>
+    /// <summary>Verilen klasördeki (bu süreç dışındaki) çalışan program kopyalarını kapatır.</summary>
     public static void StopRunningCopies(string installDir)
     {
         var self = Environment.ProcessId;

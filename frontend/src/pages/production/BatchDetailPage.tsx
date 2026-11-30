@@ -365,7 +365,7 @@ function BatchLabel({ detail }: { detail: BatchDetail }) {
   const { data: company } = useQuery({ queryKey: [keys.publicSettings], queryFn: settingsApi.public, staleTime: 5 * 60_000 })
   return (
     <div className="w-[100mm] border border-dashed border-black p-[5mm] font-sans leading-tight">
-      <div className="text-[8pt] tracking-widest uppercase">{company?.companyName ?? 'Parfüm ERP'}</div>
+      <div className="text-[8pt] tracking-widest uppercase">{company?.companyName ?? 'Altaylı Parfüme'}</div>
       <div className="mt-1 text-[15pt] font-bold">{b.productName}</div>
       <div className="text-[9pt]">SKU {b.sku}</div>
       <div className="mt-3 text-[8pt] tracking-widest uppercase">Parti no</div>

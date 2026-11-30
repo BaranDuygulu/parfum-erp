@@ -30,6 +30,9 @@ const demoAccounts = [
   { role: 'Muhasebe', email: 'accounting@example.com', password: 'Accounting123!' },
 ]
 
+/** Programın kendi özellikleri (işletme adına iddia değil). */
+const features = ['Barkodla hızlı satış', 'Stok, cari ve kasa takibi', 'Her gün otomatik yedek']
+
 export default function LoginPage() {
   usePageTitle('Giriş')
   const { status, login, can } = useAuth()
@@ -56,43 +59,33 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-svh lg:grid-cols-[1.05fr_1fr]">
-      <div className="relative hidden overflow-hidden bg-sidebar lg:block">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_20%,rgba(201,161,90,0.22),transparent_55%),radial-gradient(ellipse_at_80%_90%,rgba(201,161,90,0.12),transparent_50%)]" />
-        <div className="relative flex h-full flex-col justify-between p-12 text-sidebar-foreground">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#d8b673] to-[#a0762f] text-[#1b1a18]">
-              <span className="font-brand text-2xl font-semibold">E</span>
-            </div>
-            <div>
-              <div className="font-brand text-xl font-semibold tracking-wide">Essence Atelier</div>
-              <div className="text-[10px] tracking-[0.2em] text-sidebar-muted uppercase">Parfüm ERP</div>
-            </div>
-          </div>
-          <div className="max-w-md space-y-5">
-            <h2 className="font-brand text-5xl leading-[1.05] font-medium">Hammaddeden kasaya, tek zincir.</h2>
-            <p className="text-sm leading-relaxed text-sidebar-muted">
-              Reçete, üretim partisi, stok, perakende ve toptan satış, cari ve kâr aynı sistemde; her işlem diğerini anında günceller.
-            </p>
-            <div className="grid grid-cols-3 gap-3 pt-2 text-xs text-sidebar-muted">
-              {['Lot takipli üretim', 'Kademeli toptan fiyat', 'Gerçek maliyetli kâr'].map((t) => (
+      {/* Marka paneli: logonun kendi zemin rengi (#030912), kenar çizgisi olmadan birleşir */}
+      <div className="relative hidden overflow-hidden bg-[#030912] lg:block">
+        <div className="relative flex h-full flex-col items-center justify-between p-12 text-sidebar-foreground">
+          <div />
+          <div className="flex flex-col items-center gap-8 text-center">
+            <img src="/brand/altayli-logo.png" alt="Altaylı Parfüme" className="w-full max-w-[420px]" />
+            <div className="grid w-full max-w-md grid-cols-3 gap-3 text-xs text-sidebar-muted">
+              {features.map((t) => (
                 <div key={t} className="rounded-lg border border-sidebar-border px-3 py-2.5">{t}</div>
               ))}
             </div>
           </div>
-          <div className="text-xs text-sidebar-muted">© {new Date().getFullYear()} Essence Atelier</div>
+          <div className="text-xs text-sidebar-muted">© {new Date().getFullYear()} Altaylı Parfüme</div>
         </div>
       </div>
 
       <div className="flex items-center justify-center px-5 py-12">
         <div className="w-full max-w-sm space-y-7">
           <div className="space-y-1.5">
-            <div className="mb-5 flex items-center gap-2 lg:hidden">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#d8b673] to-[#a0762f] text-[#1b1a18]">
-                <span className="font-brand text-xl font-semibold">E</span>
+            <div className="mb-6 flex items-center gap-3 lg:hidden">
+              <img src="/brand/altayli-amblem.png" alt="" className="size-12 rounded-xl" />
+              <div className="leading-none">
+                <div className="font-brand text-2xl font-semibold tracking-[0.12em] text-brand-gradient uppercase">Altaylı</div>
+                <div className="mt-1 text-[10px] font-medium tracking-[0.42em] text-gold uppercase">Parfüme</div>
               </div>
-              <span className="font-brand text-lg font-semibold">Essence Atelier</span>
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight">Tekrar hoş geldiniz</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Hoş geldiniz</h1>
             <p className="text-sm text-muted-foreground">Devam etmek için hesabınızla giriş yapın.</p>
           </div>
 
@@ -103,14 +96,14 @@ export default function LoginPage() {
               </Alert>
             )}
             <Field label="E-posta" htmlFor="email" error={form.formState.errors.email?.message}>
-              <Input id="email" type="email" autoComplete="username" autoFocus placeholder="ornek@firma.com" {...form.register('email')} />
+              <Input id="email" type="email" autoComplete="username" autoFocus placeholder="ornek@firma.com" className="h-11 text-base" {...form.register('email')} />
             </Field>
             <Field label="Şifre" htmlFor="password" error={form.formState.errors.password?.message}>
               <div className="relative">
-                <Input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" className="pr-10" {...form.register('password')} />
+                <Input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" className="h-11 pr-11 text-base" {...form.register('password')} />
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                   onClick={() => setShowPassword((s) => !s)}
                   aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
                 >
@@ -118,7 +111,7 @@ export default function LoginPage() {
                 </button>
               </div>
             </Field>
-            <Button type="submit" size="lg" className="w-full" disabled={form.formState.isSubmitting}>
+            <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : <LockKeyhole />}
               Giriş yap
             </Button>

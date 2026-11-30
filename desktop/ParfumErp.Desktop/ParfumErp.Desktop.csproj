@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Parfüm ERP Windows masaüstü uygulaması + kurulum dosyası (aynı exe).
+    Altaylı Parfüme Windows masaüstü uygulaması + kurulum dosyası (aynı exe).
     Derleme: desktop\build.ps1  →  artifacts\ParfumERP-Kurulum.exe
   -->
   <PropertyGroup>
@@ -17,10 +17,10 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
 
-    <Product>Parfüm ERP</Product>
-    <Company>Parfüm ERP</Company>
-    <Description>Parfüm üretim, stok, perakende ve toptan satış yönetimi</Description>
-    <Version>1.0.4</Version>
+    <Product>Altaylı Parfüme</Product>
+    <Company>Altaylı Parfüme</Company>
+    <Description>Altaylı Parfüme işletme programı: satış, stok, cari, kasa</Description>
+    <Version>2.0.0</Version>
     <Copyright>© 2026</Copyright>
 
     <!-- Web API projesi (exe) sunucu olarak aynı süreçte barındırılır. -->
@@ -44,6 +44,11 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4191.47" />
     <ProjectReference Include="..\..\backend\src\ParfumErp.Api\ParfumErp.Api.csproj" />
+  </ItemGroup>
+
+  <!-- Açılış ve kurulum ekranındaki Altaylı Parfüme amblemi (desktop\tools\make-brand-assets.ps1 üretir) -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\frontend\public\brand\altayli-amblem.png" LogicalName="ParfumErp.Desktop.Emblem.png" Link="Resources\altayli-amblem.png" />
   </ItemGroup>
 
   <!-- Ön yüz derlemesi (frontend\dist) uygulamanın wwwroot klasörüne girer. -->

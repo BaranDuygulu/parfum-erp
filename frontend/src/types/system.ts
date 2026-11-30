@@ -72,6 +72,10 @@ export interface PublicSettings {
   posReceiptFooter: string | null; posDefaultPaymentMethod: string; posPrintReceipt: boolean; defaultCaseSize: number; theme: 'system' | 'light' | 'dark'
   companyPhone: string | null; companyAddress: string | null; companyTaxOffice: string | null; companyTaxNumber: string | null; companyLegalName: string | null
   expiryWarningDays: number; productShelfLifeMonths: number; dueSoonDays: number
+  /** Üretim, hammadde, asistan gibi gelişmiş modüller menüde görünsün mü. */
+  showAdvancedModules: boolean
+  /** İlk kurulum sihirbazı tamamlandı mı. */
+  setupCompleted: boolean
 }
 
 export interface SystemSettings {
@@ -83,6 +87,7 @@ export interface SystemSettings {
   posReceiptFooter: string | null; posDefaultPaymentMethod: string; posPrintReceipt: boolean; wholesaleWarehouseId: number | null
   wholesalePaymentTermDays: number; defaultCaseSize: number; productionSourceWarehouseId: number | null; productionTargetWarehouseId: number | null
   purchasingWarehouseId: number | null; barcodePrefix: string; monthlySalesTarget: number; theme: 'system' | 'light' | 'dark'
+  showAdvancedModules: boolean
 }
 
 export interface IntegrationLog { id: number; createdAt: IsoDateTime; provider: string; operation: string; reference: string | null; isSandbox: boolean; success: boolean; summary: string | null }

@@ -22,7 +22,7 @@ internal static class Prerequisites
 
     public const string ManualLocalDbHelp =
         "Elle kurmak için: https://www.microsoft.com/tr-tr/sql-server/sql-server-downloads adresinden SQL Server Express'i indirip \"Medya indir → LocalDB\" seçeneğiyle " +
-        "SqlLocalDB.msi'yi kurun, sonra Parfüm ERP kurulumunu yeniden çalıştırın.";
+        "SqlLocalDB.msi'yi kurun, sonra Altaylı Parfüme kurulumunu yeniden çalıştırın.";
 
     // Microsoft Edge WebView2 Evergreen önyükleyicisi.
     private const string WebView2BootstrapperUrl = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";

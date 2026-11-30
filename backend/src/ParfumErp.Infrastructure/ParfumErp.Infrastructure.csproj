@@ -19,6 +19,8 @@
   <ItemGroup>
     <!-- Yedek geri yükleme testinde çalıştırılan tutarlılık kontrolleri (database/scripts içindeki dosyayla aynı; birim testi kontrol eder) -->
     <EmbeddedResource Include="Backups\consistency-checks.sql" LogicalName="ParfumErp.ConsistencyChecks.sql" />
+    <!-- PDF başlığındaki Altaylı Parfüme logosu -->
+    <EmbeddedResource Include="Reporting\altayli-logo.png" LogicalName="ParfumErp.BrandLogo.png" />
   </ItemGroup>
 
   <PropertyGroup>

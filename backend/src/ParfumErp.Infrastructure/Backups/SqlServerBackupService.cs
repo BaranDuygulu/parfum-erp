@@ -340,7 +340,9 @@ public sealed class SqlServerBackupService : IDatabaseBackupService
             return Fail("SQL Server yedeği doğrulayamadı: " + ex.Message);
         }
 
-        var tempDb = $"{DatabaseName}_YedekTesti_{Guid.NewGuid():N}"[..Math.Min(DatabaseName.Length + 20, 120)];
+        // Önceki bir test yarıda kaldıysa (elektrik kesintisi, program kapatıldı) kalan geçici veritabanları temizlenir.
+        await DropOrphanedTestDatabasesAsync();
+        var tempDb = $"{DatabaseName}{TestDatabaseSuffix}{Guid.NewGuid():N}"[..Math.Min(DatabaseName.Length + 20, 120)];
         Directory.CreateDirectory(Path.Combine(store.PrimaryDirectory, BackupFileStore.RestoreTestFolderName));
         try
         {
@@ -747,6 +749,42 @@ public sealed class SqlServerBackupService : IDatabaseBackupService
         }
 
         await command.ExecuteNonQueryAsync(ct);
+    }
+
+    private const string TestDatabaseSuffix = "_YedekTesti_";
+
+    /// <summary>
+    /// Yalnız bu servisin oluşturduğu geçici test veritabanlarını (ad: &lt;veritabanı&gt;_YedekTesti_&lt;8 hane&gt;) siler.
+    /// Ad kalıbı birebir kontrol edilir; başka hiçbir veritabanına dokunulmaz.
+    /// </summary>
+    private async Task DropOrphanedTestDatabasesAsync()
+    {
+        var prefix = DatabaseName + TestDatabaseSuffix;
+        var orphans = new List<string>();
+        try
+        {
+            await using var connection = new SqlConnection(_masterConnectionString);
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT name FROM sys.databases WHERE LEFT(name, LEN(@prefix)) = @prefix";
+            command.Parameters.AddWithValue("@prefix", prefix);
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                orphans.Add(reader.GetString(0));
+            }
+        }
+        catch (SqlException ex)
+        {
+            _logger.LogWarning(ex, "Eski geçici test veritabanları listelenemedi.");
+            return;
+        }
+
+        foreach (var name in orphans.Where(n => n.Length == prefix.Length + 8 && n[prefix.Length..].All(Uri.IsHexDigit)))
+        {
+            _logger.LogInformation("Yarım kalmış geri yükleme testinin geçici veritabanı siliniyor: {Database}", name);
+            await DropDatabaseQuietlyAsync(name);
+        }
     }
 
     private async Task DropDatabaseQuietlyAsync(string database)

@@ -76,6 +76,7 @@ const schema = z
     barcodePrefix: z.string().trim().regex(/^\d{2,11}$/, 'Barkod öneki 2–11 haneli rakam olmalı.'),
     monthlySalesTarget: requiredNumber('Hedef girin (hedef yoksa 0).').pipe(z.number().min(0, 'Negatif olamaz.')),
     theme: z.enum(['system', 'light', 'dark']),
+    showAdvancedModules: z.boolean(),
   })
   .superRefine((v, ctx) => {
     if (RATES_RE.test(v.vatRates) && !parseRates(v.vatRates).includes(v.defaultVatRate)) {
@@ -312,9 +313,25 @@ function SettingsForm({ initial }: { initial: SystemSettings }) {
               <IntField control={c} name="expiryWarningDays" label="Son kullanma uyarısı" suffix="gün" error={errors.expiryWarningDays?.message} hint="SKT'sine bu kadar gün kalan lotlar uyarılır." />
               <IntField control={c} name="dueSoonDays" label="Yaklaşan vade uyarısı" suffix="gün" error={errors.dueSoonDays?.message} />
               <IdSelect control={c} name="purchasingWarehouseId" label="Mal kabul deposu" options={warehouseOptions} />
-              <Field label="Barkod öneki" htmlFor="s-barcode" error={errors.barcodePrefix?.message} hint="Üretilen EAN-13 barkodların başı (2–11 hane).">
+              <Field label="Barkod öneki" htmlFor="s-barcode" error={errors.barcodePrefix?.message} hint="Üretilen EAN-13 barkodların başı (2–11 hane). Kendi GS1 firma önekiniz yoksa 2 ile başlayan iç kullanım öneki (örn. 200) kullanın.">
                 <Input id="s-barcode" inputMode="numeric" className="font-mono" {...form.register('barcodePrefix')} />
               </Field>
+              <Controller
+                control={c}
+                name="showAdvancedModules"
+                render={({ field }) => (
+                  <label className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2.5 sm:col-span-2">
+                    <span>
+                      <span className="block text-sm font-medium">Gelişmiş modülleri menüde göster</span>
+                      <span className="block text-xs text-muted-foreground">
+                        Üretim emirleri, reçeteler, partiler, hammadde ve ambalaj, AI asistan ve fiyat hesaplayıcı. Kapalıyken menüde görünmez;
+                        kayıtlar silinmez ve adresleri çalışmaya devam eder.
+                      </span>
+                    </span>
+                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                  </label>
+                )}
+              />
             </div>
           </Section>
 

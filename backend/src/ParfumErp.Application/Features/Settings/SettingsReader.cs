@@ -49,18 +49,19 @@ public static class SettingKeys
     public const string BarcodePrefix = "barcode.prefix";
     public const string MonthlySalesTarget = "sales.monthlyTarget";
     public const string Theme = "ui.theme";
+    /// <summary>Üretim, reçete, hammadde, AI asistan ve fiyat hesaplayıcı menüde görünsün mü (veriler her durumda korunur).</summary>
+    public const string ShowAdvancedModules = "ui.advancedModules";
+    /// <summary>İlk kurulum sihirbazı tamamlandı mı.</summary>
+    public const string SetupCompleted = "setup.completed";
 
-    /// <summary>İlk kurulum değerleri.</summary>
+    /// <summary>
+    /// İlk kurulum değerleri. Firma unvanı, vergi numarası, adres gibi bilgiler bilerek boştur: ilk kurulum sihirbazında işletme girer
+    /// (fişe/faturaya örnek ya da uydurma bilgi basılmasın). Barkod öneki GS1'in işletme içi kullanıma ayırdığı "2" aralığındadır;
+    /// işletmenin kendi GS1 firma öneki varsa Ayarlar'dan değiştirilir.
+    /// </summary>
     public static readonly IReadOnlyDictionary<string, string> Defaults = new Dictionary<string, string>
     {
-        [CompanyName] = "Essence Atelier Parfüm",
-        [CompanyLegalName] = "Essence Atelier Kozmetik San. ve Tic. Ltd. Şti.",
-        [CompanyPhone] = "0212 555 01 23",
-        [CompanyEmail] = "info@essenceatelier.example",
-        [CompanyAddress] = "Maslak Mah. Atelye Sok. No:12 Sarıyer / İstanbul",
-        [CompanyTaxOffice] = "Maslak",
-        [CompanyTaxNumber] = "1234567890",
-        [CompanyWebsite] = "essenceatelier.example",
+        [CompanyName] = "Altaylı Parfüme",
         [Currency] = "TRY",
         [VatRates] = "0,1,10,20",
         [DefaultVatRate] = "20",
@@ -74,9 +75,11 @@ public static class SettingKeys
         [PosPrintReceipt] = "false",
         [WholesalePaymentTermDays] = "30",
         [DefaultCaseSize] = "24",
-        [BarcodePrefix] = "8690001",
-        [MonthlySalesTarget] = "750000",
+        [BarcodePrefix] = "200",
+        [MonthlySalesTarget] = "0",
         [Theme] = "system",
+        [ShowAdvancedModules] = "false",
+        [SetupCompleted] = "false",
     };
 }
 

@@ -226,9 +226,12 @@ public sealed class DatabaseInitializer(
     private async Task SeedSettingsAsync(CancellationToken ct)
     {
         var existing = await db.Settings.Select(s => s.Key).ToListAsync(ct);
+        // Daha önce kurulmuş (ayarları olan) veritabanı ilk kurulum sihirbazını yeniden görmez.
+        var upgradedInstall = existing.Count > 0;
         foreach (var (key, value) in SettingKeys.Defaults.Where(kv => !existing.Contains(kv.Key)))
         {
-            db.Settings.Add(new Setting { Key = key, Value = value, UpdatedAt = clock.UtcNow });
+            var initial = key == SettingKeys.SetupCompleted && upgradedInstall ? "true" : value;
+            db.Settings.Add(new Setting { Key = key, Value = initial, UpdatedAt = clock.UtcNow });
         }
 
         await db.SaveChangesAsync(ct);

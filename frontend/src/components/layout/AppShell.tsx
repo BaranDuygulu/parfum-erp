@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  Bell, BookOpen, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Monitor, Moon, Plus, Search, Sun, LayoutGrid, Star,
+  Bell, BookOpen, ChevronDown, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Monitor, Moon, Plus, Search, Sun, LayoutGrid, Star,
 } from 'lucide-react'
 import { useTheme, type Theme } from '@/lib/theme'
 import { Suspense, useState, type ReactNode } from 'react'
@@ -27,55 +27,97 @@ import { cn } from '@/lib/utils'
 import { dashboardApi, keys, settingsApi } from '@/services'
 import type { AlertSeverity } from '@/types'
 
-export function BrandMark({ collapsed, name }: { collapsed?: boolean; name?: string }) {
+/** Altaylı Parfüme amblemi + yazı. Program işletmenin kendi programıdır; marka sabittir (fiş/rapor başlığı Ayarlar'daki firma adını kullanır). */
+export function BrandMark({ collapsed }: { collapsed?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#d8b673] to-[#a0762f] text-[#1b1a18] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]">
-        <span className="font-brand text-xl leading-none font-semibold">E</span>
-      </div>
+      <img src="/brand/altayli-amblem.png" alt="" className="size-10 shrink-0 rounded-xl shadow-[0_0_0_1px_rgb(233_162_59/0.25)]" />
       {!collapsed && (
-        <div className="min-w-0 leading-tight">
-          <div className="truncate font-brand text-[1.15rem] font-semibold tracking-wide text-sidebar-foreground">{name ?? 'Essence Atelier'}</div>
-          <div className="text-[10px] tracking-[0.18em] text-sidebar-muted uppercase">Parfüm ERP</div>
+        <div className="min-w-0 leading-none">
+          <div className="truncate font-brand text-[1.35rem] font-semibold tracking-[0.12em] text-brand-gradient uppercase">Altaylı</div>
+          <div className="mt-1 text-[9.5px] font-medium tracking-[0.42em] text-sidebar-primary/80 uppercase">Parfüme</div>
         </div>
       )}
     </div>
   )
 }
 
+function isItemActive(item: NavItem, pathname: string) {
+  return item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(item.to + '/')
+}
+
 function SidebarNav({ collapsed, onNavigate, favorites, onToggleFavorite }: { collapsed?: boolean; onNavigate?: () => void; favorites: string[]; onToggleFavorite: (to: string) => void }) {
   const { can } = useAuth()
-  const sections = visibleSections(can)
+  const { pathname } = useLocation()
+  const { data: settings } = useQuery({ queryKey: [keys.publicSettings], queryFn: settingsApi.public, staleTime: 5 * 60_000 })
+  const sections = visibleSections(can, settings?.showAdvancedModules ?? false)
+  const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const favoriteItems = favorites.map((to) => allNavItems.find((item) => item.to === to)).filter((item): item is NavItem => !!item && (!item.permissions || can(...item.permissions)))
-  const favoriteSet = new Set(favoriteItems.map((item) => item.to))
-  const regularSections = sections.map((section) => ({ ...section, items: section.items.filter((item) => !favoriteSet.has(item.to)) })).filter((section) => section.items.length > 0)
   return (
-    <nav className="space-y-5 px-3 py-4" aria-label="Ana menü">
+    <nav className="space-y-4 px-3 py-4" aria-label="Ana menü">
       {favoriteItems.length > 0 && <div>
         {!collapsed && <div className="mb-1.5 flex items-center gap-1 px-2.5 text-[10.5px] font-semibold tracking-[0.14em] text-sidebar-muted uppercase"><Star className="size-3 fill-current text-gold" /> Favoriler</div>}
         {collapsed && <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border" />}
         <ul className="space-y-0.5">{favoriteItems.map((item) => <li key={item.to}><SidebarLink item={item} collapsed={collapsed} onNavigate={onNavigate} favorite onToggleFavorite={onToggleFavorite} /></li>)}</ul>
       </div>}
-      {regularSections.map((section, index) => (
-        <div key={section.title ?? index}>
-          {section.title && !collapsed && (
-            <div className="mb-1.5 px-2.5 text-[10.5px] font-semibold tracking-[0.14em] text-sidebar-muted uppercase">{section.title}</div>
-          )}
-          {section.title && collapsed && <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border" />}
-          <ul className="space-y-0.5">
-            {section.items.map((item) => (
-              <li key={item.to}>
-                <SidebarLink item={item} collapsed={collapsed} onNavigate={onNavigate} favorite={false} onToggleFavorite={onToggleFavorite} />
+      <ul className="space-y-0.5">
+        {sections.map((section, index) => {
+          // Tek öğeli grup (ya da yetki nedeniyle tek öğe kalan grup) doğrudan bağlantıdır.
+          if (!section.title || section.items.length === 1) {
+            const item = section.items.length === 1 && section.title ? { ...section.items[0], label: section.title, icon: section.icon ?? section.items[0].icon } : section.items[0]
+            return (
+              <li key={section.title ?? item.to} className={cn(section.advanced && 'mt-3 border-t border-sidebar-border pt-3')}>
+                <SidebarLink item={item} collapsed={collapsed} onNavigate={onNavigate} favorite={favorites.includes(item.to)} onToggleFavorite={onToggleFavorite} />
               </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+            )
+          }
+
+          const Icon = section.icon ?? section.items[0].icon
+          const active = section.items.some((item) => isItemActive(item, pathname))
+          const open = toggled[section.title] ?? active
+          if (collapsed) {
+            return (
+              <li key={section.title ?? index}>
+                <SidebarLink item={{ ...section.items[0], label: section.title, icon: Icon, end: false }} collapsed onNavigate={onNavigate} favorite={false} onToggleFavorite={onToggleFavorite} groupActive={active} />
+              </li>
+            )
+          }
+
+          return (
+            <li key={section.title} className={cn(section.advanced && 'mt-3 border-t border-sidebar-border pt-3')}>
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setToggled((all) => ({ ...all, [section.title!]: !open }))}
+                className={cn(
+                  'group flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-[0.9rem] text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                  active && 'text-sidebar-accent-foreground',
+                )}
+              >
+                <Icon className={cn('size-[1.1rem] shrink-0', active ? 'text-sidebar-primary' : 'text-sidebar-muted group-hover:text-sidebar-foreground')} />
+                <span className="truncate">{section.title}</span>
+                <ChevronDown className={cn('ml-auto size-4 text-sidebar-muted transition-transform', open && 'rotate-180')} />
+              </button>
+              {open && (
+                <ul className="mt-0.5 ml-[1.15rem] space-y-0.5 border-l border-sidebar-border pl-2">
+                  {section.items.map((item) => (
+                    <li key={item.to}>
+                      <SidebarLink item={item} nested onNavigate={onNavigate} favorite={favorites.includes(item.to)} onToggleFavorite={onToggleFavorite} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          )
+        })}
+      </ul>
     </nav>
   )
 }
 
-function SidebarLink({ item, collapsed, onNavigate, favorite, onToggleFavorite }: { item: NavItem; collapsed?: boolean; onNavigate?: () => void; favorite: boolean; onToggleFavorite: (to: string) => void }) {
+function SidebarLink({ item, collapsed, nested, groupActive, onNavigate, favorite, onToggleFavorite }: {
+  item: NavItem; collapsed?: boolean; nested?: boolean; groupActive?: boolean; onNavigate?: () => void; favorite: boolean; onToggleFavorite: (to: string) => void
+}) {
   const link = (
     <NavLink
       to={item.to}
@@ -83,17 +125,18 @@ function SidebarLink({ item, collapsed, onNavigate, favorite, onToggleFavorite }
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(
-          'group relative flex h-9 items-center gap-3 rounded-lg px-2.5 pr-7 text-[0.85rem] text-sidebar-foreground/75 transition-colors',
+          'group relative flex items-center gap-3 rounded-lg px-2.5 pr-7 text-sidebar-foreground/80 transition-colors',
+          nested ? 'h-9 text-[0.85rem]' : 'h-10 text-[0.9rem]',
           'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
           collapsed && 'justify-center px-0',
-          isActive && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
+          (isActive || groupActive) && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
         )
       }
     >
       {({ isActive }) => (
         <>
-          {isActive && <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-full bg-sidebar-primary" />}
-          <item.icon className={cn('size-[1.05rem] shrink-0', isActive ? 'text-sidebar-primary' : 'text-sidebar-muted group-hover:text-sidebar-foreground')} />
+          {(isActive || groupActive) && <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-full bg-sidebar-primary" />}
+          {!nested && <item.icon className={cn('size-[1.1rem] shrink-0', isActive || groupActive ? 'text-sidebar-primary' : 'text-sidebar-muted group-hover:text-sidebar-foreground')} />}
           {!collapsed && <span className="truncate">{item.label}</span>}
           {!collapsed && item.shortcut && (
             <kbd className="ml-auto rounded border border-sidebar-border px-1 text-[10px] text-sidebar-muted">{item.shortcut}</kbd>
@@ -312,7 +355,6 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const favorites = favoritesByUser[favoriteKey] ?? []
   const [guideOpen, setGuideOpen] = useState(false)
   const [palette, setPalette] = useState<{ open: boolean; scope: PaletteScope }>({ open: false, scope: 'all' })
-  const { data: settings } = useQuery({ queryKey: [keys.publicSettings], queryFn: settingsApi.public, staleTime: 5 * 60_000 })
 
   useHotkey('ctrl+k', () => setPalette({ open: true, scope: 'all' }))
   useHotkey('F1', () => can(P.PosUse) && navigate('/pos'))
@@ -334,7 +376,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
         )}
       >
         <div className={cn('flex h-16 items-center border-b border-sidebar-border', collapsed ? 'justify-center' : 'px-4')}>
-          <Link to="/" aria-label="Ana sayfa"><BrandMark collapsed={collapsed} name={settings?.companyName} /></Link>
+          <Link to="/" aria-label="Ana sayfa"><BrandMark collapsed={collapsed} /></Link>
         </div>
         {/* min-h-0: esnek sütunda kaydırma alanı içerik boyuna uzamasın, taşan menü kaydırılabilsin */}
         <ScrollArea className="min-h-0 flex-1">
@@ -356,7 +398,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
         <SheetContent side="left" className="w-[82vw] max-w-80 border-none bg-sidebar p-0 text-sidebar-foreground">
           <SheetTitle className="sr-only">Menü</SheetTitle>
           <div className="flex h-16 items-center border-b border-sidebar-border px-4">
-            <BrandMark name={settings?.companyName} />
+            <BrandMark />
           </div>
           <ScrollArea className="h-[calc(100svh-4rem)]">
             <SidebarNav onNavigate={() => setMobileOpen(false)} favorites={favorites} onToggleFavorite={toggleFavorite} />

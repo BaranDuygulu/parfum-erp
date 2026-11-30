@@ -13,7 +13,7 @@ namespace ParfumErp.Desktop.Core;
 internal readonly record struct ServerProgress(string Message, double? Fraction = null);
 
 /// <summary>
-/// Parfüm ERP sunucusunu (web API + ön yüz) masaüstü uygulamasının içinde, yalnız bu bilgisayara açık
+/// Altaylı Parfüme sunucusunu (web API + ön yüz) masaüstü uygulamasının içinde, yalnız bu bilgisayara açık
 /// (127.0.0.1) çalıştırır. Pencere kapanınca sunucu da durur.
 /// </summary>
 internal sealed partial class ServerHost : IAsyncDisposable

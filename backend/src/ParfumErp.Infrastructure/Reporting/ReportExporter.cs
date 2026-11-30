@@ -117,21 +117,36 @@ public sealed class ReportExporter : IReportExporter
         section.PageSetup.TopMargin = Unit.FromCentimeter(1.5);
         section.PageSetup.BottomMargin = Unit.FromCentimeter(1.5);
 
-        var brand = section.AddParagraph(companyName);
-        brand.Format.Font.Size = 9;
-        brand.Format.Font.Color = Color.FromRgb(0x8A, 0x6D, 0x3B);
+        // Başlık: solda Altaylı Parfüme logosu, sağda firma adı + rapor adı + dönem.
+        var head = section.AddTable();
+        head.Borders.Width = 0;
+        head.AddColumn(Unit.FromCentimeter(2.2));
+        head.AddColumn(Unit.FromCentimeter(14));
+        var headRow = head.AddRow();
+        headRow.VerticalAlignment = VerticalAlignment.Center;
+        if (BrandLogo.Base64 is { } logo)
+        {
+            var image = headRow.Cells[0].AddImage("base64:" + logo);
+            image.Width = Unit.FromCentimeter(1.9);
+            image.LockAspectRatio = true;
+        }
 
-        var title = section.AddParagraph(table.Title);
+        var brand = headRow.Cells[1].AddParagraph(companyName);
+        brand.Format.Font.Size = 9;
+        brand.Format.Font.Color = Color.FromRgb(0x9A, 0x5F, 0x0C);
+
+        var title = headRow.Cells[1].AddParagraph(table.Title);
         title.Format.Font.Size = 15;
         title.Format.Font.Bold = true;
         title.Format.SpaceAfter = Unit.FromPoint(2);
 
         if (!string.IsNullOrWhiteSpace(table.Subtitle))
         {
-            var sub = section.AddParagraph(table.Subtitle);
+            var sub = headRow.Cells[1].AddParagraph(table.Subtitle);
             sub.Format.Font.Color = Colors.Gray;
-            sub.Format.SpaceAfter = Unit.FromPoint(10);
         }
+
+        section.AddParagraph().Format.SpaceAfter = Unit.FromPoint(8);
 
         var pageWidth = section.PageSetup.Orientation == Orientation.Landscape ? 29.7 - 3.0 : 21.0 - 3.0;
         var weights = table.Columns.Select(c => c.Type == ReportColumnType.Text ? 2.0 : 1.2).ToArray();

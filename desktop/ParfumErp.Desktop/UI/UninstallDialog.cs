@@ -18,7 +18,7 @@ internal static class UninstallDialog
         var page = new TaskDialogPage
         {
             Caption = AppPaths.DisplayName,
-            Heading = "Parfüm ERP bu bilgisayardan kaldırılsın mı?",
+            Heading = $"{AppPaths.DisplayName} bu bilgisayardan kaldırılsın mı?",
             Text = "Verileri silmezseniz yeniden kurduğunuzda kayıtlarınız (ürünler, satışlar, cariler) olduğu gibi geri gelir.\n\n" +
                    "SQL Server LocalDB başka programlar da kullanabileceği için kaldırılmaz; isterseniz Uygulamalar ve özellikler'den ayrıca kaldırabilirsiniz.",
             Icon = TaskDialogIcon.Warning,
@@ -56,7 +56,7 @@ internal static class UninstallDialog
             TaskDialog.ShowDialog(new TaskDialogPage
             {
                 Caption = AppPaths.DisplayName,
-                Heading = "Parfüm ERP kaldırıldı",
+                Heading = $"{AppPaths.DisplayName} kaldırıldı",
                 Text = deleteData.Checked
                     ? $"Uygulama ve veriler silindi. Veritabanı yedekleri korunuyor: {AppPaths.BackupsDir}"
                     : $"Uygulama kaldırıldı. Verileriniz korunuyor: {AppPaths.DataRoot}",

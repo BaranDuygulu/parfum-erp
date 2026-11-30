@@ -15,7 +15,7 @@ export function OrderPrintView({ order, className }: { order: WholesaleOrderDeta
     <div className={cn('bg-white text-[12px] leading-snug text-black', className)}>
       <div className="flex items-start justify-between gap-6 border-b border-black/70 pb-3">
         <div>
-          <div className="text-lg font-bold">{settings?.companyLegalName || settings?.companyName || 'Parfüm ERP'}</div>
+          <div className="text-lg font-bold">{settings?.companyLegalName || settings?.companyName || 'Altaylı Parfüme'}</div>
           {settings?.companyAddress && <div>{settings.companyAddress}</div>}
           {settings?.companyPhone && <div>Tel: {settings.companyPhone}</div>}
           {(settings?.companyTaxOffice || settings?.companyTaxNumber) && (

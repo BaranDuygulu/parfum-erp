@@ -29,7 +29,9 @@ public sealed record PublicSettingsDto(
     string? CompanyLegalName,
     int ExpiryWarningDays = 60,
     int ProductShelfLifeMonths = 36,
-    int DueSoonDays = 7);
+    int DueSoonDays = 7,
+    bool ShowAdvancedModules = false,
+    bool SetupCompleted = true);
 
 public sealed record SystemSettingsDto(
     string CompanyName,
@@ -66,7 +68,8 @@ public sealed record SystemSettingsDto(
     int? PurchasingWarehouseId,
     string BarcodePrefix,
     decimal MonthlySalesTarget,
-    string Theme);
+    string Theme,
+    bool ShowAdvancedModules = false);
 
 public sealed class SystemSettingsValidator : AbstractValidator<SystemSettingsDto>
 {
@@ -100,7 +103,10 @@ public sealed class SettingsService(IAppDbContext db, ICurrentUser user, Busines
         var s = await GetAsync(ct, requirePermission: false);
         return new PublicSettingsDto(s.CompanyName, s.CompanyLogoUrl, s.Currency, ParseRates(s.VatRates), s.DefaultVatRate, s.PosWarehouseId,
             s.PosReceiptFooter, s.PosDefaultPaymentMethod, s.PosPrintReceipt, s.DefaultCaseSize, s.Theme, s.CompanyPhone, s.CompanyAddress,
-            s.CompanyTaxOffice, s.CompanyTaxNumber, s.CompanyLegalName, s.ExpiryWarningDays, s.ProductShelfLifeMonths, s.DueSoonDays);
+            s.CompanyTaxOffice, s.CompanyTaxNumber, s.CompanyLegalName, s.ExpiryWarningDays, s.ProductShelfLifeMonths, s.DueSoonDays,
+            s.ShowAdvancedModules,
+            // Ayar kaydı olmayan (eski) kurulumlar sihirbazı görmez; yeni kurulumda "false" olarak oluşur.
+            await reader.GetBoolAsync(SettingKeys.SetupCompleted, true, ct));
     }
 
     public Task<SystemSettingsDto> GetAsync(CancellationToken ct) => GetAsync(ct, requirePermission: true);
@@ -131,8 +137,9 @@ public sealed class SettingsService(IAppDbContext db, ICurrentUser user, Busines
             await I(SettingKeys.WholesaleWarehouseId), await reader.GetIntAsync(SettingKeys.WholesalePaymentTermDays, 30, ct),
             await reader.GetIntAsync(SettingKeys.DefaultCaseSize, 24, ct),
             await I(SettingKeys.ProductionSourceWarehouseId), await I(SettingKeys.ProductionTargetWarehouseId), await I(SettingKeys.PurchasingWarehouseId),
-            await S(SettingKeys.BarcodePrefix) ?? "8690001", await reader.GetDecimalAsync(SettingKeys.MonthlySalesTarget, 0, ct),
-            await S(SettingKeys.Theme) ?? "system");
+            await S(SettingKeys.BarcodePrefix) ?? "200", await reader.GetDecimalAsync(SettingKeys.MonthlySalesTarget, 0, ct),
+            await S(SettingKeys.Theme) ?? "system",
+            await reader.GetBoolAsync(SettingKeys.ShowAdvancedModules, false, ct));
     }
 
     public async Task<SystemSettingsDto> UpdateAsync(SystemSettingsDto input, CancellationToken ct)
@@ -178,6 +185,7 @@ public sealed class SettingsService(IAppDbContext db, ICurrentUser user, Busines
             [SettingKeys.BarcodePrefix] = input.BarcodePrefix.Trim(),
             [SettingKeys.MonthlySalesTarget] = Inv(input.MonthlySalesTarget),
             [SettingKeys.Theme] = input.Theme,
+            [SettingKeys.ShowAdvancedModules] = input.ShowAdvancedModules ? "true" : "false",
         };
 
         var existing = await db.Settings.ToDictionaryAsync(s => s.Key, ct);

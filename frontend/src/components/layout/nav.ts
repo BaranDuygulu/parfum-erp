@@ -66,120 +66,144 @@ export const navDescriptions: Record<string, string> = {
   '/settings/backups': 'Veritabanını yedekleyin, yedeklerin sağlamlığını test edin, ek kopya konumlarını ve geri yüklemeyi yönetin.',
 }
 
+/**
+ * Menü grubu. Başlığı olan ve birden çok öğesi olan grup kenar çubuğunda tek satır olarak görünür, tıklanınca açılır
+ * (içindeki bir sayfadaysanız kendiliğinden açıktır). Tek öğeli grup doğrudan bağlantıdır.
+ * advanced: yalnız Ayarlar → Sistem → "Gelişmiş modüller" açıkken görünür (sayfalar ve veriler her durumda korunur).
+ */
 export interface NavSection {
   title?: string
+  icon?: LucideIcon
   items: NavItem[]
+  advanced?: boolean
 }
 
+/** Ana menü: Altaylı Parfüme için sadeleştirilmiş 15 başlık + isteğe bağlı "Gelişmiş" grubu. */
 export const navSections: NavSection[] = [
+  { items: [{ label: 'Ana Sayfa', to: '/dashboard', icon: LayoutDashboard, permissions: [P.DashboardView], keywords: 'dashboard özet ciro' }] },
+  { items: [{ label: 'Hızlı Satış', to: '/pos', icon: ScanBarcode, permissions: [P.PosUse], shortcut: 'F1', keywords: 'pos kasa satış barkod' }] },
   {
-    items: [{ label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard, permissions: [P.DashboardView], keywords: 'ana sayfa özet' }],
-  },
-  {
-    title: 'Satış',
+    title: 'Satışlar',
+    icon: Receipt,
     items: [
-      { label: 'POS', to: '/pos', icon: ScanBarcode, permissions: [P.PosUse], shortcut: 'F1', keywords: 'kasa satış barkod' },
       { label: 'Perakende Satışlar', to: '/sales/retail', icon: Receipt, permissions: [P.SalesView], keywords: 'fiş' },
       { label: 'Toptan Satışlar', to: '/sales/wholesale', icon: ReceiptText, permissions: [P.SalesView], keywords: 'sevkiyat fatura' },
-      { label: 'Siparişler', to: '/orders', icon: ClipboardList, permissions: [P.WholesaleView], keywords: 'toptan sipariş' },
+      { label: 'Toptan Siparişler', to: '/orders', icon: ClipboardList, permissions: [P.WholesaleView], keywords: 'sipariş' },
       { label: 'İadeler', to: '/returns', icon: RotateCcw, permissions: [P.ReturnsManage, P.SalesView] },
     ],
   },
   {
     title: 'Ürünler',
+    icon: Sparkles,
     items: [
-      { label: 'Parfümler', to: '/products', icon: Sparkles, permissions: [P.ProductsView], keywords: 'ürün sku barkod' },
-      { label: 'Hammaddeler', to: '/materials/raw', icon: Droplets, permissions: [P.MaterialsView], keywords: 'esans alkol' },
-      { label: 'Ambalajlar', to: '/materials/packaging', icon: PackageOpen, permissions: [P.MaterialsView], keywords: 'şişe kapak kutu etiket' },
+      { label: 'Ürünler', to: '/products', icon: Sparkles, permissions: [P.ProductsView], keywords: 'parfüm sku barkod' },
       { label: 'Kategoriler', to: '/catalog/categories', icon: FolderTree, permissions: [P.ProductsView] },
       { label: 'Markalar', to: '/catalog/brands', icon: Tags, permissions: [P.ProductsView] },
     ],
   },
   {
-    title: 'Üretim',
-    items: [
-      { label: 'Üretim Emirleri', to: '/production/orders', icon: Factory, permissions: [P.ProductionView] },
-      { label: 'Reçeteler', to: '/production/recipes', icon: FlaskConical, permissions: [P.RecipesView], keywords: 'bom formül' },
-      { label: 'Üretim Geçmişi', to: '/production/history', icon: History, permissions: [P.ProductionView] },
-      { label: 'Partiler', to: '/production/batches', icon: Layers, permissions: [P.ProductionView], keywords: 'batch lot prf' },
-    ],
-  },
-  {
     title: 'Stok',
+    icon: Boxes,
     items: [
       { label: 'Stok Durumu', to: '/stock', icon: Boxes, permissions: [P.StockView], end: true },
       { label: 'Stok Hareketleri', to: '/stock/movements', icon: ArrowLeftRight, permissions: [P.StockView] },
       { label: 'Kritik Stoklar', to: '/stock/critical', icon: AlertTriangle, permissions: [P.StockView] },
       { label: 'Lot / SKT', to: '/stock/lots', icon: CalendarClock, permissions: [P.StockView], keywords: 'son kullanma parti' },
-      { label: 'Fire / Transfer', to: '/stock/documents', icon: ListChecks, permissions: [P.StockView], keywords: 'numune hediye sayım' },
+      { label: 'Fire / Transfer / Sayım', to: '/stock/documents', icon: ListChecks, permissions: [P.StockView], keywords: 'numune hediye sayım' },
       { label: 'Depolar', to: '/stock/warehouses', icon: Warehouse, permissions: [P.StockView] },
     ],
   },
   {
     title: 'Müşteriler',
+    icon: Users,
     items: [
-      { label: 'Perakende', to: '/customers/retail', icon: Users, permissions: [P.CustomersView] },
-      { label: 'Toptan', to: '/customers/wholesale', icon: Building2, permissions: [P.CustomersView], keywords: 'bayi' },
+      { label: 'Perakende Müşteriler', to: '/customers/retail', icon: Users, permissions: [P.CustomersView] },
+      { label: 'Toptan Müşteriler', to: '/customers/wholesale', icon: Building2, permissions: [P.CustomersView], keywords: 'bayi' },
+    ],
+  },
+  { items: [{ label: 'Tedarikçiler', to: '/suppliers', icon: Truck, permissions: [P.SuppliersView] }] },
+  {
+    title: 'Cari Hesaplar',
+    icon: Landmark,
+    items: [
       { label: 'Cari Hesaplar', to: '/accounts', icon: Landmark, permissions: [P.AccountsView], keywords: 'bakiye borç alacak' },
-    ],
-  },
-  {
-    title: 'Tedarik',
-    items: [
-      { label: 'Tedarikçiler', to: '/suppliers', icon: Truck, permissions: [P.SuppliersView] },
-      { label: 'Satın Alma', to: '/purchasing', icon: ShoppingCart, permissions: [P.PurchasingView], end: true },
-      { label: 'Alış Geçmişi', to: '/purchasing/receipts', icon: FileClock, permissions: [P.PurchasingView], keywords: 'mal kabul' },
-    ],
-  },
-  {
-    title: 'Finans',
-    items: [
-      { label: 'Tahsilatlar', to: '/finance/collections', icon: HandCoins, permissions: [P.AccountsView, P.PaymentsManage] },
-      { label: 'Ödemeler', to: '/finance/payments', icon: Coins, permissions: [P.AccountsView, P.PaymentsManage], keywords: 'tedarikçi ödeme' },
-      { label: 'Kasa', to: '/finance/cash', icon: Wallet, permissions: [P.CashView], keywords: 'banka gider' },
       { label: 'Cari Hareketler', to: '/finance/transactions', icon: ScrollText, permissions: [P.AccountsView] },
     ],
   },
   {
-    title: 'Raporlar',
+    title: 'Satın Alma',
+    icon: ShoppingCart,
     items: [
-      { label: 'Satış', to: '/reports/sales-summary', icon: BarChart3, permissions: [P.ReportsView] },
-      { label: 'Kâr', to: '/reports/profit', icon: TrendingUp, permissions: [P.ReportsFinancial] },
-      { label: 'Stok', to: '/reports/stock-valuation', icon: Package, permissions: [P.ReportsView] },
-      { label: 'Üretim', to: '/reports/production', icon: Beaker, permissions: [P.ReportsView] },
-      { label: 'Müşteri', to: '/reports/customers', icon: Users, permissions: [P.ReportsFinancial] },
-      { label: 'Tedarikçi', to: '/reports/suppliers', icon: Truck, permissions: [P.ReportsFinancial] },
-      { label: 'Tüm raporlar', to: '/reports', icon: ShoppingBag, permissions: [P.ReportsView, P.ReportsFinancial], end: true },
+      { label: 'Satın Alma Siparişleri', to: '/purchasing', icon: ShoppingCart, permissions: [P.PurchasingView], end: true },
+      { label: 'Alış Geçmişi', to: '/purchasing/receipts', icon: FileClock, permissions: [P.PurchasingView], keywords: 'mal kabul' },
     ],
   },
   {
-    title: 'Araçlar',
+    title: 'Kasa ve Finans',
+    icon: Wallet,
     items: [
-      { label: 'AI Asistan', to: '/assistant', icon: Sparkles, permissions: [P.AssistantUse], keywords: 'soru yapay zeka' },
-      { label: 'Fiyat Hesaplama', to: '/tools/price-calculator', icon: Calculator, permissions: [P.CostsView], keywords: 'marj kar' },
+      { label: 'Kasa ve Banka', to: '/finance/cash', icon: Wallet, permissions: [P.CashView], keywords: 'banka gider' },
+      { label: 'Tahsilatlar', to: '/finance/collections', icon: HandCoins, permissions: [P.AccountsView, P.PaymentsManage] },
+      { label: 'Ödemeler', to: '/finance/payments', icon: Coins, permissions: [P.AccountsView, P.PaymentsManage], keywords: 'tedarikçi ödeme' },
+    ],
+  },
+  {
+    title: 'Raporlar',
+    icon: BarChart3,
+    items: [
+      { label: 'Tüm Raporlar', to: '/reports', icon: ShoppingBag, permissions: [P.ReportsView, P.ReportsFinancial], end: true },
+      { label: 'Satış Raporu', to: '/reports/sales-summary', icon: BarChart3, permissions: [P.ReportsView] },
+      { label: 'Kâr Raporu', to: '/reports/profit', icon: TrendingUp, permissions: [P.ReportsFinancial] },
+      { label: 'Stok Değeri', to: '/reports/stock-valuation', icon: Package, permissions: [P.ReportsView] },
+      { label: 'Müşteri Raporu', to: '/reports/customers', icon: Users, permissions: [P.ReportsFinancial] },
+      { label: 'Tedarikçi Raporu', to: '/reports/suppliers', icon: Truck, permissions: [P.ReportsFinancial] },
+    ],
+  },
+  {
+    title: 'Kullanıcılar',
+    icon: UserCog,
+    items: [
+      { label: 'Kullanıcılar', to: '/settings/users', icon: UserCog, permissions: [P.UsersManage] },
+      { label: 'Roller ve Yetkiler', to: '/settings/roles', icon: ShieldCheck, permissions: [P.UsersManage], keywords: 'yetki' },
     ],
   },
   {
     title: 'Ayarlar',
+    icon: Settings2,
     items: [
-      { label: 'Kullanıcılar', to: '/settings/users', icon: UserCog, permissions: [P.UsersManage] },
-      { label: 'Roller', to: '/settings/roles', icon: ShieldCheck, permissions: [P.UsersManage], keywords: 'yetki' },
-      { label: 'Fiyat Listeleri', to: '/settings/price-lists', icon: BadgePercent, permissions: [P.PricingManage], keywords: 'kademe toptan fiyat' },
       { label: 'Sistem Ayarları', to: '/settings/system', icon: Settings2, permissions: [P.SettingsManage], keywords: 'firma kdv pos' },
-      { label: 'Denetim Kaydı', to: '/settings/audit', icon: FileClock, permissions: [P.AuditView], keywords: 'denetim kayıt audit log geçmiş' },
+      { label: 'Fiyat Listeleri', to: '/settings/price-lists', icon: BadgePercent, permissions: [P.PricingManage], keywords: 'kademe toptan fiyat' },
       { label: 'Yedekleme', to: '/settings/backups', icon: DatabaseBackup, permissions: [P.BackupsManage], keywords: 'yedek geri yükleme backup kopya bulut' },
+      { label: 'Denetim Kaydı', to: '/settings/audit', icon: FileClock, permissions: [P.AuditView], keywords: 'denetim kayıt audit log geçmiş' },
+    ],
+  },
+  {
+    title: 'Gelişmiş',
+    icon: FlaskConical,
+    advanced: true,
+    items: [
+      { label: 'Üretim Emirleri', to: '/production/orders', icon: Factory, permissions: [P.ProductionView] },
+      { label: 'Reçeteler', to: '/production/recipes', icon: FlaskConical, permissions: [P.RecipesView], keywords: 'bom formül' },
+      { label: 'Üretim Geçmişi', to: '/production/history', icon: History, permissions: [P.ProductionView] },
+      { label: 'Partiler', to: '/production/batches', icon: Layers, permissions: [P.ProductionView], keywords: 'batch lot prf' },
+      { label: 'Hammaddeler', to: '/materials/raw', icon: Droplets, permissions: [P.MaterialsView], keywords: 'esans alkol' },
+      { label: 'Ambalajlar', to: '/materials/packaging', icon: PackageOpen, permissions: [P.MaterialsView], keywords: 'şişe kapak kutu etiket' },
+      { label: 'Üretim Raporu', to: '/reports/production', icon: Beaker, permissions: [P.ReportsView] },
+      { label: 'AI Asistan', to: '/assistant', icon: Sparkles, permissions: [P.AssistantUse], keywords: 'soru yapay zeka' },
+      { label: 'Fiyat Hesaplama', to: '/tools/price-calculator', icon: Calculator, permissions: [P.CostsView], keywords: 'marj kar' },
     ],
   },
 ]
 
 export const allNavItems = navSections.flatMap((s) => s.items)
 
-export function visibleSections(can: (...p: string[]) => boolean): NavSection[] {
+/** Yetkiye ve "Gelişmiş modüller" ayarına göre görünen menü grupları. */
+export function visibleSections(can: (...p: string[]) => boolean, showAdvanced = false): NavSection[] {
   return navSections
+    .filter((s) => !s.advanced || showAdvanced)
     .map((s) => ({ ...s, items: s.items.filter((i) => !i.permissions || can(...i.permissions)) }))
     .filter((s) => s.items.length > 0)
 }
-
 /** Kullanıcının ilk erişebildiği sayfa (giriş sonrası yönlendirme). */
 export function homePath(can: (...p: string[]) => boolean): string {
   return allNavItems.find((i) => !i.permissions || can(...i.permissions))?.to ?? '/profile'

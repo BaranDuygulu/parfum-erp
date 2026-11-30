@@ -19,7 +19,7 @@ export function SaleReceipt({ sale, changeAmount, className }: { sale: SaleDetai
   return (
     <div className={cn('mx-auto w-full max-w-[80mm] bg-white p-3 font-mono text-[11px] leading-snug text-black', className)}>
       <div className="text-center">
-        <div className="text-sm font-bold uppercase">{settings?.companyLegalName || settings?.companyName || 'Parfüm ERP'}</div>
+        <div className="text-sm font-bold uppercase">{settings?.companyLegalName || settings?.companyName || 'Altaylı Parfüme'}</div>
         {settings?.companyAddress && <div>{settings.companyAddress}</div>}
         {settings?.companyPhone && <div>Tel: {settings.companyPhone}</div>}
         {(settings?.companyTaxOffice || settings?.companyTaxNumber) && (

@@ -68,7 +68,7 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
     {
         if (!Environment.Is64BitOperatingSystem || Environment.OSVersion.Version.Major < 10)
         {
-            throw new InstallException("Parfüm ERP için 64 bit Windows 10 veya Windows 11 gerekir.");
+            throw new InstallException($"{AppPaths.DisplayName} için 64 bit Windows 10 veya Windows 11 gerekir.");
         }
 
         var drive = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(options.InstallDir))!);
@@ -177,6 +177,7 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
     private Task<string?> CreateShortcutsAsync(CancellationToken ct)
     {
         var created = new List<string>();
+        WindowsIntegration.RemoveLegacyShortcuts();
         if (options.DesktopShortcut)
         {
             WindowsIntegration.CreateShortcut(WindowsIntegration.DesktopShortcut, InstalledExe, AppPaths.DisplayName);

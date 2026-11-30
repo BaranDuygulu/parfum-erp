@@ -78,7 +78,7 @@ internal static class Program
         {
             if (config is null)
             {
-                MessageBox.Show("Parfüm ERP henüz kurulmamış. Kurulum başlatılıyor.", AppPaths.DisplayName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show($"{AppPaths.DisplayName} henüz kurulmamış. Kurulum başlatılıyor.", AppPaths.DisplayName, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 WinApp.Run(new InstallerForm(null, new InstallerDefaults(args.Value("--install-dir"), args.Value("--connection"), !args.Has("--no-shortcuts"), !args.Has("--no-register"))));
                 return 0;
             }
@@ -102,7 +102,7 @@ internal static class Program
             return 0;
         }
 
-        Log.Info($"Parfüm ERP {AppPaths.Version} açılıyor ({AppPaths.CurrentExe})");
+        Log.Info($"{AppPaths.DisplayName} {AppPaths.Version} açılıyor ({AppPaths.CurrentExe})");
         using var form = new MainForm(config, devTools);
         var listener = new Thread(() =>
         {

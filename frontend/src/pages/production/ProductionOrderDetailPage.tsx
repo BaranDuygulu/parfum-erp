@@ -452,7 +452,7 @@ function ProductionOrderPrint({ order }: { order: ProductionOrderDetail }) {
     <div className="mx-auto max-w-[190mm] font-sans text-[11pt] leading-snug">
       <div className="flex items-start justify-between gap-6 border-b-2 border-black pb-3">
         <div>
-          <div className="text-[9pt] tracking-widest uppercase">{company?.companyLegalName || company?.companyName || 'Parfüm ERP'}</div>
+          <div className="text-[9pt] tracking-widest uppercase">{company?.companyLegalName || company?.companyName || 'Altaylı Parfüme'}</div>
           <div className="mt-1 text-[18pt] font-bold">ÜRETİM EMRİ</div>
         </div>
         <div className="text-right">

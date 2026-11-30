@@ -131,7 +131,7 @@ internal sealed class MainForm : Form
             // WebView2 yoksa (nadir): uygulama varsayılan tarayıcıda açılır, bu pencere sunucuyu çalışır tutar.
             WindowsIntegration.OpenInShell(url);
             _progress.Visible = false;
-            _status.Text = $"Parfüm ERP tarayıcınızda açıldı ({url}).\nBu pencereyi kapatınca uygulama durur.";
+            _status.Text = $"{AppPaths.DisplayName} tarayıcınızda açıldı ({url}).\nBu pencereyi kapatınca uygulama durur.";
             WindowState = FormWindowState.Normal;
             Size = new Size(700, 480);
             return;
@@ -201,7 +201,7 @@ internal sealed class MainForm : Form
         _splash.Visible = true;
         _progress.Visible = false;
         _status.ForeColor = Color.FromArgb(0xFC, 0xA5, 0xA5);
-        _status.Text = "Parfüm ERP başlatılamadı: " +
+        _status.Text = "Program başlatılamadı: " +
                        (ex is InstallException or ParfumErp.Api.Seeding.DatabaseUpdateBlockedException ? ex.Message : ex.GetBaseException().Message);
         _errorButtons.Visible = true;
         OnResize(EventArgs.Empty);

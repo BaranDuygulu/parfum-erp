@@ -610,7 +610,7 @@ public sealed class CatalogService(
                 throw new BusinessRuleException("Bu varyantın zaten bir barkodu var.");
             }
 
-            var prefix = await settings.GetAsync(SettingKeys.BarcodePrefix, token) ?? "8690001";
+            var prefix = await settings.GetAsync(SettingKeys.BarcodePrefix, token) ?? "200";
             string code;
             do
             {

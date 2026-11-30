@@ -6,7 +6,9 @@ namespace ParfumErp.Desktop.Core;
 internal static class AppPaths
 {
     public const string AppId = "ParfumERP";
-    public const string DisplayName = "Parfüm ERP";
+    public const string DisplayName = "Altaylı Parfüme";
+    /// <summary>1.x sürümlerinin kısayol adı (güncellemede eski kısayollar temizlenir).</summary>
+    public const string LegacyDisplayName = "Parfüm ERP";
     public const string ExeFileName = "ParfumERP.exe";
 
     private static readonly string LocalAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

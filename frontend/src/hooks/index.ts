@@ -28,7 +28,7 @@ export const useIsMobile = () => !useMediaQuery('(min-width: 768px)')
 export function usePageTitle(title: string) {
   useEffect(() => {
     const previous = document.title
-    document.title = `${title} · Parfüm ERP`
+    document.title = `${title} · Altaylı Parfüme`
     return () => {
       document.title = previous
     }

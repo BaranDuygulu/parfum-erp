@@ -36,7 +36,7 @@ internal sealed class InstallerForm : Form
         var updating = existing is not null && !string.IsNullOrEmpty(existing.InstallDir);
         _install = Theme.PrimaryButton(updating ? "Güncelle ve Başlat" : "Kur ve Başlat");
 
-        Text = updating ? "Parfüm ERP — Güncelleme" : "Parfüm ERP — Kurulum";
+        Text = updating ? $"{AppPaths.DisplayName} — Güncelleme" : $"{AppPaths.DisplayName} — Kurulum";
         Icon = Theme.AppIcon();
         AutoScaleDimensions = new SizeF(96f, 96f);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -113,8 +113,8 @@ internal sealed class InstallerForm : Form
         {
             AutoSize = true, MaximumSize = new Size(620, 0), Font = Theme.Body, ForeColor = Theme.Ink, Margin = new Padding(0, 0, 0, 14),
             Text = updating
-                ? $"Parfüm ERP bu bilgisayarda kurulu (sürüm {_existing?.InstalledVersion}). Yeni sürüm kurulacak; verileriniz, ayarlarınız ve kullanıcılarınız korunur."
-                : "Parfüm ERP bu bilgisayara kurulacak. Gerekli her şey (veritabanı motoru dahil) otomatik indirilip kurulur. " +
+                ? $"{AppPaths.DisplayName} bu bilgisayarda kurulu (sürüm {_existing?.InstalledVersion}). Yeni sürüm kurulacak; verileriniz, ayarlarınız ve kullanıcılarınız korunur."
+                : $"{AppPaths.DisplayName} bu bilgisayara kurulacak. Gerekli her şey (veritabanı motoru dahil) otomatik indirilip kurulur. " +
                   "Windows bir kez yönetici onayı isteyebilir; \"Evet\"i seçmeniz yeterli.",
         };
         body.Controls.Add(intro);
@@ -184,7 +184,7 @@ internal sealed class InstallerForm : Form
 
     private void BrowseFolder()
     {
-        using var dialog = new FolderBrowserDialog { Description = "Parfüm ERP'nin kurulacağı klasörü seçin", UseDescriptionForTitle = true };
+        using var dialog = new FolderBrowserDialog { Description = "Programın kurulacağı klasörü seçin", UseDescriptionForTitle = true };
         if (dialog.ShowDialog(this) == DialogResult.OK)
         {
             var path = dialog.SelectedPath;
@@ -218,8 +218,8 @@ internal sealed class InstallerForm : Form
             _progress.Value = 100;
             _status.ForeColor = Theme.Success;
             _status.Text = options.DemoData && _existing is null
-                ? "Kurulum tamamlandı. Parfüm ERP açılıyor… Giriş ekranındaki \"Yönetici\" düğmesiyle demo hesabına girebilirsiniz."
-                : "Kurulum tamamlandı. Parfüm ERP açılıyor…";
+                ? "Kurulum tamamlandı. Program açılıyor… Giriş ekranındaki \"Yönetici\" düğmesiyle demo hesabına girebilirsiniz."
+                : "Kurulum tamamlandı. Program açılıyor…";
             _busy = false;
             if (_existing is null && !options.DemoData && firstRunPassword is not null)
             {
