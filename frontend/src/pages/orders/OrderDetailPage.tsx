@@ -465,7 +465,9 @@ function ShipmentsCard({ order, today, canShip, onShip }: { order: WholesaleOrde
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium tabular">
                       {s.saleNo}
-                      {s.invoiceNo && <span className="ml-2 text-xs font-normal text-muted-foreground">Fatura {s.invoiceNo}</span>}
+                      {s.invoiceNo && !s.invoiceNo.startsWith('DMO') && (
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">Fatura {s.invoiceNo}</span>
+                      )}
                     </span>
                     <span className="block text-xs text-muted-foreground tabular">
                       {formatDateTime(s.saleDate)} · {formatNumber(s.quantity)} adet

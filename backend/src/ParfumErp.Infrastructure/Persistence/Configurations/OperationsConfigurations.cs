@@ -324,6 +324,44 @@ internal sealed class SalePaymentConfiguration : IEntityTypeConfiguration<SalePa
     }
 }
 
+internal sealed class CardPaymentTransactionConfiguration : IEntityTypeConfiguration<CardPaymentTransaction>
+{
+    public void Configure(EntityTypeBuilder<CardPaymentTransaction> b)
+    {
+        b.Property(x => x.Amount).HasPrecision(18, 2);
+        b.Property(x => x.Provider).HasMaxLength(100).IsRequired();
+        b.Property(x => x.AuthCode).HasMaxLength(100);
+        b.Property(x => x.ProviderTransactionId).HasMaxLength(100);
+        b.Property(x => x.Message).HasMaxLength(500);
+        b.Property(x => x.ClientRequestId).HasMaxLength(64);
+        b.Property(x => x.RefundReference).HasMaxLength(100);
+        b.HasOne(x => x.Sale).WithMany().HasForeignKey(x => x.SaleId);
+        b.HasIndex(x => x.SaleId);
+        b.HasIndex(x => x.Status);
+        b.HasIndex(x => x.ClientRequestId).IsUnique().HasFilter("[ClientRequestId] IS NOT NULL");
+    }
+}
+
+internal sealed class EDocumentConfiguration : IEntityTypeConfiguration<EDocument>
+{
+    public void Configure(EntityTypeBuilder<EDocument> b)
+    {
+        b.Property(x => x.Provider).HasMaxLength(100).IsRequired();
+        b.Property(x => x.ProviderDocumentId).HasMaxLength(100);
+        b.Property(x => x.DocumentNo).HasMaxLength(60);
+        b.Property(x => x.ReceiverName).HasMaxLength(300).IsRequired();
+        b.Property(x => x.ReceiverTaxNumber).HasMaxLength(20);
+        b.Property(x => x.GrandTotal).HasPrecision(18, 2);
+        b.Property(x => x.LastError).HasMaxLength(1000);
+        b.Property(x => x.CancelReason).HasMaxLength(300);
+        b.HasOne(x => x.Sale).WithMany().HasForeignKey(x => x.SaleId);
+        b.HasIndex(x => x.Ettn).IsUnique();
+        b.HasIndex(x => x.Status);
+        // Bir satışta en fazla bir etkin (iptal edilmemiş) e-belge.
+        b.HasIndex(x => x.SaleId).IsUnique().HasFilter("[Status] <> 'Cancelled'");
+    }
+}
+
 internal sealed class WholesaleOrderConfiguration : IEntityTypeConfiguration<WholesaleOrder>
 {
     public void Configure(EntityTypeBuilder<WholesaleOrder> b)

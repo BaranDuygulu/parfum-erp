@@ -683,7 +683,7 @@ public sealed class DemoDataSeeder(
         }
         else if (roll < 0.62)
         {
-            paymentInputs = [new(PaymentMethod.Card, total)];
+            paymentInputs = [new(PaymentMethod.Card, total, CardConfirmed: true)];
             mainMethod = PaymentMethod.Card;
         }
         else if (roll < 0.94)
@@ -695,7 +695,7 @@ public sealed class DemoDataSeeder(
         else if (roll < 0.97)
         {
             var cashPart = Math.Round(total / 3, 0);
-            paymentInputs = [new(PaymentMethod.Cash, cashPart), new(PaymentMethod.Card, total - cashPart)];
+            paymentInputs = [new(PaymentMethod.Cash, cashPart), new(PaymentMethod.Card, total - cashPart, CardConfirmed: true)];
             mainMethod = PaymentMethod.Card;
         }
         else

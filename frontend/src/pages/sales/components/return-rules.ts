@@ -25,3 +25,8 @@ export function canReturnSale(sale: Pick<SaleDetail, 'status' | 'items'>): boole
 export function canCancelSale(sale: SaleDetail): boolean {
   return sale.channel === 'Retail' && sale.status === 'Completed' && sale.returnedAmount === 0 && sale.allocations.length === 0
 }
+
+/** 2.0 öncesi demo e-Arşiv numaraları (DMO…) resmî fatura değildir; ekranda böyle işaretlenir (veri değiştirilmez). */
+export function isDemoInvoiceNo(invoiceNo: string | null | undefined) {
+  return !!invoiceNo && invoiceNo.startsWith('DMO')
+}

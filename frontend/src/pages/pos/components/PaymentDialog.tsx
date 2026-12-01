@@ -1,15 +1,18 @@
 import { AlertTriangle, Banknote, CreditCard, Landmark, Loader2, NotebookPen, Plus, SplitSquareHorizontal, Trash2 } from 'lucide-react'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type ComponentType } from 'react'
 import { Field, NumberInput, SelectField } from '@/components/forms/fields'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { ApiError, errorMessage } from '@/lib/api'
 import { formatMoney, formatNumber } from '@/lib/format'
 import { paymentMethodLabels } from '@/lib/labels'
 import { cn } from '@/lib/utils'
-import type { PaymentMethod, PosPaymentInput } from '@/types'
+import { cardPaymentsApi } from '@/services'
+import type { CardTransaction, PaymentMethod, PosPaymentInput } from '@/types'
 import { cashSuggestions, round2 } from '../pos-math'
 import type { CartCustomer } from '../use-pos-cart'
 
@@ -55,6 +58,8 @@ export function PaymentDialog(props: Props) {
   )
 }
 
+const cardNotConfirmed = 'Kart çekiminin banka POS cihazında onaylandığını işaretleyin.'
+
 function PaymentForm({ onOpenChange, total, customer, defaultMethod, pending, error, onSubmit, onPickCustomer }: Props) {
   const initialMode: Mode = (['Cash', 'Card', 'BankTransfer'] as string[]).includes(defaultMethod ?? '') ? (defaultMethod as Mode) : 'Cash'
   const [mode, setMode] = useState<Mode>(initialMode)
@@ -63,6 +68,17 @@ function PaymentForm({ onOpenChange, total, customer, defaultMethod, pending, er
   const [rows, setRows] = useState<PosPaymentInput[]>([])
   const [splitMethod, setSplitMethod] = useState<PaymentMethod>('Card')
   const [splitAmount, setSplitAmount] = useState<number | null>(null)
+  // Kart: cihaz programa bağlı değilse kasiyer onayı işaretler; bağlı terminal varsa onaylı işlem kullanılır.
+  const [cardConfirmed, setCardConfirmed] = useState(false)
+  const [cardTxn, setCardTxn] = useState<CardTransaction | null>(null)
+  const terminal = useQuery({ queryKey: ['card-terminal'], queryFn: cardPaymentsApi.terminal, staleTime: 5 * 60_000 })
+  const terminalReady = terminal.data?.isConfigured === true
+  const [chargeRequestId] = useState(() => crypto.randomUUID())
+  const charge = useMutation({
+    mutationFn: () => cardPaymentsApi.charge(total, chargeRequestId),
+    onSuccess: (t) => setCardTxn(t),
+  })
+  const cardApproved = cardTxn?.status === 'Approved' && cardTxn.amount === round2(total)
 
   const splitPaid = round2(rows.reduce((s, r) => s + r.amount, 0))
   const splitRemaining = round2(Math.max(0, total - splitPaid))
@@ -78,13 +94,18 @@ function PaymentForm({ onOpenChange, total, customer, defaultMethod, pending, er
       payments = [{ method: 'Cash', amount: received }]
       if (received < total) problem = `Eksik: ${formatMoney(total - received)}`
       change = round2(Math.max(0, received - total))
-    } else if (mode === 'Card' || mode === 'BankTransfer') {
+    } else if (mode === 'Card') {
+      payments = cardApproved
+        ? [{ method: 'Card', amount: total, reference: cardTxn?.authCode ?? ref, cardTransactionId: cardTxn?.id }]
+        : [{ method: 'Card', amount: total, reference: ref, cardConfirmed }]
+      if (!cardApproved && !cardConfirmed) problem = cardNotConfirmed
+    } else if (mode === 'BankTransfer') {
       payments = [{ method: mode, amount: total, reference: ref }]
     } else if (mode === 'OnAccount') {
       payments = [{ method: 'OnAccount', amount: total }]
       if (!customer) problem = 'Açık hesap satış için müşteri seçilmelidir.'
     } else {
-      payments = rows
+      payments = rows.map((r) => (r.method === 'Card' ? { ...r, cardConfirmed } : r))
       const cash = rows.filter((r) => r.method === 'Cash').reduce((s, r) => s + r.amount, 0)
       const nonCash = round2(splitPaid - cash)
       change = round2(Math.max(0, splitPaid - total))
@@ -93,9 +114,10 @@ function PaymentForm({ onOpenChange, total, customer, defaultMethod, pending, er
       else if (nonCash > total) problem = 'Kart, havale ve açık hesap toplamı satış tutarını aşamaz.'
       else if (change > cash) problem = 'Para üstü yalnızca nakitten verilebilir.'
       if (!problem && rows.some((r) => r.method === 'OnAccount') && !customer) problem = 'Açık hesap için müşteri seçilmelidir.'
+      if (!problem && rows.some((r) => r.method === 'Card') && !cardConfirmed) problem = cardNotConfirmed
     }
     return { payments, problem, change }
-  }, [mode, cashReceived, reference, rows, total, customer, splitPaid])
+  }, [mode, cashReceived, reference, rows, total, customer, splitPaid, cardApproved, cardConfirmed, cardTxn])
 
   const canSubmit = !evaluation.problem && !pending && total >= 0
   const submit = () => {
@@ -166,8 +188,40 @@ function PaymentForm({ onOpenChange, total, customer, defaultMethod, pending, er
             </div>
           )}
 
-          {(mode === 'Card' || mode === 'BankTransfer') && (
-            <Field label={mode === 'Card' ? 'Slip / provizyon no (isteğe bağlı)' : 'Havale referansı (isteğe bağlı)'}>
+          {mode === 'Card' && (
+            <div className="space-y-3">
+              {terminalReady && (
+                <div className="space-y-2 rounded-lg border px-4 py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-medium">{terminal.data?.name}</span>
+                    <Button type="button" size="sm" onClick={() => charge.mutate()} disabled={charge.isPending || cardApproved}>
+                      {charge.isPending && <Loader2 className="animate-spin" />}
+                      {cardApproved ? 'Onaylandı' : 'Terminalden çek'}
+                    </Button>
+                  </div>
+                  {cardTxn && (
+                    <p className={cn('text-sm', cardApproved ? 'text-success' : 'text-destructive')}>
+                      {cardTxn.statusLabel}
+                      {cardTxn.authCode ? ` · Onay no ${cardTxn.authCode}` : ''}
+                      {cardTxn.message ? ` · ${cardTxn.message}` : ''}
+                    </p>
+                  )}
+                  {charge.error != null && <p className="text-sm text-destructive">{errorMessage(charge.error)}</p>}
+                </div>
+              )}
+              {!cardApproved && (
+                <>
+                  <CardConfirmBox checked={cardConfirmed} onChange={setCardConfirmed} manualFallback={terminalReady} />
+                  <Field label="Slip / provizyon no (isteğe bağlı)">
+                    <Input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} />
+                  </Field>
+                </>
+              )}
+            </div>
+          )}
+
+          {mode === 'BankTransfer' && (
+            <Field label="Havale referansı (isteğe bağlı)">
               <Input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} autoFocus />
             </Field>
           )}
@@ -208,6 +262,9 @@ function PaymentForm({ onOpenChange, total, customer, defaultMethod, pending, er
                 </Field>
                 <Button type="button" variant="outline" onClick={addSplitRow} aria-label="Ödeme ekle"><Plus /></Button>
               </div>
+              {rows.some((r) => r.method === 'Card') && (
+                <CardConfirmBox checked={cardConfirmed} onChange={setCardConfirmed} manualFallback={false} />
+              )}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Alınan {formatMoney(splitPaid)}</span>
                 {splitRemaining > 0 ? (
@@ -251,5 +308,25 @@ function PaymentForm({ onOpenChange, total, customer, defaultMethod, pending, er
             </Button>
           </DialogFooter>
         </form>
+  )
+}
+
+/** Banka POS cihazı programa bağlı değilken: çekimin cihazda onaylandığını kasiyer işaretler (onaysız kart satışı tamamlanmaz). */
+function CardConfirmBox({ checked, onChange, manualFallback }: { checked: boolean; onChange: (v: boolean) => void; manualFallback: boolean }) {
+  return (
+    <label
+      className={cn(
+        'flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 transition-colors',
+        checked ? 'border-success/40 bg-success-soft' : 'border-warning/40 bg-warning-soft',
+      )}
+    >
+      <Checkbox className="mt-0.5" checked={checked} onCheckedChange={(v) => onChange(v === true)} autoFocus={!manualFallback} />
+      <span className="text-sm">
+        <span className="font-medium">{manualFallback ? 'Terminal yerine cihazdan elle çektim' : 'Kart çekimi banka POS cihazında onaylandı'}</span>
+        <span className="block text-xs text-muted-foreground">
+          Banka POS cihazı programa bağlı değil. Önce cihazdan çekimi yapın, slip "onaylandı" çıktıktan sonra işaretleyin.
+        </span>
+      </span>
+    </label>
   )
 }

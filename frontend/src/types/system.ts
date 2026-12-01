@@ -67,6 +67,11 @@ export interface AssistantInfo { engine: string; languageModelConfigured: boolea
 
 // ---------------- Ayarlar ----------------
 
+export interface SetupCompany {
+  companyName: string; companyLegalName: string | null; companyTaxNumber: string | null; companyTaxOffice: string | null
+  companyAddress: string | null; companyPhone: string | null; companyEmail: string | null; posReceiptFooter: string | null
+}
+export interface SetupStatus { completed: boolean; company: SetupCompany; adminMustChangePassword: boolean }
 export interface PublicSettings {
   companyName: string; companyLogoUrl: string | null; currency: string; vatRates: number[]; defaultVatRate: number; posWarehouseId: number | null
   posReceiptFooter: string | null; posDefaultPaymentMethod: string; posPrintReceipt: boolean; defaultCaseSize: number; theme: 'system' | 'light' | 'dark'

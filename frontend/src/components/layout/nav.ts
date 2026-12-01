@@ -2,7 +2,7 @@ import {
   ArrowLeftRight, BadgePercent, BarChart3, Boxes, Building2, Calculator, ClipboardList, Coins, Factory, FileClock, FlaskConical, FolderTree,
   HandCoins, History, LayoutDashboard, Layers, ListChecks, type LucideIcon, Package, PackageOpen, Receipt, ReceiptText, RotateCcw, ScanBarcode,
   ScrollText, Settings2, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Tags, TrendingUp, Truck, UserCog, Users, Wallet, Warehouse,
-  AlertTriangle, CalendarClock, Landmark, Beaker, Droplets, DatabaseBackup, Handshake, Barcode, FileUp, Printer,
+  AlertTriangle, CalendarClock, Landmark, Beaker, Droplets, DatabaseBackup, Handshake, Barcode, FileUp, Printer, CreditCard, FileText,
 } from 'lucide-react'
 import { P } from '@/lib/permissions'
 
@@ -48,6 +48,8 @@ export const navDescriptions: Record<string, string> = {
   '/finance/collections': 'Müşteri tahsilatlarını kaydedip açık bakiyelere dağıtın.',
   '/finance/payments': 'Tedarikçi ödemelerini kaydedip cari bakiyeleri güncelleyin.',
   '/finance/cash': 'Kasa ve banka hesaplarındaki gelir, gider ve virmanları izleyin.',
+  '/sales/edocuments': 'Satışlara bağlı e-Fatura / e-Arşiv taslaklarının ve gönderim durumlarının listesi.',
+  '/finance/card-payments': 'Kart çekimlerini ve banka POS cihazından yapılması gereken kart iadelerini takip edin.',
   '/finance/transactions': 'Cari hesaplarda oluşan satış, ödeme ve düzeltme hareketlerini inceleyin.',
   '/reports/sales-summary': 'Seçilen dönemin satışlarını kanal ve tarih bazında özetleyin.',
   '/reports/profit': 'Satışların maliyet sonrası kârını ve ürün kârlılığını raporlayın.',
@@ -91,6 +93,7 @@ export const navSections: NavSection[] = [
     items: [
       { label: 'Perakende Satışlar', to: '/sales/retail', icon: Receipt, permissions: [P.SalesView], keywords: 'fiş' },
       { label: 'Toptan Satışlar', to: '/sales/wholesale', icon: ReceiptText, permissions: [P.SalesView], keywords: 'sevkiyat fatura' },
+      { label: 'e-Fatura / e-Arşiv', to: '/sales/edocuments', icon: FileText, permissions: [P.SalesView], keywords: 'efatura earşiv ettn gib' },
       { label: 'Toptan Siparişler', to: '/orders', icon: ClipboardList, permissions: [P.WholesaleView], keywords: 'sipariş' },
       { label: 'İadeler', to: '/returns', icon: RotateCcw, permissions: [P.ReturnsManage, P.SalesView] },
     ],
@@ -155,6 +158,7 @@ export const navSections: NavSection[] = [
     icon: Wallet,
     items: [
       { label: 'Kasa ve Banka', to: '/finance/cash', icon: Wallet, permissions: [P.CashView], keywords: 'banka gider' },
+      { label: 'Kart İşlemleri', to: '/finance/card-payments', icon: CreditCard, permissions: [P.SalesView], keywords: 'pos slip provizyon iade' },
       { label: 'Tahsilatlar', to: '/finance/collections', icon: HandCoins, permissions: [P.AccountsView, P.PaymentsManage] },
       { label: 'Ödemeler', to: '/finance/payments', icon: Coins, permissions: [P.AccountsView, P.PaymentsManage], keywords: 'tedarikçi ödeme' },
     ],

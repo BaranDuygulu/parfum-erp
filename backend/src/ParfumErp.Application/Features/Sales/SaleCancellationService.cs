@@ -33,7 +33,8 @@ public sealed class SaleCancellationService(
     AccountLedger accounts,
     CashLedger cash,
     IAuditTrail audit,
-    SalesService sales)
+    SalesService sales,
+    CardPaymentService cards)
 {
     public const string SourceType = "SaleCancellation";
 
@@ -101,6 +102,9 @@ public sealed class SaleCancellationService(
                         $"Satış iptali ödeme iadesi {sale.SaleNo}", sale.SaleNo, SourceType, sale.Id));
                 }
             }
+
+            // 4) Kart: bağlı kart işlemleri "iade bekliyor" olur (iade banka POS cihazından yapılıp Kart İşlemleri ekranında işaretlenir).
+            await cards.OnSaleCancelledAsync(sale.Id, token);
 
             sale.Status = SaleStatus.Cancelled;
             sale.Notes = string.IsNullOrWhiteSpace(sale.Notes) ? $"İptal: {reason}" : $"{sale.Notes}\nİptal: {reason}";

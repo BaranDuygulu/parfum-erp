@@ -29,7 +29,6 @@ public sealed class WholesaleOrderService(
     ReceivableAllocator allocator,
     PaymentService payments,
     IDocumentNumberService numbers,
-    IInvoiceProvider invoices,
     IShippingProvider shipping,
     IAuditTrail audit)
 {
@@ -375,15 +374,8 @@ public sealed class WholesaleOrderService(
         accounts.Post(account, new LedgerPosting(AccountTransactionType.Sale, sale.GrandTotal, 0,
             $"Toptan satış {sale.SaleNo} ({order.OrderNo})", sale.SaleNo, nameof(Sale), sale.Id, sale.DueDate));
 
-        // Demo e-fatura
-        var invoice = await invoices.IssueAsync(new InvoiceRequest(sale.SaleNo, order.Customer.DisplayName, order.Customer.TaxNumber,
-            order.Customer.TaxOffice, sale.SaleDate, sale.NetTotal, sale.VatTotal, sale.GrandTotal,
-            sale.Items.Select(i => new InvoiceLine($"{order.Items.First(o => o.Id == i.WholesaleOrderItemId).ProductVariant.Product.Name}",
-                i.Quantity, i.UnitPrice, i.VatRate, i.LineTotal)).ToList()), ct);
-        if (invoice.Success)
-        {
-            sale.InvoiceNo = invoice.InvoiceNo;
-        }
+        // e-Fatura / e-Arşiv: sevkiyatta otomatik kesilmez. Satış detayındaki "e-Belge" bölümünden taslak hazırlanır ve entegratör
+        // yapılandırıldığında gönderilir. Program kendi başına fatura numarası üretmez.
 
         // Demo kargo
         order.ShippingCompany = string.IsNullOrWhiteSpace(input.ShippingCompany) ? order.ShippingCompany : input.ShippingCompany.Trim();

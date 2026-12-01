@@ -38,6 +38,8 @@ public static class Permissions
     public const string PaymentsManage = "payments.manage";
     public const string CashView = "cash.view";
     public const string CashManage = "cash.manage";
+    /// <summary>e-Fatura / e-Arşiv taslağı hazırlama, gönderme ve iptal.</summary>
+    public const string EDocumentsManage = "edocuments.manage";
 
     public const string SuppliersView = "suppliers.view";
     public const string SuppliersManage = "suppliers.manage";
@@ -85,6 +87,7 @@ public static class Permissions
         new(PaymentsManage, "Finans", "Tahsilat ve ödeme kaydetme"),
         new(CashView, "Finans", "Kasa ve banka hesaplarını görüntüleme"),
         new(CashManage, "Finans", "Kasa gelir / gider fişi"),
+        new(EDocumentsManage, "Finans", "e-Fatura / e-Arşiv hazırlama ve gönderme"),
         new(SuppliersView, "Tedarik", "Tedarikçileri görüntüleme"),
         new(SuppliersManage, "Tedarik", "Tedarikçi ekleme / düzenleme"),
         new(PurchasingView, "Tedarik", "Satın almaları görüntüleme"),
@@ -147,7 +150,7 @@ public static class SystemRoles
             Permissions.DashboardView, Permissions.ProductsView, Permissions.MaterialsView, Permissions.StockView,
             Permissions.SalesView, Permissions.SalesCancel, Permissions.WholesaleView, Permissions.WholesaleManage, Permissions.ReturnsManage,
             Permissions.CustomersView, Permissions.CustomersManage, Permissions.AccountsView, Permissions.PaymentsManage,
-            Permissions.CashView, Permissions.CashManage, Permissions.SuppliersView, Permissions.SuppliersManage,
+            Permissions.CashView, Permissions.CashManage, Permissions.EDocumentsManage, Permissions.SuppliersView, Permissions.SuppliersManage,
             Permissions.PurchasingView, Permissions.PricingManage, Permissions.PriceOverride, Permissions.CostsView,
             Permissions.ReportsView, Permissions.ReportsFinancial, Permissions.AuditView, Permissions.AssistantUse, Permissions.IntermediariesManage,
         ]),

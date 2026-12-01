@@ -166,6 +166,30 @@ export const salesApi = {
   cancel: (id: number, reason: string) => api.post<T.SaleDetail>(`/sales/${id}/cancel`, { reason }),
 }
 
+export const setupApi = {
+  status: () => api.get<T.SetupStatus>('/setup'),
+  saveCompany: (input: T.SetupCompany) => api.put<T.SetupStatus>('/setup/company', input),
+  complete: () => api.post<T.SetupStatus>('/setup/complete'),
+}
+
+export const eDocumentsApi = {
+  provider: () => api.get<T.EDocumentProviderStatus>('/edocuments/provider'),
+  list: (status?: string) => api.get<T.EDocument[]>('/edocuments', { status }),
+  forSale: (saleId: number) => api.get<T.SaleEDocument>(`/edocuments/sale/${saleId}`),
+  prepare: (saleId: number, documentType?: 'EInvoice' | 'EArchive') => api.post<T.EDocument>(`/edocuments/sale/${saleId}`, { documentType }),
+  send: (id: number) => api.post<T.EDocument>(`/edocuments/${id}/send`),
+  refresh: (id: number) => api.post<T.EDocument>(`/edocuments/${id}/refresh`),
+  cancel: (id: number, reason: string) => api.post<T.EDocument>(`/edocuments/${id}/cancel`, { reason }),
+}
+
+export const cardPaymentsApi = {
+  terminal: () => api.get<T.CardTerminalStatus>('/card-payments/terminal'),
+  charge: (amount: number, clientRequestId: string, installments = 1) =>
+    api.post<T.CardTransaction>('/card-payments/charge', { amount, installments, clientRequestId }),
+  list: (query: { status?: string; from?: string; to?: string }) => api.get<T.CardTransaction[]>('/card-payments', query),
+  markRefunded: (id: number, reference: string) => api.post<T.CardTransaction>(`/card-payments/${id}/refunded`, { reference }),
+}
+
 export const returnsApi = {
   list: (query: T.ReturnQuery) => api.get<T.PagedResult<T.ReturnListItem>>('/returns', q(query)),
   get: (id: number) => api.get<T.ReturnDetail>(`/returns/${id}`),

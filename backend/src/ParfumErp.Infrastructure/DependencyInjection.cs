@@ -55,11 +55,13 @@ public static class DependencyInjection
         services.AddScoped<IAuditTrail, AuditTrail>();
         services.AddSingleton<IFileStorage>(_ => new LocalFileStorage(uploadsRoot));
 
-        // Entegrasyonlar: şimdilik yalnızca demo (sandbox) sağlayıcılar.
-        services.AddScoped<IInvoiceProvider, DemoInvoiceProvider>();
+        // Entegrasyonlar. e-Fatura entegratörü seçilmedi → belge göndermeyen varsayılan (yalnız taslak hazırlanır).
+        services.AddScoped<IEDocumentProvider, NotConfiguredEDocumentProvider>();
+        // e-posta ve kargo: demo (sandbox) sağlayıcılar.
         services.AddScoped<IEmailProvider, DemoEmailProvider>();
         services.AddScoped<IShippingProvider, DemoShippingProvider>();
-        services.AddScoped<IPaymentProvider, DemoPaymentProvider>();
+        // Kart POS: cihaz/banka seçilmedi → çekim yapmayan varsayılan; kasada manuel onay modu kullanılır.
+        services.AddScoped<ICardPaymentTerminal, NotConfiguredCardTerminal>();
 
         services.AddSingleton<IReportExporter, ReportExporter>();
         services.AddSingleton<ITabularFileReader, TabularFileReader>();

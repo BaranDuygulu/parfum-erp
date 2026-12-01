@@ -9,6 +9,7 @@ import LoginPage from '@/pages/auth/LoginPage'
 const DashboardPage = lazy(() => import('@/pages/dashboard/DashboardPage'))
 const PosPage = lazy(() => import('@/pages/pos/PosPage'))
 const SalesListPage = lazy(() => import('@/pages/sales/SalesListPage'))
+const EDocumentsPage = lazy(() => import('@/pages/sales/EDocumentsPage'))
 const SaleDetailPage = lazy(() => import('@/pages/sales/SaleDetailPage'))
 const ReturnsPage = lazy(() => import('@/pages/sales/ReturnsPage'))
 const OrdersPage = lazy(() => import('@/pages/orders/OrdersPage'))
@@ -43,6 +44,7 @@ const ReceiptsPage = lazy(() => import('@/pages/purchasing/ReceiptsPage'))
 const CollectionsPage = lazy(() => import('@/pages/finance/CollectionsPage'))
 const PaymentsPage = lazy(() => import('@/pages/finance/PaymentsPage'))
 const CashPage = lazy(() => import('@/pages/finance/CashPage'))
+const CardTransactionsPage = lazy(() => import('@/pages/finance/CardTransactionsPage'))
 const AccountTransactionsPage = lazy(() => import('@/pages/finance/AccountTransactionsPage'))
 const ReportsIndexPage = lazy(() => import('@/pages/reports/ReportsIndexPage'))
 const ReportPage = lazy(() => import('@/pages/reports/ReportPage'))
@@ -103,6 +105,7 @@ export const router = createBrowserRouter([
       { path: 'pos', element: guard([P.PosUse], <PosPage />) },
       { path: 'sales/retail', element: guard([P.SalesView], <SalesListPage channel="Retail" />) },
       { path: 'sales/wholesale', element: guard([P.SalesView], <SalesListPage channel="Wholesale" />) },
+      { path: 'sales/edocuments', element: guard([P.SalesView], <EDocumentsPage />) },
       { path: 'sales/:id', element: guard([P.SalesView, P.PosUse], <SaleDetailPage />) },
       { path: 'returns', element: guard([P.ReturnsManage, P.SalesView], <ReturnsPage />) },
       { path: 'orders', element: guard([P.WholesaleView], <OrdersPage />) },
@@ -154,6 +157,7 @@ export const router = createBrowserRouter([
       { path: 'finance/collections', element: guard([P.AccountsView, P.PaymentsManage], <CollectionsPage />) },
       { path: 'finance/payments', element: guard([P.AccountsView, P.PaymentsManage], <PaymentsPage />) },
       { path: 'finance/cash', element: guard([P.CashView], <CashPage />) },
+      { path: 'finance/card-payments', element: guard([P.SalesView], <CardTransactionsPage />) },
       { path: 'finance/transactions', element: guard([P.AccountsView], <AccountTransactionsPage />) },
 
       { path: 'reports', element: guard([P.ReportsView, P.ReportsFinancial], <ReportsIndexPage />) },

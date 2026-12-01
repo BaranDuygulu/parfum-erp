@@ -26,6 +26,7 @@ export const P = {
   PaymentsManage: 'payments.manage',
   CashView: 'cash.view',
   CashManage: 'cash.manage',
+  EDocumentsManage: 'edocuments.manage',
   SuppliersView: 'suppliers.view',
   SuppliersManage: 'suppliers.manage',
   PurchasingView: 'purchasing.view',

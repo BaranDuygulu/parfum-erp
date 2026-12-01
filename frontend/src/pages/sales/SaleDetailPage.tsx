@@ -18,9 +18,10 @@ import { cn } from '@/lib/utils'
 import { keys, salesApi } from '@/services'
 import type { SaleDetail, SaleItem } from '@/types'
 import { CancelSaleDialog } from './components/CancelSaleDialog'
+import { EDocumentCard } from './components/EDocumentCard'
 import { ReturnDialog } from './components/ReturnDialog'
 import { refundMethodLabel, todayIso } from './components/list-params'
-import { canCancelSale, canReturnSale, returnableQuantity } from './components/return-rules'
+import { canCancelSale, canReturnSale, isDemoInvoiceNo, returnableQuantity } from './components/return-rules'
 
 export default function SaleDetailPage() {
   const { id } = useParams()
@@ -143,12 +144,23 @@ function SaleView({ sale }: { sale: SaleDetail }) {
                     </Link>
                   ),
                 },
-                { label: 'Fatura no', hidden: !sale.invoiceNo, value: <span className="tabular">{sale.invoiceNo}</span> },
+                {
+                  label: 'Fatura no',
+                  hidden: !sale.invoiceNo,
+                  value: isDemoInvoiceNo(sale.invoiceNo) ? (
+                    <span className="tabular text-muted-foreground line-through" title="Eski sürümün demo numarası; resmî fatura değildir.">
+                      {sale.invoiceNo}
+                    </span>
+                  ) : (
+                    <span className="tabular">{sale.invoiceNo}</span>
+                  ),
+                },
                 { label: 'Fiyatlar', value: sale.pricesIncludeVat ? 'KDV dahil' : 'KDV hariç' },
                 { label: 'Not', hidden: !sale.notes, value: <span className="font-normal whitespace-pre-line">{sale.notes}</span> },
               ]}
             />
           </SectionCard>
+          <EDocumentCard saleId={sale.id} />
           {showCost && <ProfitCard sale={sale} />}
         </div>
       </div>

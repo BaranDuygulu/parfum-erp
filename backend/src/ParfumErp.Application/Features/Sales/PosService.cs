@@ -29,6 +29,7 @@ public sealed class PosService(
     SettingsReader settings,
     IDocumentNumberService numbers,
     SalesService sales,
+    CardPaymentService cards,
     IAuditTrail audit)
 {
     /// <summary>Sepetteki ürünlerin, seçili müşteriye göre uygulanacak perakende fiyatları (satışta aynı kural kullanılır).</summary>
@@ -167,6 +168,9 @@ public sealed class PosService(
 
                 sale.DueDate = clock.Today.AddDays(customer.PaymentTermDays);
             }
+
+            // Kart: onaylı terminal işlemi ya da kasiyerin "cihazda onaylandı" işareti olmadan satış tamamlanmaz.
+            await cards.AttachToSaleAsync(sale, input.Payments, token);
 
             var cashNet = cashTendered - changeAmount;
             foreach (var (method, amount, reference) in input.Payments

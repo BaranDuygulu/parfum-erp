@@ -5,7 +5,28 @@ import type {
 // ---------------- POS ----------------
 
 export interface PosLineInput { productVariantId: number; quantity: number; unitPrice?: number | null; discountPercent: number; isGift?: boolean }
-export interface PosPaymentInput { method: PaymentMethod; amount: number; reference?: string | null }
+/** Kart: manuel modda `cardConfirmed` (cihazda onaylandı), terminal modunda `cardTransactionId` (onaylı terminal işlemi) gerekir. */
+export interface PosPaymentInput {
+  method: PaymentMethod; amount: number; reference?: string | null; cardConfirmed?: boolean; cardTransactionId?: number | null
+}
+export type EDocumentStatus = 'Draft' | 'Sent' | 'Accepted' | 'Rejected' | 'Failed' | 'Cancelled'
+export interface EDocument {
+  id: number; saleId: number; saleNo: string; documentType: 'EInvoice' | 'EArchive'; status: EDocumentStatus; statusLabel: string
+  ettn: string; provider: string; providerDocumentId: string | null; documentNo: string | null; receiverName: string
+  receiverTaxNumber: string | null; grandTotal: number; attempts: number; createdAt: string; lastAttemptAt: string | null
+  sentAt: string | null; acceptedAt: string | null; lastError: string | null; cancelReason: string | null
+}
+export interface EDocumentProviderStatus { name: string; isConfigured: boolean; description: string }
+export interface SaleEDocument {
+  provider: EDocumentProviderStatus; document: EDocument | null; suggestedType: 'EInvoice' | 'EArchive'; missingInfo: string[]; canPrepare: boolean
+}
+export interface CardTerminalStatus { name: string; isConfigured: boolean; mode: 'Manual' | 'Terminal'; description: string }
+export type CardPaymentStatus = 'Pending' | 'Approved' | 'Declined' | 'Failed' | 'ManuallyConfirmed' | 'RefundPending' | 'Refunded'
+export interface CardTransaction {
+  id: number; createdAt: string; mode: 'Manual' | 'Terminal'; status: CardPaymentStatus; statusLabel: string; amount: number
+  installments: number; provider: string; authCode: string | null; providerTransactionId: string | null; message: string | null
+  saleId: number | null; saleNo: string | null; refundReference: string | null; refundedAt: string | null
+}
 export interface PosSaleInput {
   warehouseId?: number | null; customerId?: number | null; lines: PosLineInput[]; payments: PosPaymentInput[]
   cartDiscountAmount?: number; cartDiscountPercent?: number; notes?: string | null; clientRequestId?: string | null

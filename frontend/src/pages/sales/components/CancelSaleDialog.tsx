@@ -56,7 +56,7 @@ export function CancelSaleDialog({ sale, open, onOpenChange }: { sale: SaleDetai
               <AlertTriangle />
               <AlertDescription>
                 Kartla alınan {formatMoney(cardAmount)} program tarafından karta iade edilmez. Kart iadesini/iptalini POS cihazından ayrıca
-                yapın; program yalnızca kaydı düzeltir.
+                yapın; işlem Kart İşlemleri ekranında “iade bekliyor” olarak görünür, iade slip numarasıyla orada kapatın.
               </AlertDescription>
             </Alert>
           )}

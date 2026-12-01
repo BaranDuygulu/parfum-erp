@@ -6,7 +6,14 @@ namespace ParfumErp.Application.Features.Sales;
 
 public sealed record PosLineInput(int ProductVariantId, decimal Quantity, decimal? UnitPrice, decimal DiscountPercent, bool IsGift = false);
 
-public sealed record PosPaymentInput(PaymentMethod Method, decimal Amount, string? Reference = null);
+/// <param name="CardConfirmed">Kart (manuel mod): kasiyer çekimin banka POS cihazında onaylandığını işaretledi.</param>
+/// <param name="CardTransactionId">Kart (terminal modu): bağlı terminalden onay almış işlem.</param>
+public sealed record PosPaymentInput(
+    PaymentMethod Method,
+    decimal Amount,
+    string? Reference = null,
+    bool CardConfirmed = false,
+    int? CardTransactionId = null);
 
 public sealed record PosSaleInput(
     int? WarehouseId,

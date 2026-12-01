@@ -189,6 +189,20 @@ public sealed class ReturnService(
                 ret.CashAccountId = cashAccountId;
                 await cash.PostAsync(cashAccountId, -ret.GrandTotal, CashTransactionCategory.Refund,
                     $"İade {ret.ReturnNo} ({sale.SaleNo})", ret.ReturnNo, nameof(Return), ret.Id, token);
+
+                // Karta iade: program kartı geri ödeyemez; banka POS cihazından yapılacak iade "iade bekliyor" olarak izlenir.
+                if (input.RefundMethod == PaymentMethod.Card && ret.GrandTotal > 0)
+                {
+                    db.CardPaymentTransactions.Add(new CardPaymentTransaction
+                    {
+                        Mode = CardPaymentMode.Manual,
+                        Status = CardPaymentStatus.RefundPending,
+                        Amount = ret.GrandTotal,
+                        Provider = "Banka POS cihazı",
+                        SaleId = sale.Id,
+                        Message = $"İade {ret.ReturnNo}: kart iadesi banka POS cihazından yapılmalı.",
+                    });
+                }
             }
 
             audit.Record($"{ret.ReturnNo} iadesi alındı: {sale.SaleNo}, {Labels.Money(ret.GrandTotal)} ({Labels.PaymentMethod(input.RefundMethod)}).",

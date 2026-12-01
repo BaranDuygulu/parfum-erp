@@ -63,6 +63,8 @@ public interface IAppDbContext
     DbSet<SaleItem> SaleItems { get; }
     DbSet<SaleItemLot> SaleItemLots { get; }
     DbSet<SalePayment> SalePayments { get; }
+    DbSet<CardPaymentTransaction> CardPaymentTransactions { get; }
+    DbSet<EDocument> EDocuments { get; }
     DbSet<WholesaleOrder> WholesaleOrders { get; }
     DbSet<WholesaleOrderItem> WholesaleOrderItems { get; }
     DbSet<Return> Returns { get; }

@@ -25,25 +25,26 @@ internal static class IntegrationLogWriter
         });
 }
 
-public sealed class DemoInvoiceProvider(
-    AppDbContext db,
-    TimeProvider time,
-    IDocumentNumberService numbers,
-    ILogger<DemoInvoiceProvider> logger) : IInvoiceProvider
+/// <summary>
+/// Varsayılan e-belge sağlayıcısı: hiçbir entegratöre bağlı değildir, belge göndermez ve asla "kabul edildi" döndürmez.
+/// Program bu durumda yalnız taslak (ETTN + içerik) hazırlar; resmî fatura kesilmez.
+/// </summary>
+public sealed class NotConfiguredEDocumentProvider : IEDocumentProvider
 {
-    public string Name => "Demo e-Arşiv";
+    public const string ProviderName = "e-Fatura entegratörü (yapılandırılmadı)";
 
-    public async Task<InvoiceResult> IssueAsync(InvoiceRequest request, CancellationToken cancellationToken = default)
-    {
-        // GİB formatına benzeyen ama geçersiz (DMO önekli) numara: gerçek faturayla karışmaz.
-        var year = time.GetUtcNow().Year;
-        var seq = await numbers.NextRawAsync($"DMO-{year}", cancellationToken);
-        var invoiceNo = $"DMO{year}{seq:D9}";
-        IntegrationLogWriter.Write(db, time, Name, "IssueInvoice", request.DocumentNo, true,
-            $"Demo fatura taslağı: {invoiceNo} — {request.CustomerName}, {request.GrandTotal:N2} TL (GİB'e gönderilmedi)");
-        logger.LogInformation("Demo fatura oluşturuldu {InvoiceNo} ({DocumentNo})", invoiceNo, request.DocumentNo);
-        return new InvoiceResult(true, invoiceNo, "Sandbox: fatura GİB'e gönderilmedi.", true);
-    }
+    public string Name => ProviderName;
+
+    public bool IsConfigured => false;
+
+    public Task<EDocumentResult> SendAsync(EDocumentPayload payload, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new EDocumentResult(EDocumentOutcome.Failed, null, null, "e-Fatura / e-Arşiv entegratörü yapılandırılmadı; belge gönderilmedi."));
+
+    public Task<EDocumentResult> QueryStatusAsync(Guid ettn, string? providerDocumentId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new EDocumentResult(EDocumentOutcome.Failed, providerDocumentId, null, "Entegratör yapılandırılmadı."));
+
+    public Task<bool?> IsEInvoiceTaxpayerAsync(string taxNumber, CancellationToken cancellationToken = default) =>
+        Task.FromResult<bool?>(null);
 }
 
 public sealed class DemoEmailProvider(AppDbContext db, TimeProvider time, ILogger<DemoEmailProvider> logger) : IEmailProvider
@@ -73,15 +74,23 @@ public sealed class DemoShippingProvider(AppDbContext db, TimeProvider time, IDo
     }
 }
 
-public sealed class DemoPaymentProvider(AppDbContext db, TimeProvider time) : IPaymentProvider
+/// <summary>
+/// Varsayılan kart terminali: hiçbir cihaza bağlı değildir ve asla "başarılı" döndürmez. Kasada kart ödemeleri
+/// manuel onay moduyla (banka POS cihazında çekim + programda onay işareti) alınır.
+/// </summary>
+public sealed class NotConfiguredCardTerminal : ICardPaymentTerminal
 {
-    public string Name => "Demo sanal POS";
+    public const string ProviderName = "Banka POS cihazı (programa bağlı değil)";
 
-    public Task<PaymentChargeResult> ChargeAsync(PaymentChargeRequest request, CancellationToken cancellationToken = default)
-    {
-        var id = $"SBX-{Guid.NewGuid():N}"[..16];
-        IntegrationLogWriter.Write(db, time, Name, "Charge", request.Reference, true,
-            $"Sandbox çekim: {request.Amount:N2} TL — kart çekilmedi");
-        return Task.FromResult(new PaymentChargeResult(true, id, "Sandbox: para çekilmedi.", true));
-    }
+    public string Name => ProviderName;
+
+    public bool IsConfigured => false;
+
+    public Task<CardChargeResult> ChargeAsync(CardChargeRequest request, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new CardChargeResult(CardChargeOutcome.Failed, null, null,
+            "Programa bağlı bir POS terminali yapılandırılmadı. Çekimi banka POS cihazından yapıp manuel onay kullanın."));
+
+    public Task<CardChargeResult> RefundAsync(string transactionId, decimal amount, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new CardChargeResult(CardChargeOutcome.Failed, null, null,
+            "Programa bağlı bir POS terminali yok. İadeyi banka POS cihazından yapın."));
 }

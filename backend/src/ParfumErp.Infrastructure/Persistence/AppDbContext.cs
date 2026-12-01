@@ -62,6 +62,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<SaleItem> SaleItems => Set<SaleItem>();
     public DbSet<SaleItemLot> SaleItemLots => Set<SaleItemLot>();
     public DbSet<SalePayment> SalePayments => Set<SalePayment>();
+    public DbSet<CardPaymentTransaction> CardPaymentTransactions => Set<CardPaymentTransaction>();
+    public DbSet<EDocument> EDocuments => Set<EDocument>();
     public DbSet<WholesaleOrder> WholesaleOrders => Set<WholesaleOrder>();
     public DbSet<WholesaleOrderItem> WholesaleOrderItems => Set<WholesaleOrderItem>();
     public DbSet<Return> Returns => Set<Return>();
