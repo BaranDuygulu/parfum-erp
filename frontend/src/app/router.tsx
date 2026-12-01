@@ -69,11 +69,23 @@ const PortalCustomersPage = lazy(() => import('@/pages/portal/PortalCustomersPag
 const PortalReportPage = lazy(() => import('@/pages/portal/PortalReportPage'))
 const ProfilePage = lazy(() => import('@/pages/auth/ProfilePage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
+const SetupWizardPage = lazy(() => import('@/pages/setup/SetupWizardPage'))
 
 const guard = (permissions: string[], element: ReactNode) => <RequirePermission permissions={permissions}>{element}</RequirePermission>
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // İlk kurulum sihirbazı (yönetici): menüsüz tam ekran.
+  {
+    path: '/setup',
+    element: (
+      <RequireAuth>
+        <RequirePermission permissions={[P.SettingsManage]}>
+          <Suspense fallback={<FullScreenLoader />}><SetupWizardPage /></Suspense>
+        </RequirePermission>
+      </RequireAuth>
+    ),
+  },
   // Aracı satıcı portalı: ana işletme menüsü olmadan, telefon yerleşiminde.
   {
     path: '/portal',

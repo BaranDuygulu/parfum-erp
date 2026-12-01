@@ -3,7 +3,7 @@ import {
   Bell, BookOpen, ChevronDown, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Monitor, Moon, Plus, Search, Sun, LayoutGrid, Star,
 } from 'lucide-react'
 import { useTheme, type Theme } from '@/lib/theme'
-import { Suspense, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { PageSkeleton } from '@/components/data/states'
 import { CommandPalette, type PaletteScope } from '@/components/layout/CommandPalette'
@@ -355,6 +355,12 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const favorites = favoritesByUser[favoriteKey] ?? []
   const [guideOpen, setGuideOpen] = useState(false)
   const [palette, setPalette] = useState<{ open: boolean; scope: PaletteScope }>({ open: false, scope: 'all' })
+  // Yeni kurulumda yönetici önce ilk kurulum sihirbazına yönlendirilir (diğer kullanıcılar etkilenmez).
+  const { data: publicSettings } = useQuery({ queryKey: [keys.publicSettings], queryFn: settingsApi.public, staleTime: 5 * 60_000 })
+  const needsSetup = publicSettings?.setupCompleted === false && can(P.SettingsManage)
+  useEffect(() => {
+    if (needsSetup) navigate('/setup', { replace: true })
+  }, [needsSetup, navigate])
 
   useHotkey('ctrl+k', () => setPalette({ open: true, scope: 'all' }))
   useHotkey('F1', () => can(P.PosUse) && navigate('/pos'))

@@ -167,7 +167,11 @@ public sealed class IntermediaryService(
         }
     }
 
-    /// <summary>Ana işletmenin dönem cirosu: doğrudan satışlar ve aracı üzerinden satışlar ayrı (kâr yalnız maliyet yetkisiyle).</summary>
+    /// <summary>
+    /// Ana işletmenin dönem cirosu: doğrudan satışlar ve aracı üzerinden satışlar ayrı (kâr yalnız maliyet yetkisiyle).
+    /// Aracı üzerinden = müşterisi aracının carisi olan satışlar (portal satışları ve aracıya yapılan diğer toptan sevkiyatlar);
+    /// "Doğrudan / aracı satış ayrımı" raporu ile aynı kural.
+    /// </summary>
     public async Task<ChannelSplitDto> ChannelSplitAsync(DateOnly? from, DateOnly? to, CancellationToken ct)
     {
         user.Require(Permissions.IntermediariesManage);
@@ -176,7 +180,8 @@ public sealed class IntermediaryService(
         var t = to ?? clock.Today;
         var (fromUtc, toUtc) = clock.RangeUtc(f, t);
         var sales = db.Sales.AsNoTracking().Where(s => s.SaleDate >= fromUtc && s.SaleDate < toUtc && s.Status != SaleStatus.Cancelled);
-        var linked = db.IntermediarySales.AsNoTracking().Select(x => x.SaleId);
+        var intermediaryCustomers = db.Intermediaries.Select(i => (int?)i.CustomerId);
+        var linked = db.Sales.Where(s => intermediaryCustomers.Contains(s.CustomerId)).Select(s => s.Id);
 
         var total = await sales.SumAsync(s => (decimal?)(s.NetTotal - s.ReturnedNetAmount), ct) ?? 0;
         var viaIntermediary = await sales.Where(s => linked.Contains(s.Id)).SumAsync(s => (decimal?)(s.NetTotal - s.ReturnedNetAmount), ct) ?? 0;

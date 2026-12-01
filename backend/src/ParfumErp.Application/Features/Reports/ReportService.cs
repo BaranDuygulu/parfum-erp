@@ -39,6 +39,12 @@ public sealed class ReportService(IAppDbContext db, ICurrentUser user, BusinessC
         new("sales-summary", "Satış özeti", "Satış", "Günlük / haftalık / aylık / yıllık ciro, adet ve kâr.", ["date", "groupBy", "channel"], false),
         new("product-sales", "Ürün satışları", "Satış", "Ürün bazında adet, ciro, maliyet ve kâr.", ["date", "channel", "category", "customer"], false),
         new("returns", "İadeler", "Satış", "Dönemdeki iadeler, nedenleri ve iade yöntemi.", ["date", "channel"], false),
+        new("channel-split", "Doğrudan / aracı satış ayrımı", "Satış",
+            "Ana işletme cirosu: doğrudan perakende, doğrudan toptan ve aracı satıcılar üzerinden (aracının son müşteri cirosu ayrı sütunda, ciroya eklenmez).",
+            ["date", "groupBy"], false),
+        new("intermediaries", "Aracı satıcı raporu", "Satış",
+            "Aracı bazında: ana işletmeden alış (ciro), kâr, aracının son müşteri cirosu, fiyat farkı, tahsilat ve güncel borç.", ["date"], true),
+        new("card-payments", "Kart ödemeleri", "Finans", "Kasada alınan kart ödemeleri, onay türü (manuel / terminal) ve bekleyen kart iadeleri.", ["date"], true),
         new("profit", "Kâr raporu", "Kâr", "Dönemsel net satış, satılan malın maliyeti, brüt kâr, giderler ve faaliyet kârı.", ["date", "groupBy"], true),
         new("profit-by-sale", "Belge bazlı kâr", "Kâr", "Her satış belgesinin (fiş / sevkiyat) kârı ve marjı.", ["date", "channel", "customer"], true),
         new("cost-changes", "Maliyet değişimleri", "Kâr", "Ürün ve malzeme maliyet değişimleri (eski → yeni, %).", ["date"], true),
@@ -70,6 +76,9 @@ public sealed class ReportService(IAppDbContext db, ICurrentUser user, BusinessC
             "sales-summary" => await SalesSummaryAsync(query, range, subtitle, ct),
             "product-sales" => await ProductSalesAsync(query, range, subtitle, ct),
             "returns" => await ReturnsAsync(query, range, subtitle, ct),
+            "channel-split" => await ChannelSplitAsync(query, range, subtitle, ct),
+            "intermediaries" => await IntermediariesAsync(range, subtitle, ct),
+            "card-payments" => await CardPaymentsAsync(range, subtitle, ct),
             "profit" => await ProfitAsync(query, range, subtitle, ct),
             "profit-by-sale" => await ProfitBySaleAsync(query, range, subtitle, ct),
             "cost-changes" => await CostChangesAsync(range, subtitle, ct),
@@ -94,7 +103,11 @@ public sealed class ReportService(IAppDbContext db, ICurrentUser user, BusinessC
             return table;
         }
 
-        string[] costKeys = ["cost", "profit", "margin", "unitCost", "value", "totalCost", "cogs", "grossProfit", "operatingProfit", "oldCost", "newCost"];
+        string[] costKeys =
+        [
+            "cost", "profit", "margin", "unitCost", "value", "totalCost", "cogs", "grossProfit", "operatingProfit", "oldCost", "newCost",
+            "directProfit", "intermediaryProfit",
+        ];
         var columns = table.Columns.Where(c => !costKeys.Contains(c.Key)).ToList();
         var keep = columns.Select(c => c.Key).ToHashSet();
         var rows = table.Rows.Select(r => r.Where(kv => keep.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value)).ToList();
@@ -188,6 +201,150 @@ public sealed class ReportService(IAppDbContext db, ICurrentUser user, BusinessC
         return new ReportTable("sales-summary", title, subtitle, columns, rows, totals,
             rows.Select(r => new ReportChartPoint((string)r["period"]!, (decimal)r["grand"]!, (decimal)r["profit"]!)).ToList(),
             ["İadeler orijinal satışın dönemine yazılmıştır."]);
+    }
+
+    /// <summary>
+    /// Ana işletme cirosunun kanallara ayrımı (KDV hariç net, iadeler düşülmüş). Aracı kanalı: müşterisi bir aracı satıcının carisi olan
+    /// satışlar (portal satışları ve aracıya yapılan diğer toptan sevkiyatlar). Aracının son müşteriye sattığı tutar ve fiyat farkı
+    /// yalnız bilgi sütunudur; ana işletme cirosuna eklenmez.
+    /// </summary>
+    private async Task<ReportTable> ChannelSplitAsync(ReportQuery query, DateRange range, string subtitle, CancellationToken ct)
+    {
+        var groupBy = query.GroupBy ?? DefaultGroup(range);
+        var offset = clock.OffsetHours;
+        var intermediaryCustomers = db.Intermediaries.Select(i => i.CustomerId);
+        var raw = await SalesIn(range, new ReportQuery())
+            .Select(s => new
+            {
+                Local = s.SaleDate.AddHours(offset), s.Channel,
+                ViaIntermediary = s.CustomerId != null && intermediaryCustomers.Contains(s.CustomerId.Value),
+                Net = s.NetTotal - s.ReturnedNetAmount, Profit = s.GrossProfit - s.ReturnedNetAmount + s.ReturnedCost,
+            })
+            .ToListAsync(ct);
+        var (from, to) = clock.RangeUtc(range.From, range.To);
+        var endSales = await db.IntermediarySales.AsNoTracking()
+            .Where(s => s.Status == Domain.Intermediaries.IntermediarySaleStatus.Completed && s.SaleDate >= from && s.SaleDate < to)
+            .Select(s => new { Local = s.SaleDate.AddHours(offset), s.EndTotal, s.Margin })
+            .ToListAsync(ct);
+
+        var keys = raw.Select(r => PeriodKey(r.Local, groupBy)).Concat(endSales.Select(e => PeriodKey(e.Local, groupBy))).Distinct().OrderBy(k => k);
+        var rows = keys.Select(k =>
+        {
+            var g = raw.Where(r => PeriodKey(r.Local, groupBy) == k).ToList();
+            var e = endSales.Where(x => PeriodKey(x.Local, groupBy) == k).ToList();
+            var direct = g.Where(x => !x.ViaIntermediary).ToList();
+            var via = g.Where(x => x.ViaIntermediary).ToList();
+            return new Dictionary<string, object?>
+            {
+                ["period"] = PeriodLabel(k, groupBy),
+                ["directRetail"] = direct.Where(x => x.Channel == SaleChannel.Retail).Sum(x => x.Net),
+                ["directWholesale"] = direct.Where(x => x.Channel == SaleChannel.Wholesale).Sum(x => x.Net),
+                ["intermediary"] = via.Sum(x => x.Net),
+                ["net"] = g.Sum(x => x.Net),
+                ["directProfit"] = direct.Sum(x => x.Profit),
+                ["intermediaryProfit"] = via.Sum(x => x.Profit),
+                ["profit"] = g.Sum(x => x.Profit),
+                ["endTurnover"] = e.Sum(x => x.EndTotal),
+                ["endMargin"] = e.Sum(x => x.Margin),
+            };
+        }).ToList();
+
+        var columns = new List<ReportColumn>
+        {
+            new("period", "Dönem"),
+            new("directRetail", "Doğrudan perakende", ReportColumnType.Money, true),
+            new("directWholesale", "Doğrudan toptan", ReportColumnType.Money, true),
+            new("intermediary", "Aracı üzerinden", ReportColumnType.Money, true),
+            new("net", "Ana işletme net satış", ReportColumnType.Money, true),
+            new("directProfit", "Doğrudan brüt kâr", ReportColumnType.Money, true),
+            new("intermediaryProfit", "Aracı kanalı brüt kâr", ReportColumnType.Money, true),
+            new("profit", "Toplam brüt kâr", ReportColumnType.Money, true),
+            new("endTurnover", "Aracı son müşteri cirosu*", ReportColumnType.Money, true),
+            new("endMargin", "Aracı fiyat farkı*", ReportColumnType.Money, true),
+        };
+        return new ReportTable("channel-split", "Doğrudan / aracı satış ayrımı", subtitle, columns, rows,
+            ReportTableExtensions.ComputeTotals(columns, rows, "period"),
+            rows.Select(r => new ReportChartPoint((string)r["period"]!, (decimal)r["net"]!, (decimal)r["intermediary"]!)).ToList(),
+            [
+                "Tutarlar KDV hariç net satıştır; iadeler düşülmüştür.",
+                "Aracı üzerinden: müşterisi aracı satıcı carisi olan satışlar. Ana işletmenin cirosu aracıya satış fiyatıdır.",
+                "* Aracının son müşteri cirosu ve fiyat farkı aracıya aittir; ana işletme cirosuna ve kârına eklenmez. Fiyat farkı, aracının son müşteri fiyatı ile ana işletmeden alış fiyatı arasındaki farktır (KDV politikası kesinleşmeden hesap mantığı değiştirilmemiştir).",
+            ]);
+    }
+
+    private async Task<ReportTable> IntermediariesAsync(DateRange range, string subtitle, CancellationToken ct)
+    {
+        var (from, to) = clock.RangeUtc(range.From, range.To);
+        var raw = await db.Intermediaries.AsNoTracking()
+            .Select(i => new
+            {
+                i.Name, i.IsActive,
+                Purchases = db.Sales.Where(s => s.CustomerId == i.CustomerId && s.SaleDate >= from && s.SaleDate < to && s.Status != SaleStatus.Cancelled)
+                    .Sum(s => (decimal?)(s.NetTotal - s.ReturnedNetAmount)) ?? 0,
+                PurchasesGross = db.Sales.Where(s => s.CustomerId == i.CustomerId && s.SaleDate >= from && s.SaleDate < to && s.Status != SaleStatus.Cancelled)
+                    .Sum(s => (decimal?)(s.GrandTotal - s.ReturnedAmount)) ?? 0,
+                Profit = db.Sales.Where(s => s.CustomerId == i.CustomerId && s.SaleDate >= from && s.SaleDate < to && s.Status != SaleStatus.Cancelled)
+                    .Sum(s => (decimal?)(s.GrossProfit - s.ReturnedNetAmount + s.ReturnedCost)) ?? 0,
+                EndCount = db.IntermediarySales.Count(s => s.IntermediaryId == i.Id && s.Status == Domain.Intermediaries.IntermediarySaleStatus.Completed &&
+                                                          s.SaleDate >= from && s.SaleDate < to),
+                End = db.IntermediarySales.Where(s => s.IntermediaryId == i.Id && s.Status == Domain.Intermediaries.IntermediarySaleStatus.Completed &&
+                                                      s.SaleDate >= from && s.SaleDate < to).Sum(s => (decimal?)s.EndTotal) ?? 0,
+                Margin = db.IntermediarySales.Where(s => s.IntermediaryId == i.Id && s.Status == Domain.Intermediaries.IntermediarySaleStatus.Completed &&
+                                                         s.SaleDate >= from && s.SaleDate < to).Sum(s => (decimal?)s.Margin) ?? 0,
+                Collected = db.IntermediaryCollections.Where(c => c.IntermediaryId == i.Id && c.CollectedAt >= from && c.CollectedAt < to)
+                    .Sum(c => (decimal?)c.Amount) ?? 0,
+                Balance = db.Accounts.Where(a => a.CustomerId == i.CustomerId).Select(a => (decimal?)a.Balance).FirstOrDefault() ?? 0,
+            })
+            .OrderByDescending(x => x.Purchases)
+            .ToListAsync(ct);
+        var rows = raw.Select(r => new Dictionary<string, object?>
+        {
+            ["name"] = r.IsActive ? r.Name : r.Name + " (pasif)", ["count"] = r.EndCount, ["purchases"] = r.Purchases, ["purchasesGross"] = r.PurchasesGross,
+            ["profit"] = r.Profit, ["endTurnover"] = r.End, ["endMargin"] = r.Margin, ["collected"] = r.Collected, ["balance"] = r.Balance,
+        }).ToList();
+        var columns = new List<ReportColumn>
+        {
+            new("name", "Aracı"), new("count", "Son müşteri satışı", ReportColumnType.Number, true),
+            new("purchases", "Ana işletmeden alış (KDV hariç)", ReportColumnType.Money, true),
+            new("purchasesGross", "Alış (KDV dahil, borç)", ReportColumnType.Money, true),
+            new("profit", "Ana işletme brüt kârı", ReportColumnType.Money, true),
+            new("endTurnover", "Aracı son müşteri cirosu*", ReportColumnType.Money, true), new("endMargin", "Aracı fiyat farkı*", ReportColumnType.Money, true),
+            new("collected", "Aracının tahsilatı*", ReportColumnType.Money, true), new("balance", "Ana işletmeye güncel borç", ReportColumnType.Money, true),
+        };
+        return new ReportTable("intermediaries", "Aracı satıcı raporu", subtitle, columns, rows, ReportTableExtensions.ComputeTotals(columns, rows, "name"),
+            rows.Select(r => new ReportChartPoint((string)r["name"]!, (decimal)r["purchases"]!, (decimal)r["endTurnover"]!)).ToList(),
+            [
+                "Ana işletmeden alış = aracıya yapılan toptan satışlar (ana işletmenin cirosu).",
+                "* Aracının son müşteri cirosu, fiyat farkı ve son müşteriden tahsilatı aracıya aittir; ana işletme rakamlarına eklenmez.",
+                "Güncel borç dönemden bağımsızdır (bugünkü cari bakiye).",
+            ]);
+    }
+
+    private async Task<ReportTable> CardPaymentsAsync(DateRange range, string subtitle, CancellationToken ct)
+    {
+        var (from, to) = clock.RangeUtc(range.From, range.To);
+        var raw = await db.CardPaymentTransactions.AsNoTracking()
+            .Where(t => t.CreatedAt >= from && t.CreatedAt < to)
+            .OrderBy(t => t.CreatedAt)
+            .Select(t => new { t.CreatedAt, SaleNo = t.Sale != null ? t.Sale.SaleNo : null, t.Mode, t.Status, t.Amount, t.AuthCode, t.Provider, t.RefundReference })
+            .ToListAsync(ct);
+        var rows = raw.Select(r => new Dictionary<string, object?>
+        {
+            ["date"] = clock.ToLocal(r.CreatedAt), ["saleNo"] = r.SaleNo, ["mode"] = r.Mode == Domain.Sales.CardPaymentMode.Manual ? "Manuel onay" : "Terminal",
+            ["status"] = Sales.CardPaymentService.StatusLabel(r.Status), ["authCode"] = r.AuthCode, ["refund"] = r.RefundReference,
+            ["amount"] = r.Amount,
+        }).ToList();
+        var columns = new List<ReportColumn>
+        {
+            new("date", "Tarih", ReportColumnType.DateTime), new("saleNo", "Satış"), new("mode", "Onay türü"), new("status", "Durum"),
+            new("authCode", "Slip / onay no"), new("refund", "İade slip"), new("amount", "Tutar", ReportColumnType.Money, true),
+        };
+        return new ReportTable("card-payments", "Kart ödemeleri", subtitle, columns, rows, ReportTableExtensions.ComputeTotals(columns, rows, "date"),
+            raw.GroupBy(r => Sales.CardPaymentService.StatusLabel(r.Status)).Select(g => new ReportChartPoint(g.Key, g.Sum(x => x.Amount))).ToList(),
+            [
+                "Banka POS cihazı programa bağlı değilse kayıtlar kasiyerin \"cihazda onaylandı\" işaretine dayanır; banka ekstresiyle karşılaştırın.",
+                "\"İade bekliyor\" kayıtları: iade banka POS cihazından yapılıp Kart İşlemleri ekranında işaretlenmelidir.",
+            ]);
     }
 
     private async Task<ReportTable> ProductSalesAsync(ReportQuery query, DateRange range, string subtitle, CancellationToken ct)

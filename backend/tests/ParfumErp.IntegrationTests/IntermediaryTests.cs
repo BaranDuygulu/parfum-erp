@@ -155,6 +155,48 @@ public sealed class IntermediaryTests(ErpFactory factory)
     }
 
     [Fact]
+    public async Task Channel_split_report_separates_direct_and_intermediary_and_hides_profit_without_cost_permission()
+    {
+        var s = await CreateAsync();
+        static decimal Total(System.Text.Json.Nodes.JsonNode table, string key) => table["totals"]?[key]?.GetValue<decimal>() ?? 0m;
+        const string url = "/api/reports/channel-split?preset=Today";
+        var before = await s.Admin.GetAsync(url);
+
+        // Aracıya doğrudan toptan sipariş/portal dışı satış da aracı kanalıdır: burada portal satışı + doğrudan perakende satış.
+        await s.Portal.PostAsync("/api/portal/sales", new
+        {
+            clientRequestId = Guid.NewGuid().ToString(),
+            lines = new[] { new { productVariantId = s.VariantId, quantity = 1m, endUnitPrice = 600m } },
+        });
+        var (_, store) = await TestData.WarehousesAsync(s.Admin);
+        var (_, retailVariant) = await TestData.CreateProductAsync(s.Admin, TestData.Unique("Doğrudan"), retailPrice: 120m);
+        await TestData.OpeningStockAsync(s.Admin, store, retailVariant, 2m, 50m);
+        await s.Admin.PostAsync("/api/pos/sales", new
+        {
+            warehouseId = store,
+            lines = new[] { new { productVariantId = retailVariant, quantity = 1m, unitPrice = (decimal?)null, discountPercent = 0m } },
+            payments = new[] { new { method = "Cash", amount = 120m } },
+            clientRequestId = Guid.NewGuid().ToString(),
+        });
+        var after = await s.Admin.GetAsync(url);
+
+        Assert.Equal(450m, Total(after, "intermediary") - Total(before, "intermediary"));
+        Assert.Equal(100m, Total(after, "directRetail") - Total(before, "directRetail")); // 120 KDV dahil = 100 net
+        Assert.Equal(550m, Total(after, "net") - Total(before, "net"));
+        Assert.Equal(600m, Total(after, "endTurnover") - Total(before, "endTurnover")); // ana işletme cirosuna eklenmez
+        Assert.Equal(200m, Total(after, "intermediaryProfit") - Total(before, "intermediaryProfit"));
+
+        // Maliyet yetkisi olmayan kullanıcı kâr sütunlarını görmez.
+        var warehouse = await factory.WarehouseAsync();
+        var limited = await warehouse.GetAsync(url);
+        var keys = limited.Arr("columns").Select(c => c!.Str("key")).ToList();
+        Assert.Contains("intermediary", keys);
+        Assert.DoesNotContain("directProfit", keys);
+        Assert.DoesNotContain("intermediaryProfit", keys);
+        Assert.DoesNotContain("profit", keys);
+    }
+
+    [Fact]
     public async Task Channel_split_reports_direct_and_intermediary_revenue_separately()
     {
         var s = await CreateAsync();
