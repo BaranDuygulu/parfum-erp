@@ -26,6 +26,16 @@ public sealed class IntermediariesController(IntermediaryService intermediaries)
     public Task<IReadOnlyList<IntermediarySaleDto>> Sales(int id, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct) =>
         intermediaries.ListSalesAsync(id, from, to, ct);
 
+    /// <summary>1. adım: ana işletmeden aracıya satış (fiyat elle; stok burada düşer, aracının carisine borç).</summary>
+    [HttpPost("{id:int}/purchases")]
+    public Task<Application.Features.Sales.SaleDetailDto> SellToIntermediary(int id, IntermediaryPurchaseInput input, CancellationToken ct) =>
+        intermediaries.SellToIntermediaryAsync(id, input, ct);
+
+    /// <summary>2. adım (aracı adına): aracının elindeki üründen kendi müşterisine satışı (ana işletmeye yansımaz).</summary>
+    [HttpPost("{id:int}/end-sales")]
+    public Task<IntermediarySaleDto> RecordEndSale(int id, PortalSaleInput input, CancellationToken ct) =>
+        intermediaries.RecordSaleForAsync(id, input, ct);
+
     [HttpPost]
     public Task<IntermediaryDetailDto> Create(IntermediaryInput input, CancellationToken ct) => intermediaries.SaveAsync(null, input, ct);
 

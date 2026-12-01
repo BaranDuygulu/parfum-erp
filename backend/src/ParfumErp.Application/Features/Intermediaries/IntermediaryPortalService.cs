@@ -2,7 +2,6 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using ParfumErp.Application.Abstractions;
 using ParfumErp.Application.Common;
-using ParfumErp.Application.Features.Pricing;
 using ParfumErp.Domain.Common;
 using ParfumErp.Domain.Identity;
 using ParfumErp.Domain.Intermediaries;
@@ -17,8 +16,6 @@ public sealed class IntermediaryPortalService(
     IAppDbContext db,
     ICurrentUser user,
     BusinessClock clock,
-    PricingService pricing,
-    WarehouseResolver warehouses,
     IntermediaryService core)
 {
     private async Task<Intermediary> CurrentAsync(CancellationToken ct)
@@ -38,37 +35,24 @@ public sealed class IntermediaryPortalService(
             await core.FiguresAsync(me.Id, todayFrom, todayTo, ct), await core.FiguresAsync(me.Id, monthFrom, monthTo, ct));
     }
 
-    /// <summary>Satılabilir ürünler: referans fiyat ve ana işletmenin bu aracıya fiyatı (1 adet için). Maliyet yoktur.</summary>
+    /// <summary>
+    /// Satılabilir ürünler: aracının elindeki stok (ana işletmeden aldığı − sattığı) ve kendi ortalama alış fiyatı (KDV hariç).
+    /// Ana işletmenin maliyeti, kârı ve depo stoğu gösterilmez.
+    /// </summary>
     public async Task<IReadOnlyList<PortalProductDto>> ProductsAsync(string? search, CancellationToken ct)
     {
         var me = await CurrentAsync(ct);
-        var warehouseId = await warehouses.ResolveAsync(me.WarehouseId, WarehouseRole.Wholesale, ct);
         var term = search?.Trim();
-        var query = db.ProductVariants.AsNoTracking().Where(v => !v.IsDeleted && v.IsActive && v.Product.IsActive && !v.Product.IsDeleted);
+        IEnumerable<IntermediaryHoldingDto> holdings = (await core.HoldingsAsync(me, ct)).Where(h => h.OnHand > 0);
         if (!string.IsNullOrEmpty(term))
         {
-            query = query.Where(v => v.Product.Name.Contains(term) || v.Name.Contains(term) || v.Sku.Contains(term) ||
-                                     v.Barcode == term || v.Barcodes.Any(b => b.Code == term));
+            holdings = holdings.Where(h => h.ProductName.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                                           h.Sku.Contains(term, StringComparison.OrdinalIgnoreCase) || h.Barcode == term);
         }
 
-        var variants = await query.OrderBy(v => v.Product.Name).ThenBy(v => v.VolumeMl).ThenBy(v => v.Id).Take(60)
-            .Select(v => new
-            {
-                v.Id, Name = v.Product.Name + " " + v.Name, v.Sku, v.Barcode, v.Product.ImageUrl, v.RetailPrice,
-                Available = db.StockBalances.Where(s => s.WarehouseId == warehouseId && s.ProductVariantId == v.Id).Sum(s => (decimal?)s.Quantity) ?? 0,
-            })
-            .ToListAsync(ct);
-        if (variants.Count == 0)
-        {
-            return [];
-        }
-
-        var quote = await pricing.QuoteAsync(new QuoteRequest(me.CustomerId, null, variants.Select(v => new QuoteLineInput(v.Id, 1)).ToList()), ct);
-        var prices = quote.Lines.ToDictionary(l => l.ProductVariantId, l => l.UnitPrice);
-        return variants.Select(v => new PortalProductDto(v.Id, v.Name, v.Sku, v.Barcode, v.ImageUrl, v.RetailPrice, prices[v.Id],
-            quote.PricesIncludeVat, v.Available)).ToList();
+        return holdings.Take(200).Select(h => new PortalProductDto(h.ProductVariantId, h.ProductName, h.Sku, h.Barcode, h.ImageUrl, h.ReferencePrice,
+            h.AveragePurchasePrice, false, h.OnHand)).ToList();
     }
-
     public async Task<IReadOnlyList<PortalCustomerDto>> CustomersAsync(string? search, CancellationToken ct)
     {
         var me = await CurrentAsync(ct);

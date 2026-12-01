@@ -27,7 +27,7 @@ public sealed class IntermediaryService(
     ICurrentUser user,
     BusinessClock clock,
     IPasswordHasher hasher,
-    PricingService pricing,
+    SalesService sales,
     SaleComposer composer,
     WarehouseResolver warehouses,
     AccountLedger accounts,
@@ -74,7 +74,8 @@ public sealed class IntermediaryService(
             i.Customer.PaymentTermDays, i.Customer.CreditLimit, login?.Email, login?.MustChangePassword ?? false, await BalanceAsync(i.CustomerId, ct),
             await FiguresAsync(i.Id, monthFrom, monthTo, ct), await FiguresAsync(i.Id, allFrom, allTo, ct),
             showCost ? await MainProfitAsync(i.Id, monthFrom, monthTo, ct) : null, showCost ? await MainProfitAsync(i.Id, allFrom, allTo, ct) : null,
-            await SalesAsync(i.Id, null, null, 50, ct), await CollectionsAsync(i.Id, 50, ct));
+            await SalesAsync(i.Id, null, null, 50, ct), await CollectionsAsync(i.Id, 50, ct), await HoldingsAsync(i, ct),
+            await PurchasesAsync(i.CustomerId, 50, ct));
     }
 
     public async Task<IntermediaryDetailDto> SaveAsync(int? id, IntermediaryInput input, CancellationToken ct)
@@ -107,7 +108,7 @@ public sealed class IntermediaryService(
             entity.Email = input.Email?.Trim();
             entity.Notes = input.Notes?.Trim();
             entity.IsActive = input.IsActive;
-            entity.WarehouseId = input.WarehouseId is { } wid ? await warehouses.ResolveAsync(wid, WarehouseRole.Wholesale, token) : null;
+            entity.WarehouseId = null; // tek merkez depo
             entity.Customer.CompanyName = entity.Name;
             entity.Customer.Phone = entity.Phone;
             entity.Customer.Email = entity.Email;
@@ -198,13 +199,141 @@ public sealed class IntermediaryService(
     }
 
     // =====================================================================================================
-    // Çekirdek: aracı satışı (portal da bunu kullanır)
+    // Çekirdek: iki adımlı aracılı satış
     // =====================================================================================================
 
     /// <summary>
-    /// Aracının son müşteriye satışını kaydeder. Tek işlemde: (1) ana işletmede aracıya karşı toptan satış belgesi — fiyat ana işletmenin
-    /// toptan fiyat kuralıyla (aracıya özel fiyat → liste kademesi → ürün kartı), stok bir kez düşer, aracının carisine vadeli borç;
-    /// (2) aracının kendi satış kaydı (son müşteri fiyatı, cirosu, fiyat farkı); (3) varsa aracının son müşteriden tahsilatı.
+    /// 1. adım — Ana işletme (Satıcı 1) ürünü aracıya (Satıcı 2) satar. Birim fiyat elle girilir. Normal toptan satış belgesi oluşur:
+    /// ana işletmenin cirosu ve kârı yalnız bu belgeden gelir, stok burada (merkez depodan, FEFO) bir kez düşer, aracının carisine vadeli
+    /// borç yazılır. Ürün aracının elindeki stoğa geçer. Aynı <see cref="IntermediaryPurchaseInput.ClientRequestId"/> tekrar gelirse
+    /// yeni belge oluşmaz.
+    /// </summary>
+    public async Task<SaleDetailDto> SellToIntermediaryAsync(int intermediaryId, IntermediaryPurchaseInput input, CancellationToken ct)
+    {
+        user.Require(Permissions.IntermediariesManage);
+        var intermediary = await db.Intermediaries.AsNoTracking().FirstOrDefaultAsync(i => i.Id == intermediaryId, ct)
+                           ?? throw NotFoundException.For("Aracı", intermediaryId);
+        if (!intermediary.IsActive)
+        {
+            throw new BusinessRuleException("Aracı pasif; satış yapılamaz.", "intermediary_inactive");
+        }
+
+        var requestId = "ARC-" + input.ClientRequestId.Trim();
+        var existing = await db.Sales.Where(s => s.ClientRequestId == requestId).Select(s => (int?)s.Id).FirstOrDefaultAsync(ct);
+        if (existing is { } existingId)
+        {
+            return await sales.GetAsync(existingId, ct);
+        }
+
+        var saleId = await db.ExecuteInTransactionAsync(async token =>
+        {
+            var customer = await db.Customers.Include(c => c.Account).FirstAsync(c => c.Id == intermediary.CustomerId, token);
+            var variantIds = input.Lines.Select(l => l.ProductVariantId).Distinct().ToList();
+            var variants = await db.ProductVariants.Include(v => v.Product).Where(v => variantIds.Contains(v.Id) && !v.IsDeleted)
+                .ToDictionaryAsync(v => v.Id, token);
+            foreach (var l in input.Lines)
+            {
+                if (!variants.TryGetValue(l.ProductVariantId, out var v))
+                {
+                    throw NotFoundException.For("Ürün", l.ProductVariantId);
+                }
+
+                if (!v.IsActive || !v.Product.IsActive)
+                {
+                    throw new BusinessRuleException($"{v.Product.Name} {v.Name} satışa kapalı.");
+                }
+            }
+
+            var sale = new Sale
+            {
+                SaleNo = await numbers.NextAsync(DocumentPrefixes.WholesaleSale, token),
+                Channel = SaleChannel.Wholesale,
+                Status = SaleStatus.Completed,
+                SaleDate = clock.UtcNow,
+                CustomerId = customer.Id,
+                Customer = customer,
+                WarehouseId = await warehouses.CentralAsync(token),
+                PricesIncludeVat = input.PricesIncludeVat,
+                DueDate = clock.Today.AddDays(customer.PaymentTermDays),
+                Notes = string.IsNullOrWhiteSpace(input.Notes) ? $"Aracıya satış — {intermediary.Name}" : $"Aracıya satış — {intermediary.Name}: {input.Notes.Trim()}",
+                ClientRequestId = requestId,
+            };
+            db.Sales.Add(sale);
+            await db.SaveChangesAsync(token);
+
+            var composed = input.Lines.Select(l =>
+            {
+                var v = variants[l.ProductVariantId];
+                return new ComposedLine(v.Id, l.Quantity, l.UnitPrice, 0, v.VatRate, false, "Aracıya elle girilen fiyat", ReferencePrice: v.WholesalePrice);
+            }).ToList();
+            await composer.ComposeAsync(sale, composed, 0, 0, token);
+
+            if (customer.CreditLimit > 0 && (customer.Account?.Balance ?? 0) + sale.GrandTotal > customer.CreditLimit)
+            {
+                throw new BusinessRuleException(
+                    $"Aracının risk limiti aşılıyor. Limit: {Labels.Money(customer.CreditLimit)}, mevcut borç: {Labels.Money(customer.Account?.Balance ?? 0)}.",
+                    "credit_limit");
+            }
+
+            var account = await accounts.GetOrCreateCustomerAccountAsync(customer.Id, token);
+            accounts.Post(account, new LedgerPosting(AccountTransactionType.Sale, sale.GrandTotal, 0,
+                $"Aracıya satış {sale.SaleNo} ({intermediary.Name})", sale.SaleNo, nameof(Sale), sale.Id, sale.DueDate));
+            audit.Record($"Aracıya satış: {sale.SaleNo} → {intermediary.Name}, {Labels.Money(sale.GrandTotal)} " +
+                         $"({(sale.PricesIncludeVat ? "KDV dahil" : "KDV hariç")} elle girilen fiyatlarla).", nameof(Sale), sale.Id.ToString());
+            await db.SaveChangesAsync(token);
+            return sale.Id;
+        }, ct);
+
+        return await sales.GetAsync(saleId, ct);
+    }
+
+    /// <summary>
+    /// Aracının elindeki stok. Alınan = ana işletmenin bu aracıya (carisine) yaptığı iptal edilmemiş satış satırları − iadeler;
+    /// satılan = aracının kendi müşterilerine tamamlanmış satışları. Ortalama alış fiyatı KDV hariç satır tutarlarından hesaplanır.
+    /// </summary>
+    internal async Task<List<IntermediaryHoldingDto>> HoldingsAsync(Intermediary intermediary, CancellationToken ct)
+    {
+        var purchased = await db.SaleItems.AsNoTracking()
+            .Where(x => x.Sale.CustomerId == intermediary.CustomerId && x.Sale.Status != SaleStatus.Cancelled)
+            .GroupBy(x => x.ProductVariantId)
+            .Select(g => new { Id = g.Key, Qty = g.Sum(x => x.Quantity - x.ReturnedQuantity), GrossQty = g.Sum(x => x.Quantity), Net = g.Sum(x => x.NetAmount) })
+            .ToListAsync(ct);
+        var sold = await db.IntermediarySaleItems.AsNoTracking()
+            .Where(x => x.IntermediarySale.IntermediaryId == intermediary.Id && x.IntermediarySale.Status == IntermediarySaleStatus.Completed)
+            .GroupBy(x => x.ProductVariantId)
+            .Select(g => new { Id = g.Key, Qty = g.Sum(x => x.Quantity) })
+            .ToDictionaryAsync(x => x.Id, x => x.Qty, ct);
+        var ids = purchased.Select(p => p.Id).Union(sold.Keys).ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var info = await db.ProductVariants.AsNoTracking().Where(v => ids.Contains(v.Id))
+            .Select(v => new { v.Id, Name = v.Product.Name + " " + v.Name, v.Sku, v.Barcode, v.Product.ImageUrl, v.RetailPrice })
+            .ToDictionaryAsync(v => v.Id, ct);
+        return ids.Where(info.ContainsKey).Select(id =>
+            {
+                var p = purchased.FirstOrDefault(x => x.Id == id);
+                var bought = p?.Qty ?? 0;
+                var soldQty = sold.GetValueOrDefault(id);
+                var avg = p is { GrossQty: > 0 } ? Money.RoundCost(p.Net / p.GrossQty) : 0;
+                var v = info[id];
+                return new IntermediaryHoldingDto(id, v.Name, v.Sku, v.Barcode, v.ImageUrl, v.RetailPrice, bought, soldQty, bought - soldQty, avg);
+            })
+            .OrderBy(h => h.ProductName).ToList();
+    }
+
+    internal async Task<IReadOnlyList<IntermediaryPurchaseSummaryDto>> PurchasesAsync(int customerId, int take, CancellationToken ct) =>
+        await db.Sales.AsNoTracking().Where(s => s.CustomerId == customerId)
+            .OrderByDescending(s => s.SaleDate).ThenByDescending(s => s.Id).Take(take)
+            .Select(s => new IntermediaryPurchaseSummaryDto(s.Id, s.SaleNo, s.SaleDate, s.Items.Sum(i => i.Quantity), s.NetTotal, s.GrandTotal,
+                s.PricesIncludeVat, s.Status.ToString()))
+            .ToListAsync(ct);
+
+    /// <summary>
+    /// 2. adım — Aracı (Satıcı 2) elindeki üründen kendi müşterisine (Satıcı 3) satar. Fiyat elle girilir. Yalnız aracının kayıtlarına
+    /// yazılır: ana işletmenin stoğu, cirosu, kârı ve carisi değişmez. Elindeki stoktan fazlası satılamaz.
     /// Aynı <see cref="PortalSaleInput.ClientRequestId"/> ikinci kez gelirse ilk kayıt döner.
     /// </summary>
     internal async Task<int> RecordSaleAsync(Intermediary intermediary, PortalSaleInput input, CancellationToken ct)
@@ -224,7 +353,6 @@ public sealed class IntermediaryService(
 
         return await db.ExecuteInTransactionAsync(async token =>
         {
-            var customer = await db.Customers.Include(c => c.Account).FirstAsync(c => c.Id == intermediary.CustomerId, token);
             IntermediaryCustomer? endCustomer = null;
             if (input.CustomerId is { } endCustomerId)
             {
@@ -234,56 +362,18 @@ public sealed class IntermediaryService(
 
             var lines = input.Lines.GroupBy(l => (l.ProductVariantId, l.EndUnitPrice))
                 .Select(g => new PortalSaleLineInput(g.Key.ProductVariantId, g.Sum(x => x.Quantity), g.Key.EndUnitPrice)).ToList();
-            var variantIds = lines.Select(l => l.ProductVariantId).Distinct().ToList();
-            var variants = await db.ProductVariants.Include(v => v.Product).Where(v => variantIds.Contains(v.Id) && !v.IsDeleted)
-                .ToDictionaryAsync(v => v.Id, token);
-            foreach (var l in lines)
+            var holdings = (await HoldingsAsync(intermediary, token)).ToDictionary(h => h.ProductVariantId);
+            foreach (var group in lines.GroupBy(l => l.ProductVariantId))
             {
-                if (!variants.TryGetValue(l.ProductVariantId, out var v))
+                var wanted = group.Sum(l => l.Quantity);
+                var onHand = holdings.TryGetValue(group.Key, out var h) ? h.OnHand : 0;
+                if (wanted > onHand)
                 {
-                    throw NotFoundException.For("Ürün", l.ProductVariantId);
+                    var name = h?.ProductName ?? await db.ProductVariants.Where(v => v.Id == group.Key)
+                        .Select(v => v.Product.Name + " " + v.Name).FirstOrDefaultAsync(token) ?? $"#{group.Key}";
+                    throw new BusinessRuleException(
+                        $"{name}: elinizde {onHand:0.##} adet var, {wanted:0.##} adet satılamaz. Önce ana işletmeden ürün alın.", "intermediary_stock");
                 }
-
-                if (!v.IsActive || !v.Product.IsActive)
-                {
-                    throw new BusinessRuleException($"{v.Product.Name} {v.Name} satışa kapalı.");
-                }
-            }
-
-            // Ana işletmenin aracıya fiyatı: toptan fiyat kuralı (aynı ürünün toplam miktarına göre kademe).
-            var quote = await pricing.QuoteAsync(new QuoteRequest(customer.Id, null,
-                variantIds.Select(id => new QuoteLineInput(id, lines.Where(l => l.ProductVariantId == id).Sum(l => l.Quantity))).ToList()), token);
-            var purchasePrice = quote.Lines.ToDictionary(q => q.ProductVariantId);
-
-            var warehouseId = await warehouses.ResolveAsync(intermediary.WarehouseId, WarehouseRole.Wholesale, token);
-            var sale = new Sale
-            {
-                SaleNo = await numbers.NextAsync(DocumentPrefixes.WholesaleSale, token),
-                Channel = SaleChannel.Wholesale,
-                Status = SaleStatus.Completed,
-                SaleDate = clock.UtcNow,
-                CustomerId = customer.Id,
-                Customer = customer,
-                WarehouseId = warehouseId,
-                PricesIncludeVat = quote.PricesIncludeVat,
-                DueDate = clock.Today.AddDays(customer.PaymentTermDays),
-            };
-            db.Sales.Add(sale);
-            await db.SaveChangesAsync(token);
-
-            var composed = lines.Select(l =>
-            {
-                var v = variants[l.ProductVariantId];
-                var q = purchasePrice[l.ProductVariantId];
-                return new ComposedLine(v.Id, l.Quantity, q.UnitPrice, 0, v.VatRate, false, $"Aracı fiyatı · {q.Source}", ReferencePrice: v.RetailPrice);
-            }).ToList();
-            await composer.ComposeAsync(sale, composed, 0, 0, token);
-
-            if (customer.CreditLimit > 0 && (customer.Account?.Balance ?? 0) + sale.GrandTotal > customer.CreditLimit)
-            {
-                throw new BusinessRuleException(
-                    $"Aracının risk limiti aşılıyor. Limit: {Labels.Money(customer.CreditLimit)}, mevcut borç: {Labels.Money(customer.Account?.Balance ?? 0)}.",
-                    "credit_limit");
             }
 
             var record = new IntermediarySale
@@ -291,38 +381,29 @@ public sealed class IntermediaryService(
                 SaleNo = await numbers.NextAsync(DocumentPrefixes.IntermediarySale, token),
                 IntermediaryId = intermediary.Id,
                 IntermediaryCustomerId = endCustomer?.Id,
-                SaleDate = sale.SaleDate,
-                Sale = sale,
+                SaleDate = clock.UtcNow,
                 Notes = input.Notes?.Trim(),
                 ClientRequestId = requestId,
             };
-            for (var i = 0; i < lines.Count; i++)
+            foreach (var l in lines)
             {
-                var l = lines[i];
-                var item = sale.Items[i];
-                var endTotal = Money.Round(l.Quantity * l.EndUnitPrice);
+                var h = holdings[l.ProductVariantId];
                 record.Items.Add(new IntermediarySaleItem
                 {
                     ProductVariantId = l.ProductVariantId,
                     Quantity = l.Quantity,
-                    ReferencePrice = variants[l.ProductVariantId].RetailPrice,
-                    PurchaseUnitPrice = purchasePrice[l.ProductVariantId].UnitPrice,
+                    ReferencePrice = h.ReferencePrice,
+                    PurchaseUnitPrice = h.AveragePurchasePrice,
                     EndUnitPrice = l.EndUnitPrice,
-                    PurchaseTotal = item.NetAmount,
-                    EndTotal = endTotal,
+                    PurchaseTotal = Money.Round(l.Quantity * h.AveragePurchasePrice),
+                    EndTotal = Money.Round(l.Quantity * l.EndUnitPrice),
                 });
             }
 
             record.EndTotal = record.Items.Sum(x => x.EndTotal);
             record.PurchaseTotal = record.Items.Sum(x => x.PurchaseTotal);
             record.Margin = record.EndTotal - record.PurchaseTotal;
-            sale.Notes = $"Aracı satışı {record.SaleNo} — {intermediary.Name}";
             db.IntermediarySales.Add(record);
-
-            // Aracının ana işletmeye borcu (vadeli)
-            var account = await accounts.GetOrCreateCustomerAccountAsync(customer.Id, token);
-            accounts.Post(account, new LedgerPosting(AccountTransactionType.Sale, sale.GrandTotal, 0,
-                $"Aracı satışı {sale.SaleNo} ({record.SaleNo})", sale.SaleNo, nameof(Sale), sale.Id, sale.DueDate));
 
             if (input.Collection is { Amount: > 0 } collection)
             {
@@ -339,12 +420,20 @@ public sealed class IntermediaryService(
             }
 
             await db.SaveChangesAsync(token);
-            audit.Record($"Aracı satışı kaydedildi: {record.SaleNo} ({intermediary.Name}) → ana işletme belgesi {sale.SaleNo}, " +
-                         $"ana işletme tutarı {Labels.Money(sale.GrandTotal)}, son müşteri tutarı {Labels.Money(record.EndTotal)}.",
-                nameof(IntermediarySale), record.Id.ToString());
+            audit.Record($"Aracının kendi müşterisine satışı: {record.SaleNo} ({intermediary.Name}), {Labels.Money(record.EndTotal)}. " +
+                         "Ana işletmenin stoğu ve cirosu değişmedi.", nameof(IntermediarySale), record.Id.ToString());
             await db.SaveChangesAsync(token);
             return record.Id;
         }, ct);
+    }
+    /// <summary>Yönetim ekranından, aracı adına kendi müşterisine satış kaydı (aracının telefonu yoksa).</summary>
+    public async Task<IntermediarySaleDto> RecordSaleForAsync(int intermediaryId, PortalSaleInput input, CancellationToken ct)
+    {
+        user.Require(Permissions.IntermediariesManage);
+        var intermediary = await db.Intermediaries.AsNoTracking().FirstOrDefaultAsync(i => i.Id == intermediaryId, ct)
+                           ?? throw NotFoundException.For("Aracı", intermediaryId);
+        var id = await RecordSaleAsync(intermediary, input, ct);
+        return (await SalesAsync(intermediaryId, null, null, 200, ct)).First(s => s.Id == id);
     }
 
     internal async Task<int> RecordCollectionAsync(Intermediary intermediary, PortalCollectionInput input, CancellationToken ct)
@@ -405,7 +494,11 @@ public sealed class IntermediaryService(
         var count = await sales.CountAsync(ct);
         var end = await sales.SumAsync(s => (decimal?)s.EndTotal, ct) ?? 0;
         var margin = await sales.SumAsync(s => (decimal?)s.Margin, ct) ?? 0;
-        var mainRevenue = await sales.SumAsync(s => (decimal?)(s.Sale.NetTotal - s.Sale.ReturnedNetAmount), ct) ?? 0;
+        // Ana işletmenin aracıya satış cirosu: aracı carisine kesilen satış belgeleri (KDV hariç, iadeler düşülmüş).
+        var customerIds = db.Intermediaries.Where(i => intermediaryId == null || i.Id == intermediaryId).Select(i => (int?)i.CustomerId);
+        var mainRevenue = await db.Sales.AsNoTracking()
+            .Where(s => customerIds.Contains(s.CustomerId) && s.Status != SaleStatus.Cancelled && s.SaleDate >= fromUtc && s.SaleDate < toUtc)
+            .SumAsync(s => (decimal?)(s.NetTotal - s.ReturnedNetAmount), ct) ?? 0;
         var collections = await db.IntermediaryCollections.AsNoTracking()
             .Where(c => c.CollectedAt >= fromUtc && c.CollectedAt < toUtc && (intermediaryId == null || c.IntermediaryId == intermediaryId))
             .SumAsync(c => (decimal?)c.Amount, ct) ?? 0;
@@ -413,9 +506,10 @@ public sealed class IntermediaryService(
     }
 
     private async Task<decimal> MainProfitAsync(int intermediaryId, DateTime fromUtc, DateTime toUtc, CancellationToken ct) =>
-        await db.IntermediarySales.AsNoTracking()
-            .Where(s => s.IntermediaryId == intermediaryId && s.Status == IntermediarySaleStatus.Completed && s.SaleDate >= fromUtc && s.SaleDate < toUtc)
-            .SumAsync(s => (decimal?)(s.Sale.GrossProfit - s.Sale.ReturnedNetAmount + s.Sale.ReturnedCost), ct) ?? 0;
+        await db.Sales.AsNoTracking()
+            .Where(s => db.Intermediaries.Any(i => i.Id == intermediaryId && i.CustomerId == s.CustomerId) && s.Status != SaleStatus.Cancelled &&
+                        s.SaleDate >= fromUtc && s.SaleDate < toUtc)
+            .SumAsync(s => (decimal?)(s.GrossProfit - s.ReturnedNetAmount + s.ReturnedCost), ct) ?? 0;
 
     internal async Task<decimal> BalanceAsync(int customerId, CancellationToken ct) =>
         await db.Accounts.AsNoTracking().Where(a => a.CustomerId == customerId).Select(a => (decimal?)a.Balance).FirstOrDefaultAsync(ct) ?? 0;
@@ -443,7 +537,7 @@ public sealed class IntermediaryService(
     }
 
     internal static IntermediarySaleDto ToDto(IntermediarySale s) => new(s.Id, s.SaleNo, s.SaleDate, s.Status, s.IntermediaryCustomerId,
-        s.IntermediaryCustomer?.Name, s.SaleId, s.Sale.SaleNo, s.EndTotal, s.PurchaseTotal, s.Margin, s.Sale.GrandTotal, s.Notes,
+        s.IntermediaryCustomer?.Name, s.SaleId, s.Sale?.SaleNo, s.EndTotal, s.PurchaseTotal, s.Margin, s.Sale?.GrandTotal, s.Notes,
         s.Items.OrderBy(i => i.Id).Select(i => new IntermediarySaleLineDto(i.ProductVariantId, $"{i.ProductVariant.Product.Name} {i.ProductVariant.Name}",
             i.ProductVariant.Sku, i.Quantity, i.ReferencePrice, i.PurchaseUnitPrice, i.EndUnitPrice, i.PurchaseTotal, i.EndTotal)).ToList());
 

@@ -47,8 +47,15 @@ public enum IntermediarySaleStatus
 }
 
 /// <summary>
-/// Aracının son müşteriye satışı. Kaydedildiği anda ana işletmede aracıya karşı toptan satış belgesi (<see cref="SaleId"/>) oluşur;
-/// stok yalnız o belgeyle, bir kez düşer. Aynı istek (<see cref="ClientRequestId"/>) tekrar gelirse yeni kayıt oluşmaz.
+/// Aracının (Satıcı 2) kendi müşterisine (Satıcı 3) satışı. İki adımlı akış (v2.0):
+/// <list type="number">
+/// <item>Ana işletme ürünü aracıya satar ("Aracıya satış"): normal toptan satış belgesi, fiyat elle girilir, stok burada bir kez düşer,
+/// aracının carisine borç yazılır. Ürün aracının elindeki stoğa geçer.</item>
+/// <item>Aracı elindeki üründen kendi müşterisine satar (bu kayıt): fiyat elle girilir; ana işletmenin stoğuna, cirosuna ve carisine
+/// dokunmaz (<see cref="SaleId"/> boştur).</item>
+/// </list>
+/// 2.0'ın ilk sürümünde iki adım birleşikti; o dönemin kayıtlarında <see cref="SaleId"/> o anda oluşan ana işletme belgesini gösterir.
+/// Aynı istek (<see cref="ClientRequestId"/>) tekrar gelirse yeni kayıt oluşmaz.
 /// </summary>
 public class IntermediarySale : BaseEntity
 {
@@ -60,13 +67,13 @@ public class IntermediarySale : BaseEntity
     public DateTime SaleDate { get; set; }
     public IntermediarySaleStatus Status { get; set; } = IntermediarySaleStatus.Completed;
 
-    /// <summary>Ana işletmenin aracıya kestiği satış belgesi.</summary>
-    public int SaleId { get; set; }
-    public Sale Sale { get; set; } = null!;
+    /// <summary>Yalnız eski (birleşik akış) kayıtlarda: o anda oluşan ana işletme belgesi. Yeni kayıtlarda boştur.</summary>
+    public int? SaleId { get; set; }
+    public Sale? Sale { get; set; }
 
     /// <summary>Aracının son müşteriye satış toplamı (aracının cirosu).</summary>
     public decimal EndTotal { get; set; }
-    /// <summary>Aynı ürünlerin aracıya satış toplamı (ana işletme belgesindeki satır tutarlarının KDV hariç toplamı).</summary>
+    /// <summary>Satılan ürünlerin aracıya maliyeti: aracının ana işletmeden ortalama alış fiyatı (KDV hariç) × miktar.</summary>
     public decimal PurchaseTotal { get; set; }
     /// <summary>Aracının brüt fiyat farkı = EndTotal − PurchaseTotal.</summary>
     public decimal Margin { get; set; }
@@ -87,7 +94,7 @@ public class IntermediarySaleItem
     public decimal Quantity { get; set; }
     /// <summary>Ana işletmenin referans (perakende etiket) fiyatı.</summary>
     public decimal ReferencePrice { get; set; }
-    /// <summary>Ana işletmenin aracıya birim satış fiyatı (toptan fiyat kuralıyla).</summary>
+    /// <summary>Aracının bu ürünü ana işletmeden ortalama alış fiyatı (KDV hariç).</summary>
     public decimal PurchaseUnitPrice { get; set; }
     /// <summary>Aracının son müşteriye birim satış fiyatı.</summary>
     public decimal EndUnitPrice { get; set; }

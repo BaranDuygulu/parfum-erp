@@ -312,6 +312,10 @@ export const intermediariesApi = {
   create: (input: T.IntermediaryInput) => api.post<T.IntermediaryDetail>('/intermediaries', input),
   update: (id: number, input: T.IntermediaryInput) => api.put<T.IntermediaryDetail>(`/intermediaries/${id}`, input),
   channelSplit: (from?: string, to?: string) => api.get<T.ChannelSplit>('/intermediaries/channel-split', { from, to }),
+  /** 1. adım: ana işletmeden aracıya satış (fiyat elle; stok burada düşer). */
+  sellTo: (id: number, input: T.IntermediaryPurchaseInput) => api.post<T.SaleDetail>(`/intermediaries/${id}/purchases`, input),
+  /** 2. adım aracı adına: aracının kendi müşterisine satışı (ana işletmeye yansımaz). */
+  recordEndSale: (id: number, input: T.PortalSaleInput) => api.post<T.IntermediarySale>(`/intermediaries/${id}/end-sales`, input),
 }
 
 /** Aracı satıcı portalı: yalnız oturumdaki aracının kendi kayıtları. */

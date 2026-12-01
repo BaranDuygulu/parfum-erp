@@ -46,12 +46,12 @@ public sealed record IntermediarySaleDto(
     IntermediarySaleStatus Status,
     int? CustomerId,
     string? CustomerName,
-    int MainSaleId,
-    string MainSaleNo,
+    int? MainSaleId,
+    string? MainSaleNo,
     decimal EndTotal,
     decimal PurchaseTotal,
     decimal Margin,
-    decimal MainGrandTotal,
+    decimal? MainGrandTotal,
     string? Notes,
     IReadOnlyList<IntermediarySaleLineDto> Lines);
 
@@ -84,7 +84,9 @@ public sealed record IntermediaryDetailDto(
     decimal? ThisMonthMainProfit,
     decimal? AllTimeMainProfit,
     IReadOnlyList<IntermediarySaleDto> RecentSales,
-    IReadOnlyList<IntermediaryCollectionDto> RecentCollections);
+    IReadOnlyList<IntermediaryCollectionDto> RecentCollections,
+    IReadOnlyList<IntermediaryHoldingDto> Holdings,
+    IReadOnlyList<IntermediaryPurchaseSummaryDto> RecentPurchases);
 
 public sealed record IntermediaryInput(
     string Name,
@@ -199,3 +201,55 @@ public sealed record PortalReportRow(string Period, IntermediaryFigures Figures)
 
 public sealed record PortalReportDto(DateOnly From, DateOnly To, string GroupBy, IntermediaryFigures Total, decimal DebtToMain,
     IReadOnlyList<PortalReportRow> Rows);
+
+// ---------------- Aracıya satış (Satıcı 1 → Satıcı 2) ----------------
+
+/// <summary>Ana işletmenin aracıya satış satırı. Birim fiyat elle girilir (KDV kuralı <see cref="IntermediaryPurchaseInput.PricesIncludeVat"/>).</summary>
+public sealed record IntermediaryPurchaseLineInput(int ProductVariantId, decimal Quantity, decimal UnitPrice);
+
+public sealed record IntermediaryPurchaseInput(
+    string ClientRequestId,
+    IReadOnlyList<IntermediaryPurchaseLineInput> Lines,
+    bool PricesIncludeVat = false,
+    string? Notes = null);
+
+public sealed class IntermediaryPurchaseInputValidator : AbstractValidator<IntermediaryPurchaseInput>
+{
+    public IntermediaryPurchaseInputValidator()
+    {
+        RuleFor(x => x.ClientRequestId).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.Lines).NotEmpty().WithMessage("En az bir ürün ekleyin.");
+        RuleForEach(x => x.Lines).ChildRules(l =>
+        {
+            l.RuleFor(x => x.ProductVariantId).GreaterThan(0);
+            l.RuleFor(x => x.Quantity).GreaterThan(0).WithMessage("Miktar sıfırdan büyük olmalı.")
+                .Must(q => q == Math.Floor(q)).WithMessage("Miktar tam sayı olmalı.").LessThanOrEqualTo(100000);
+            l.RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0).WithMessage("Birim fiyat negatif olamaz.");
+        });
+        RuleFor(x => x.Notes).MaximumLength(500);
+    }
+}
+
+/// <summary>Aracının elindeki stok: ana işletmeden aldığı (iadeler düşülmüş) − kendi müşterilerine sattığı.</summary>
+public sealed record IntermediaryHoldingDto(
+    int ProductVariantId,
+    string ProductName,
+    string Sku,
+    string? Barcode,
+    string? ImageUrl,
+    decimal ReferencePrice,
+    decimal Purchased,
+    decimal Sold,
+    decimal OnHand,
+    decimal AveragePurchasePrice);
+
+/// <summary>Ana işletmenin aracıya yaptığı satış belgesi (özet).</summary>
+public sealed record IntermediaryPurchaseSummaryDto(
+    int SaleId,
+    string SaleNo,
+    DateTime SaleDate,
+    decimal Quantity,
+    decimal NetTotal,
+    decimal GrandTotal,
+    bool PricesIncludeVat,
+    string Status);

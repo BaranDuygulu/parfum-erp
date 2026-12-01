@@ -156,7 +156,9 @@ export interface IntermediarySaleLine {
 }
 export interface IntermediarySale {
   id: number; saleNo: string; saleDate: IsoDateTime; status: 'Completed' | 'Cancelled'; customerId: number | null; customerName: string | null
-  mainSaleId: number; mainSaleNo: string; endTotal: number; purchaseTotal: number; margin: number; mainGrandTotal: number; notes: string | null
+  /** Yalnız eski (birleşik akış) kayıtlarda dolu; yeni akışta aracının satışı ana işletme belgesi oluşturmaz. */
+  mainSaleId: number | null; mainSaleNo: string | null; endTotal: number; purchaseTotal: number; margin: number; mainGrandTotal: number | null
+  notes: string | null
   lines: IntermediarySaleLine[]
 }
 export interface IntermediaryCollection {
@@ -167,6 +169,20 @@ export interface IntermediaryDetail {
   customerCode: string; paymentTermDays: number; creditLimit: number; loginEmail: string | null
   loginMustChangePassword: boolean; balance: number; thisMonth: IntermediaryFigures; allTime: IntermediaryFigures
   thisMonthMainProfit: number | null; allTimeMainProfit: number | null; recentSales: IntermediarySale[]; recentCollections: IntermediaryCollection[]
+  holdings: IntermediaryHolding[]; recentPurchases: IntermediaryPurchaseSummary[]
+}
+/** Aracının elindeki stok: ana işletmeden aldığı (iadeler düşülmüş) − kendi müşterilerine sattığı. */
+export interface IntermediaryHolding {
+  productVariantId: number; productName: string; sku: string; barcode: string | null; imageUrl: string | null; referencePrice: number
+  purchased: number; sold: number; onHand: number; averagePurchasePrice: number
+}
+export interface IntermediaryPurchaseSummary {
+  saleId: number; saleNo: string; saleDate: IsoDateTime; quantity: number; netTotal: number; grandTotal: number; pricesIncludeVat: boolean; status: string
+}
+/** Satıcı 1 → Satıcı 2: birim fiyat elle girilir. */
+export interface IntermediaryPurchaseInput {
+  clientRequestId: string; pricesIncludeVat: boolean; notes?: string | null
+  lines: { productVariantId: number; quantity: number; unitPrice: number }[]
 }
 export interface IntermediaryInput {
   name: string; phone: string | null; email: string | null; notes: string | null; isActive: boolean

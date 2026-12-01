@@ -46,7 +46,7 @@ internal sealed class IntermediarySaleConfiguration : IEntityTypeConfiguration<I
         b.HasOne(x => x.Intermediary).WithMany().HasForeignKey(x => x.IntermediaryId);
         b.HasOne(x => x.IntermediaryCustomer).WithMany().HasForeignKey(x => x.IntermediaryCustomerId);
         b.HasOne(x => x.Sale).WithMany().HasForeignKey(x => x.SaleId);
-        b.HasIndex(x => x.SaleId).IsUnique();
+        b.HasIndex(x => x.SaleId).IsUnique().HasFilter("[SaleId] IS NOT NULL");
         b.HasIndex(x => new { x.IntermediaryId, x.SaleDate });
         b.HasMany(x => x.Items).WithOne(x => x.IntermediarySale).HasForeignKey(x => x.IntermediarySaleId).OnDelete(DeleteBehavior.Cascade);
     }

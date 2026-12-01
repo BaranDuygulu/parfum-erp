@@ -1127,7 +1127,7 @@ namespace ParfumErp.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("SaleDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("SaleId")
+                    b.Property<int?>("SaleId")
                         .HasColumnType("int");
 
                     b.Property<string>("SaleNo")
@@ -1155,7 +1155,8 @@ namespace ParfumErp.Infrastructure.Persistence.Migrations
                     b.HasIndex("IntermediaryCustomerId");
 
                     b.HasIndex("SaleId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[SaleId] IS NOT NULL");
 
                     b.HasIndex("SaleNo")
                         .IsUnique();
@@ -4028,9 +4029,7 @@ namespace ParfumErp.Infrastructure.Persistence.Migrations
 
                     b.HasOne("ParfumErp.Domain.Sales.Sale", "Sale")
                         .WithMany()
-                        .HasForeignKey("SaleId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .HasForeignKey("SaleId");
 
                     b.Navigation("Intermediary");
 
