@@ -45,7 +45,8 @@ function ShipForm({ order, onClose }: { order: WholesaleOrderDetail; onClose: ()
   const [qty, setQty] = useState<Record<number, number | null>>(() => Object.fromEntries(pending.map((i) => [i.id, i.remainingQuantity])))
   const [company, setCompany] = useState(order.shippingCompany ?? '')
   const [tracking, setTracking] = useState('')
-  const [createShipment, setCreateShipment] = useState(true)
+  // Kargo entegrasyonu yok: demo kayıt varsayılan olarak kapalı (gerçek takip numarasını elle girin).
+  const [createShipment, setCreateShipment] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [shortages, setShortages] = useState<Shortage[] | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -208,7 +209,7 @@ function ShipForm({ order, onClose }: { order: WholesaleOrderDetail; onClose: ()
           disabled={!!tracking.trim() || !company.trim()}
           onCheckedChange={(v) => setCreateShipment(v === true)}
         />
-        Kargo kaydı oluştur (takip numarası otomatik alınır)
+        Demo kargo kaydı oluştur (kargo firması bağlı değil; gerçek gönderi oluşmaz, takip no "DEMO…" olur)
       </label>
 
       <DialogFooter className="flex-col sm:flex-row sm:items-center sm:justify-between">

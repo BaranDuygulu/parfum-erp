@@ -42,5 +42,11 @@ if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
 
 Step 'Installer'
 Copy-Item (Join-Path $publishDir 'ParfumERP.exe') $output -Force
+$version = ([xml](Get-Content $project)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+$versioned = Join-Path $root "artifacts\AltayliParfume-Kurulum-v$version.exe"
+Copy-Item $output $versioned -Force
+$hash = (Get-FileHash $versioned -Algorithm SHA256).Hash
+Set-Content -Path "$versioned.sha256" -Value "$hash  $(Split-Path $versioned -Leaf)" -Encoding ASCII
 $size = [Math]::Round((Get-Item $output).Length / 1MB, 1)
 Write-Host "Ready: $output ($size MB)" -ForegroundColor Green
+Write-Host "Ready: $versioned (SHA-256 $hash)" -ForegroundColor Green

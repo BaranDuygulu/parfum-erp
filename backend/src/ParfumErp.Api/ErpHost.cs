@@ -195,7 +195,7 @@ public static class ErpHost
         app.MapControllers();
         app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
             await db.Database.CanConnectAsync(ct)
-                ? Results.Ok(new { status = "ok" })
+                ? Results.Ok(new { status = "ok", app = "ParfumERP" })
                 : Results.Problem("Veritabanına ulaşılamıyor.", statusCode: 503)).AllowAnonymous();
 
         if (serveSpa)

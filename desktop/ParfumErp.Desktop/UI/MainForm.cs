@@ -91,6 +91,16 @@ internal sealed class MainForm : Form
 
             var progress = new Progress<ServerProgress>(ShowProgress);
             var ct = _lifetime.Token;
+
+            // Arka plan sunucusu (--app --headless, oturum açılışında) zaten çalışıyorsa ikinci sunucu başlatılmaz; pencere ona bağlanır.
+            if (await ServerHost.FindRunningAsync(_config.Port, ct) is { } running)
+            {
+                Log.Info($"Arka planda çalışan sunucu kullanılıyor: {running}");
+                ShowProgress(new ServerProgress("Arayüz açılıyor…"));
+                await OpenUiAsync(running);
+                return;
+            }
+
             var server = new ServerHost();
             _server = server;
 

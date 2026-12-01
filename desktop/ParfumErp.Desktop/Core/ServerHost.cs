@@ -51,6 +51,30 @@ internal sealed partial class ServerHost : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Bu bilgisayarda, verilen portta zaten çalışan bir Altaylı Parfüme sunucusu (ör. arka plan modu) varsa adresini döndürür.
+    /// Yalnız 127.0.0.1 denetlenir; yanıt uygulamanın kendi sağlık yanıtı değilse null döner.
+    /// </summary>
+    public static async Task<string?> FindRunningAsync(int port, CancellationToken ct)
+    {
+        if (port is <= 1024 or >= 65536 || IsFree(port))
+        {
+            return null;
+        }
+
+        var url = $"http://127.0.0.1:{port}";
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+            var body = await http.GetStringAsync(url + "/health", ct);
+            return body.Contains("\"app\":\"ParfumERP\"", StringComparison.Ordinal) ? url : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Sunucuyu kurar (henüz dinlemeye başlamaz).</summary>
     public void Build(AppConfig config, int port, IProgress<ServerProgress>? progress = null)
     {

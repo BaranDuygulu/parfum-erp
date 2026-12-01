@@ -3,14 +3,24 @@
 **Aşama 1: Mevcut sistem analizi ve revizyon planı**
 Tarih: 30.11.2026 · Temel sürüm: ParfumERP v1.0.4 (`1db8f27`)
 
-| Aşama | Durum |
-|---|---|
-| 1 · Analiz ve plan | ✅ Onaylandı |
-| 2a · Güvenlik ağı (yedekleme) | ✅ Tamamlandı, **onay bekliyor** ([rapor](#aşama-2a-raporu)) |
-| 2 ve sonrası | Başlanmadı; onayınızı bekliyor |
+| Aşama | Durum | Commit |
+|---|---|---|
+| 1 · Analiz ve plan | ✅ Onaylandı | — |
+| 2a · Güvenlik ağı (yedekleme) | ✅ Tamamlandı ([rapor](#aşama-2a-raporu)) | `38cf46f` |
+| 2 · Altaylı marka / arayüz, menü sadeleştirme | ✅ Tamamlandı | `cf11b9f` |
+| 3 · Kolay POS (referans fiyat, fiyat denetimi, iptal, harfli barkod) | ✅ Tamamlandı | `acd3b8c` |
+| 4 · İki satıcının finansal ayrımı + mobil aracı portalı | ✅ Tamamlandı | `e2a8fcb` |
+| 5 · Barkod içe aktarma + etiket yazdırma | ✅ Yazılım tamam · ⚠️ gerçek Xprinter ile **doğrulanmadı** | `3b9091c` |
+| 6/8 · Kart POS adaptörü (manuel onay modu) | ✅ Altyapı · ⚠️ banka/cihaz **bağlı değil** | `f7df528` |
+| 9 · e-Fatura / e-Arşiv adaptörü | ✅ Altyapı (taslak + durum takibi) · ⚠️ entegratör **bağlı değil** | `f7df528` |
+| 10 · Raporlar (kanal ayrımı, aracı, kart) + ilk kurulum sihirbazı | ✅ Tamamlandı | `f86673d` |
+| 7 · Uzaktan erişim (arka plan sunucusu, tünel belgesi) | ✅ Altyapı · ⚠️ gerçek tünelle **test edilmedi** | bkz. git log |
+| 11 · Kurulum dosyası v2.0.0, izole kurulum testi | bkz. teslim raporu | bkz. git log |
 
-Bu belge, "ALTAYLI PARFÜME – PARFUMERP v1.0.4 Kapsamlı Revizyon Talimatı"nın 1. aşamasıdır. Bu aşamada **kodda ve veritabanında
-hiçbir değişiklik yapılmamıştır.** Yalnızca bu belge ve logo dosyası (`docs/brand/altayli-parfume-logo.webp`) eklenmiştir.
+Teslim raporu: [`TESLIM_RAPORU.md`](TESLIM_RAPORU.md) · Kullanım: [`KULLANIM_KILAVUZU.md`](KULLANIM_KILAVUZU.md) · Uzaktan erişim: [`UZAKTAN_ERISIM.md`](UZAKTAN_ERISIM.md)
+
+Bu belge, "ALTAYLI PARFÜME – PARFUMERP v1.0.4 Kapsamlı Revizyon Talimatı"nın 1. aşamasıdır (analiz bölümü aşağıda, o günkü hâliyle
+korunmuştur). Uygulanan aşamaların durumu yukarıdaki tablodadır.
 
 ---
 

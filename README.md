@@ -265,12 +265,19 @@ ekranından yönetilir.
 
 ---
 
-## Entegrasyonlar (demo modu)
+## Entegrasyonlar
 
-Gerçek banka transferi, ödeme, e-fatura / e-arşiv, SMS, e-posta veya kargo **yapılmaz** (SMS ve banka için sağlayıcı tanımlı değildir). Bu işlemler için arayüzler
-(`IInvoiceProvider`, `IEmailProvider`, `IShippingProvider`, `IPaymentProvider`) ve **demo sağlayıcılar** vardır: çağrılar yalnız
-kaydedilir (**Ayarlar → Sistem → Entegrasyonlar**) ve fişlerde "bilgi fişidir, mali değeri yoktur" yazar. Gerçek sağlayıcı eklemek için
-ilgili arayüzü uygulayıp `Infrastructure/DependencyInjection.cs` içinde kaydetmek yeterlidir.
+Gerçek banka transferi, kart çekimi, e-fatura / e-arşiv, SMS, e-posta veya kargo **yapılmaz.** Sağlayıcılar henüz seçilmedi.
+
+| Alan | Arayüz | Varsayılan | Davranış |
+|---|---|---|---|
+| Kart POS | `ICardPaymentTerminal` | `NotConfiguredCardTerminal` | Hiçbir çekim yapmaz. Kasada **manuel onay modu**: cihazdan çekim + "cihazda onaylandı" işareti; kayıtlar `CardPaymentTransactions` |
+| e-Fatura / e-Arşiv | `IEDocumentProvider` | `NotConfiguredEDocumentProvider` | Belge göndermez. Taslak (ETTN) hazırlanır, eksik bilgiler listelenir; resmî numara yalnız entegratör kabulünde yazılır |
+| e-posta | `IEmailProvider` | Demo | Yalnız `IntegrationLog` kaydı |
+| Kargo | `IShippingProvider` | Demo | `DEMO…` takip numarası; gerçek gönderi oluşturulmaz |
+
+Gerçek sağlayıcı eklemek için ilgili arayüzü uygulayıp `Infrastructure/DependencyInjection.cs` içindeki kaydı değiştirmek yeterlidir.
+Gereken bilgiler için `docs/TESLIM_RAPORU.md` › "Sizden beklenenler".
 
 ---
 

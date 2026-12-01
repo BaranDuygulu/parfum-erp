@@ -42,6 +42,14 @@ internal static class Program
             return ok ? 0 : 1;
         }
 
+        // Uzaktan erişim (aracı portalı / tünel) için: sunucunun pencere kapalıyken de çalışması. Kullanıcı isteğiyle,
+        // yalnız bu Windows kullanıcısı için oturum açılışında başlayan bir zamanlanmış görev oluşturur / kaldırır.
+        if (args.Has("--register-background") || args.Has("--unregister-background"))
+        {
+            Log.Echo = true;
+            return BackgroundTask.Run(register: args.Has("--register-background"));
+        }
+
         if (args.Has("--check-prerequisites"))
         {
             Console.WriteLine($"WebView2: {Prerequisites.WebView2Version() ?? "YOK"}");
