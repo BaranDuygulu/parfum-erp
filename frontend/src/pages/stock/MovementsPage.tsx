@@ -17,9 +17,9 @@ import { P } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { keys, materialsApi, stockApi, variantsApi } from '@/services'
 import type { MovementQuery, StockKind, StockMovement, StockMovementType } from '@/types'
-import { FilterChip, KindTag, PeriodFilter, WarehouseSelect } from './components/StockBits'
+import { FilterChip, KindTag, PeriodFilter } from './components/StockBits'
 import {
-  movementSourceLink, movementTypeTones, periodParams, qty, readPeriod, resolvePeriod, sourceTypeLabels, useParamUpdater, useWarehouses,
+  movementSourceLink, movementTypeTones, periodParams, qty, readPeriod, resolvePeriod, sourceTypeLabels, useParamUpdater,
 } from './stock-utils'
 
 const movementTypes = Object.keys(movementTypeLabels) as StockMovementType[]
@@ -27,7 +27,7 @@ const stop = (e: MouseEvent) => e.stopPropagation()
 
 /**
  * Stok hareket defteri: her stok değişikliği önceki/sonraki miktarıyla değiştirilemez bir satır olarak yazılır.
- * URL: ?productVariantId=<id> / ?materialId=<id> (kalem geçmişi), warehouseId, type, kind, period/from/to, search.
+ * URL: ?productVariantId=<id> / ?materialId=<id> (kalem geçmişi), type, kind, period/from/to, search.
  */
 export default function MovementsPage() {
   usePageTitle('Stok hareketleri')
@@ -40,7 +40,6 @@ export default function MovementsPage() {
   const materialId = list.getNumber('materialId')
   const kindParam = list.get('kind') as StockKind | undefined
   const kind: StockKind | undefined = variantId ? 'product' : materialId ? 'material' : kindParam
-  const warehouseId = list.getNumber('warehouseId')
   const type = list.get('type') as StockMovementType | undefined
   const period = readPeriod(list.get)
   const range = resolvePeriod(period)
@@ -50,7 +49,6 @@ export default function MovementsPage() {
     productVariantId: variantId,
     materialId: variantId ? undefined : materialId,
     kind,
-    warehouseId,
     type,
     from: range.from,
     to: range.to,
@@ -80,8 +78,7 @@ export default function MovementsPage() {
     ? variant.data?.productId ? `/products/${variant.data.productId}` : null
     : materialId ? `/materials/${materialId}` : null
 
-  const warehouses = useWarehouses()
-  const filtered = !!(list.search || variantId || materialId || kindParam || warehouseId || type || period)
+  const filtered = !!(list.search || variantId || materialId || kindParam || type || period)
 
   const filterByItem = (m: StockMovement) =>
     setParams(m.kind === 'product'
@@ -117,7 +114,6 @@ export default function MovementsPage() {
         </div>
       ),
     },
-    { key: 'warehouse', header: 'Depo', hideBelow: 'lg', cell: (m) => <span className="whitespace-nowrap">{m.warehouseName}</span> },
     {
       key: 'type',
       header: 'Hareket',
@@ -218,7 +214,6 @@ export default function MovementsPage() {
             emptyLabel="Tüm hareket tipleri"
             options={movementTypes.map((t) => ({ value: t, label: movementTypeLabels[t] }))}
           />
-          <WarehouseSelect className="sm:w-44" value={warehouseId} onChange={(v) => list.setFilter('warehouseId', v)} />
         </FilterBar>
 
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -236,20 +231,13 @@ export default function MovementsPage() {
               )}
             </FilterChip>
           )}
-          {warehouseId && (
-            <FilterChip
-              label="Depo"
-              value={warehouses.data?.find((w) => w.id === warehouseId)?.name ?? `#${warehouseId}`}
-              onClear={() => list.setFilter('warehouseId', null)}
-            />
-          )}
           {filtered && (
             <Button
               variant="ghost"
               size="sm"
               className="self-start sm:ml-auto"
               onClick={() =>
-                setParams({ search: null, productVariantId: null, materialId: null, kind: null, warehouseId: null, type: null, ...periodParams(null) })
+                setParams({ search: null, productVariantId: null, materialId: null, kind: null, type: null, ...periodParams(null) })
               }
             >
               <FilterX /> Filtreleri temizle
@@ -336,7 +324,6 @@ function MovementMobileCard({ m, showCost, onItem }: { m: StockMovement; showCos
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <StatusBadge tone={movementTypeTones[m.type]}>{movementTypeLabels[m.type]}</StatusBadge>
-            <span>{m.warehouseName}</span>
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1 text-right">

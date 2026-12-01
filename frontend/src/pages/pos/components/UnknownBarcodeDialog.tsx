@@ -18,9 +18,8 @@ import type { VariantLookup } from '@/types'
  * Tanımsız barkod okutulunca açılır: barkod mevcut bir ürüne bağlanır (ürünün ek barkodu olur) ve ürün sepete eklenir.
  * Yetkisi olmayan kullanıcıya ne yapması gerektiği anlatılır; barkod sessizce yok sayılmaz.
  */
-export function UnknownBarcodeDialog({ code, warehouseId, onClose, onLinked }: {
+export function UnknownBarcodeDialog({ code, onClose, onLinked }: {
   code: string | null
-  warehouseId: number | null
   onClose: () => void
   onLinked: (variant: VariantLookup, multiplier: number) => void
 }) {
@@ -31,7 +30,7 @@ export function UnknownBarcodeDialog({ code, warehouseId, onClose, onLinked }: {
   const link = useMutation({
     mutationFn: async () => {
       await variantsApi.addBarcode(variant!.id, { code: code!, multiplier: 1, description: 'Satış ekranında eşleştirildi' })
-      return variantsApi.byBarcode(code!, warehouseId)
+      return variantsApi.byBarcode(code!)
     },
     onSuccess: async (found) => {
       toast.success(`Barkod ${found.variant.displayName} ürününe bağlandı.`)
@@ -63,7 +62,6 @@ export function UnknownBarcodeDialog({ code, warehouseId, onClose, onLinked }: {
             <p>Bu barkod hangi ürüne ait? Ürünü seçin; barkod o ürüne eklenir ve ürün sepete konur. Bir sonraki okutmada doğrudan bulunur.</p>
             <Field label="Ürün">
               <VariantPicker
-                warehouseId={warehouseId}
                 value={variant?.id ?? null}
                 selectedLabel={variant?.displayName}
                 onChange={setVariant}

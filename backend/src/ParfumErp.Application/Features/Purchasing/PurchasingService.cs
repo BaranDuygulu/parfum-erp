@@ -263,6 +263,8 @@ public sealed class PurchasingService(
                 throw new BusinessRuleException("Teslim alınan miktar girilmedi.");
             }
 
+            // Tek depo: mal kabul her zaman merkez depoya.
+            order.WarehouseId = await warehouses.CentralAsync(token);
             var receipt = await CreateReceiptAsync(order.SupplierId, order.WarehouseId, order.Id, input.SupplierInvoiceNo, input.DueDate,
                 input.Notes, lines, token);
             order.Status = order.Items.All(i => i.ReceivedQuantity >= i.Quantity)

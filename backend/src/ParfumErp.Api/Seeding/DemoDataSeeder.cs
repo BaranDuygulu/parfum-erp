@@ -156,7 +156,7 @@ public sealed class DemoDataSeeder(
         _users["accounting"] = users["accounting@example.com"];
 
         _merkez = await db.Warehouses.Where(w => w.Type == WarehouseType.Main).Select(w => w.Id).FirstAsync(ct);
-        _magaza = await db.Warehouses.Where(w => w.Type == WarehouseType.Store).Select(w => w.Id).FirstAsync(ct);
+        _magaza = _merkez; // tek depo: mağaza satışları da merkez depodan
         _kasa = await db.CashAccounts.Where(a => a.Type == CashAccountType.Cash).Select(a => a.Id).FirstAsync(ct);
         _pos = await db.CashAccounts.Where(a => a.Type == CashAccountType.PosTerminal).Select(a => a.Id).FirstAsync(ct);
         _banka = await db.CashAccounts.Where(a => a.Type == CashAccountType.Bank).Select(a => a.Id).FirstAsync(ct);
@@ -358,8 +358,6 @@ public sealed class DemoDataSeeder(
             await ProduceAsync(v.Id, qty, day, ct);
         }
 
-        // Mağaza açılış stoğu
-        await TransferToStoreAsync(day, force: true, ct);
     }
 
     // ------------------------------------------------------------------ günlük akış
@@ -379,12 +377,6 @@ public sealed class DemoDataSeeder(
         if (dow != DayOfWeek.Sunday)
         {
             await At(day, 9, 0, "production", () => PlanProductionAsync(day, ct));
-        }
-
-        // Pazartesi 09:40 mağazaya transfer
-        if (dow == DayOfWeek.Monday)
-        {
-            await At(day, 9, 40, "warehouse", () => TransferToStoreAsync(day, force: false, ct));
         }
 
         // Perakende satışlar
@@ -496,7 +488,7 @@ public sealed class DemoDataSeeder(
         var since = clock.UtcNow.AddDays(-30);
         var sold = await db.StockMovements.AsNoTracking()
             .Where(m => m.ProductVariantId != null && m.CreatedAt >= since &&
-                        (m.Type == StockMovementType.RetailSale || m.Type == StockMovementType.WholesaleSale || m.Type == StockMovementType.TransferOut))
+                        (m.Type == StockMovementType.RetailSale || m.Type == StockMovementType.WholesaleSale))
             .GroupBy(m => m.ProductVariantId!.Value)
             .Select(g => new { g.Key, Qty = -g.Sum(m => m.Quantity) })
             .ToDictionaryAsync(x => x.Key, x => x.Qty, ct);
@@ -601,32 +593,6 @@ public sealed class DemoDataSeeder(
     }
 
     // ------------------------------------------------------------------ perakende
-
-    private async Task TransferToStoreAsync(DateOnly day, bool force, CancellationToken ct)
-    {
-        var storeStock = await db.StockBalances.AsNoTracking().Where(b => b.WarehouseId == _magaza && b.ProductVariantId != null)
-            .ToDictionaryAsync(b => b.ProductVariantId!.Value, b => b.Quantity, ct);
-        var mainStock = await db.StockBalances.AsNoTracking().Where(b => b.WarehouseId == _merkez && b.ProductVariantId != null)
-            .ToDictionaryAsync(b => b.ProductVariantId!.Value, b => b.Quantity, ct);
-
-        var lines = new List<StockDocumentLineInput>();
-        foreach (var v in _variants)
-        {
-            var target = v.Product.Popularity * (v.Size == 100 ? 2 : v.Size == 50 ? 1.5m : 1) + 4;
-            var current = storeStock.GetValueOrDefault(v.Id);
-            var need = Math.Ceiling(target - current);
-            var available = mainStock.GetValueOrDefault(v.Id);
-            if ((force || current < target * 0.6m) && need > 0 && available > need + 10)
-            {
-                lines.Add(new StockDocumentLineInput(v.Id, null, need, null, null, null, null));
-            }
-        }
-
-        if (lines.Count > 0)
-        {
-            await stock.CreateDocumentAsync(new StockDocumentInput(StockDocumentType.Transfer, _merkez, _magaza, null, "Mağaza haftalık ikmal", null, lines), ct);
-        }
-    }
 
     private async Task RetailSaleAsync(DateOnly day, CancellationToken ct)
     {
@@ -914,14 +880,14 @@ public sealed class DemoDataSeeder(
         var bottleStock = await inventory.GetOnHandAsync(StockItemRef.Material(bottle), _merkez, ct);
         if (bottleStock > 20)
         {
-            await stock.CreateDocumentAsync(new StockDocumentInput(StockDocumentType.Waste, _merkez, null, null, "Kırık şişe (sayım)", null,
+            await stock.CreateDocumentAsync(new StockDocumentInput(StockDocumentType.Waste, null, "Kırık şişe (sayım)", null,
                 [new(null, bottle, _rng.Next(3, 10), null, null, null, null)]), ct);
         }
 
         var tester = _variants.First(v => v.Product.Code == "VD" && v.Size == 50);
         if (await inventory.GetOnHandAsync(StockItemRef.Variant(tester.Id), _magaza, ct) > 3)
         {
-            await stock.CreateDocumentAsync(new StockDocumentInput(StockDocumentType.Waste, _magaza, null, null, "Mağaza testerı (açılmış ürün)", null,
+            await stock.CreateDocumentAsync(new StockDocumentInput(StockDocumentType.Waste, null, "Mağaza testerı (açılmış ürün)", null,
                 [new(tester.Id, null, 1, null, null, null, null)]), ct);
         }
     }
@@ -944,8 +910,7 @@ public sealed class DemoDataSeeder(
                 break;
             case 95:
                 // Ege Kozmetik'e numune
-                await At(day, 12, 0, "warehouse", () => stock.CreateDocumentAsync(new StockDocumentInput(StockDocumentType.Sample, _merkez, null,
-                    _wholesaleCustomers[2].Id, "Yeni sezon numuneleri", "Mağaza testerları için",
+                await At(day, 12, 0, "warehouse", () => stock.CreateDocumentAsync(new StockDocumentInput(StockDocumentType.Sample, _wholesaleCustomers[2].Id, "Yeni sezon numuneleri", "Mağaza testerları için",
                     [new(VariantId("AN", 30), null, 6, null, null, null, null), new(VariantId("RG", 30), null, 6, null, null, null, null)]), ct));
                 break;
             case 60:
@@ -1057,7 +1022,7 @@ public sealed class DemoDataSeeder(
             var min = _materialDefs["box50"].MinStock;
             if (qty > min * 0.7m)
             {
-                await stock.CreateDocumentAsync(new StockDocumentInput(StockDocumentType.Waste, _merkez, null, null, "Nem hasarı (depo)",
+                await stock.CreateDocumentAsync(new StockDocumentInput(StockDocumentType.Waste, null, "Nem hasarı (depo)",
                     "Rutubetten deforme olan koliler ayrıldı", [new(null, box, Math.Floor(qty - min * 0.6m), null, null, null, null)]), ct);
             }
         });

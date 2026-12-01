@@ -102,11 +102,11 @@ export function EntityPicker<T>({
 
 type PickerProps<T> = Omit<EntityPickerProps<T>, 'queryKey' | 'fetch' | 'getId' | 'getLabel' | 'renderItem'>
 
-export function VariantPicker({ warehouseId, showCost, ...props }: PickerProps<VariantLookup> & { warehouseId?: number | null; showCost?: boolean }) {
+export function VariantPicker({ showCost, ...props }: PickerProps<VariantLookup> & { showCost?: boolean }) {
   return (
     <EntityPicker<VariantLookup>
-      queryKey={`variants-${warehouseId ?? 'all'}`}
-      fetch={async (search) => (await variantsApi.lookup({ search, pageSize: 20, warehouseId: warehouseId ?? undefined })).items}
+      queryKey="variants-all"
+      fetch={async (search) => (await variantsApi.lookup({ search, pageSize: 20 })).items}
       getId={(v) => v.id}
       getLabel={(v) => v.displayName}
       placeholder={props.placeholder ?? 'Ürün seçin (ad, SKU veya barkod)'}

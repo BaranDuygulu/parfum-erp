@@ -165,7 +165,7 @@ export function ReceiveDialog({ open, onOpenChange, order, onDone }: ReceiveDial
         <DialogHeader>
           <DialogTitle>Mal kabul · {order.orderNo}</DialogTitle>
           <DialogDescription>
-            {order.supplierName} · {order.warehouseName} deposuna girer. Gelmeyen kalemin miktarını 0 bırakın; kalan miktar sipariş açık kaldıkça daha sonra
+            {order.supplierName} · stoğa girer. Gelmeyen kalemin miktarını 0 bırakın; kalan miktar sipariş açık kaldıkça daha sonra
             teslim alınabilir.
           </DialogDescription>
         </DialogHeader>

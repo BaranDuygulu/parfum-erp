@@ -16,7 +16,7 @@ using ParfumErp.IntegrationTests.Infrastructure;
 namespace ParfumErp.IntegrationTests;
 
 /// <summary>
-/// Görevde istenen uçtan uca öz-test senaryosu: hammadde → satın alma → reçete/maliyet → üretim/parti → transfer →
+/// Görevde istenen uçtan uca öz-test senaryosu (tek merkez depo): hammadde → satın alma → reçete/maliyet → üretim/parti →
 /// perakende satış → toptan kademe fiyatı → sevk → cari → tahsilat → iade → rapor. Her adımın sonucunu doğrular.
 /// </summary>
 [Collection(ErpCollection.Name)]
@@ -104,11 +104,14 @@ public sealed class BusinessScenarioTests(ErpFactory factory)
         Assert.Equal(18.25m, (await api.GetAsync($"/api/materials/{alcohol}")).Dec("stock"));
         Assert.Equal(150m, (await api.GetAsync($"/api/materials/{bottle}")).Dec("stock"));
 
-        // 11) Mağazaya transfer (20 adet)
-        await api.PostAsync("/api/stock/documents", new StockDocumentInput(StockDocumentType.Transfer, main, store, null, null, null,
-            [new StockDocumentLineInput(variant, null, 20m, null, null, null, null)]));
-        Assert.Equal(30m, await TestData.VariantStockAsync(api, variant, main));
-        Assert.Equal(20m, await TestData.VariantStockAsync(api, variant, store));
+        // 11) Tek depo: depolar arası transfer yapılamaz; stok tek merkez depoda kalır.
+        var transfer = await api.SendRawAsync(HttpMethod.Post, "/api/stock/documents", new
+        {
+            type = "Transfer", reason = "Mağaza ikmali",
+            lines = new[] { new { productVariantId = variant, quantity = 20m } },
+        });
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, transfer.Status);
+        Assert.Equal(50m, await TestData.VariantStockAsync(api, variant, main));
 
         // 12) Perakende POS satışı (2 adet, nakit 1.500 → para üstü 300)
         var cashier = await factory.CashierAsync();
@@ -119,7 +122,7 @@ public sealed class BusinessScenarioTests(ErpFactory factory)
         Assert.Equal(300m, pos.Dec("changeAmount"));
         Assert.Matches(new Regex(@"^PS-\d{4}-\d{5}$"), retailSale.Str("saleNo"));
         Assert.Null(retailSale["grossProfit"]?.GetValue<decimal?>()); // kasiyer kâr göremez
-        Assert.Equal(18m, await TestData.VariantStockAsync(api, variant, store));
+        Assert.Equal(48m, await TestData.VariantStockAsync(api, variant, main));
         var retailDetail = await api.GetAsync($"/api/sales/{retailSale.Int("id")}");
         Assert.Equal(900.5m, retailDetail.Dec("grossProfit")); // 1.000 − 2×49,75
 
@@ -150,7 +153,7 @@ public sealed class BusinessScenarioTests(ErpFactory factory)
         var warehouseUser = await factory.WarehouseAsync();
         var shipped = await warehouseUser.PostAsync($"/api/wholesale-orders/{order.Int("id")}/ship", new ShipInput(null, "Test Kargo", "TRK1"));
         Assert.Equal("Shipped", shipped.Str("status"));
-        Assert.Equal(6m, await TestData.VariantStockAsync(api, variant, main));
+        Assert.Equal(24m, await TestData.VariantStockAsync(api, variant, main));
         Assert.Equal(7488m, (await api.GetAsync($"/api/customers/{customerId}"))["analytics"].Dec("balance"));
 
         // 16) Tahsilat (havale 5.000) → bakiye 2.488
@@ -166,7 +169,7 @@ public sealed class BusinessScenarioTests(ErpFactory factory)
         var refund = await cashier.PostAsync("/api/returns", new ReturnInput(retailSale.Int("id"),
             [new ReturnLineInput(saleItemId, 1m, ReturnCondition.Resellable)], PaymentMethod.Cash, "Müşteri vazgeçti", null));
         Assert.Equal(600m, refund.Dec("grandTotal"));
-        Assert.Equal(19m, await TestData.VariantStockAsync(api, variant, store));
+        Assert.Equal(25m, await TestData.VariantStockAsync(api, variant, main));
 
         // 18) Rapor: ürün satışları (kategoriyle yalnız bu ürün) — iade orijinal satıştan düşülür
         var report = await api.GetAsync($"/api/reports/product-sales?preset=Today&categoryId={category.Int("id")}");

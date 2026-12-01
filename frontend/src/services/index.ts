@@ -85,9 +85,8 @@ export const productsApi = {
 
 export const variantsApi = {
   lookup: (query: T.VariantQuery) => api.get<T.PagedResult<T.VariantLookup>>('/variants', q(query)),
-  get: (id: number, warehouseId?: number) => api.get<T.VariantLookup>(`/variants/${id}`, { warehouseId }),
-  byBarcode: (code: string, warehouseId?: number | null) =>
-    api.get<T.BarcodeLookup>(`/variants/barcode/${encodeURIComponent(code)}`, { warehouseId: warehouseId ?? undefined }),
+  get: (id: number) => api.get<T.VariantLookup>(`/variants/${id}`),
+  byBarcode: (code: string) => api.get<T.BarcodeLookup>(`/variants/barcode/${encodeURIComponent(code)}`),
   addBarcode: (id: number, input: T.BarcodeInput) => api.post<T.BarcodeDto>(`/variants/${id}/barcodes`, input),
   removeBarcode: (id: number, barcodeId: number) => api.delete(`/variants/${id}/barcodes/${barcodeId}`),
   generateBarcode: (id: number) => api.post<{ barcode: string }>(`/variants/${id}/generate-barcode`),
@@ -134,12 +133,6 @@ export const stockApi = {
   createDocument: (input: T.StockDocumentInput) => api.post<T.StockDocument>('/stock/documents', input),
 }
 
-export const warehousesApi = {
-  list: () => api.get<T.Warehouse[]>('/warehouses'),
-  create: (input: T.WarehouseInput) => api.post<T.Warehouse>('/warehouses', input),
-  update: (id: number, input: T.WarehouseInput) => api.put<T.Warehouse>(`/warehouses/${id}`, input),
-  delete: (id: number) => api.delete(`/warehouses/${id}`),
-}
 
 export const purchasingApi = {
   orders: (query: T.PurchaseOrderQuery) => api.get<T.PagedResult<T.PurchaseOrderListItem>>('/purchasing/orders', q(query)),

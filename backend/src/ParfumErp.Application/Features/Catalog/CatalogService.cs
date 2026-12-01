@@ -220,7 +220,7 @@ public sealed class CatalogService(
 
         var variants = product.Variants.OrderBy(v => v.VolumeMl).ThenBy(v => v.Name).Select(v =>
         {
-            var byWarehouse = balances.Where(b => b.VariantId == v.Id)
+            var byWarehouse = balances.Where(b => b.VariantId == v.Id && b.Quantity != 0)
                 .Select(b => new WarehouseStockDto(b.WarehouseId, b.Warehouse, b.Quantity)).ToList();
             var total = byWarehouse.Sum(b => b.Quantity);
             var recipe = recipes.FirstOrDefault(r => r.ProductVariantId == v.Id);
@@ -488,8 +488,7 @@ public sealed class CatalogService(
 
         if (query.InStock)
         {
-            var wh = query.WarehouseId;
-            q = q.Where(v => db.StockBalances.Any(b => b.ProductVariantId == v.Id && (wh == null || b.WarehouseId == wh) && b.Quantity > 0));
+            q = q.Where(v => db.StockBalances.Any(b => b.ProductVariantId == v.Id && b.Quantity > 0));
         }
 
         var page = await q.OrderBy(v => v.Product.Name).ThenBy(v => v.VolumeMl)
@@ -505,7 +504,7 @@ public sealed class CatalogService(
 
         var ids = page.Items.Select(v => v.Id).ToList();
         var total = await StockByVariantAsync(ids, null, ct);
-        var inWarehouse = query.WarehouseId is { } w ? await StockByVariantAsync(ids, w, ct) : total;
+        var inWarehouse = total; // tek depo
 
         var items = page.Items.Select(v => new VariantLookupDto(v.Id, v.ProductId, v.ProductName, v.Name,
             $"{v.ProductName} {v.Name}", v.Sku, v.Barcode, v.RetailPrice, v.WholesalePrice, v.VatRate, v.CaseSize,
@@ -564,7 +563,7 @@ public sealed class CatalogService(
                     }).FirstOrDefaultAsync(ct)
                 ?? throw NotFoundException.For("Ürün", variantId);
         var total = (await StockByVariantAsync([variantId], null, ct)).GetValueOrDefault(variantId);
-        var inWh = warehouseId is { } w ? (await StockByVariantAsync([variantId], w, ct)).GetValueOrDefault(variantId) : total;
+        var inWh = total; // tek depo
         return new VariantLookupDto(v.Id, v.ProductId, v.ProductName, v.Name, $"{v.ProductName} {v.Name}", v.Sku, v.Barcode,
             v.RetailPrice, v.WholesalePrice, v.VatRate, v.CaseSize, v.MinWholesaleQuantity, inWh, total, user.Cost(v.UnitCost),
             v.ImageUrl, v.CategoryId, v.Category, v.Brand, v.FragranceFamily, v.Active);
@@ -624,6 +623,7 @@ public sealed class CatalogService(
         }, ct);
     }
 
+    /// <summary>Ürün stokları (tek merkez depo; <paramref name="warehouseId"/> eski çağrılar için yok sayılır).</summary>
     public async Task<Dictionary<int, decimal>> StockByVariantAsync(IReadOnlyCollection<int> variantIds, int? warehouseId, CancellationToken ct)
     {
         if (variantIds.Count == 0)
@@ -632,8 +632,7 @@ public sealed class CatalogService(
         }
 
         return await db.StockBalances.AsNoTracking()
-            .Where(b => b.ProductVariantId != null && variantIds.Contains(b.ProductVariantId.Value) &&
-                        (warehouseId == null || b.WarehouseId == warehouseId))
+            .Where(b => b.ProductVariantId != null && variantIds.Contains(b.ProductVariantId.Value))
             .GroupBy(b => b.ProductVariantId!.Value)
             .Select(g => new { g.Key, Qty = g.Sum(b => b.Quantity) })
             .ToDictionaryAsync(x => x.Key, x => x.Qty, ct);

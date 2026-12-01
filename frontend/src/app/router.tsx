@@ -32,7 +32,6 @@ const StockPage = lazy(() => import('@/pages/stock/StockPage'))
 const MovementsPage = lazy(() => import('@/pages/stock/MovementsPage'))
 const LotsPage = lazy(() => import('@/pages/stock/LotsPage'))
 const StockDocumentsPage = lazy(() => import('@/pages/stock/StockDocumentsPage'))
-const WarehousesPage = lazy(() => import('@/pages/stock/WarehousesPage'))
 const CustomersPage = lazy(() => import('@/pages/customers/CustomersPage'))
 const CustomerDetailPage = lazy(() => import('@/pages/customers/CustomerDetailPage'))
 const AccountsPage = lazy(() => import('@/pages/customers/AccountsPage'))
@@ -149,7 +148,6 @@ export const router = createBrowserRouter([
       { path: 'stock/movements', element: guard([P.StockView], <MovementsPage />) },
       { path: 'stock/lots', element: guard([P.StockView], <LotsPage />) },
       { path: 'stock/documents', element: guard([P.StockView], <StockDocumentsPage />) },
-      { path: 'stock/warehouses', element: guard([P.StockView], <WarehousesPage />) },
 
       { path: 'customers/retail', element: guard([P.CustomersView], <CustomersPage type="Retail" />) },
       { path: 'customers/wholesale', element: guard([P.CustomersView], <CustomersPage type="Wholesale" />) },

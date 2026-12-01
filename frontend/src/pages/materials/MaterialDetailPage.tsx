@@ -11,7 +11,6 @@ import { DetailList, KpiCard, PageHeader, SectionCard } from '@/components/data/
 import { EmptyState, ErrorState, PageSkeleton } from '@/components/data/states'
 import { useConfirm } from '@/components/forms/confirm'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { usePageTitle } from '@/hooks'
 import { ApiError, errorMessage } from '@/lib/api'
@@ -21,9 +20,9 @@ import { costReasonLabels, materialKindLabels, materialTypeLabels, purchaseStatu
 import { P } from '@/lib/permissions'
 import { invalidateBusinessData } from '@/lib/query'
 import { cn } from '@/lib/utils'
-import { keys, materialsApi, stockApi } from '@/services'
+import { keys, materialsApi } from '@/services'
 import type { CostHistoryEntry, MaterialDetail, MaterialLot, MaterialUsage } from '@/types'
-import { CoverValue, ForecastTag, MovementsTable, WarehouseDistribution } from '@/pages/products/components/StockBits'
+import { CoverValue, ForecastTag, MovementsTable } from '@/pages/products/components/StockBits'
 import { coverDate, expiryText, expiryTone } from '@/pages/products/components/stock-helpers'
 import { MaterialFormDialog } from './components/MaterialFormDialog'
 import { useOpenPurchaseOrders, type OpenOrderLine } from './components/useOpenPurchaseOrders'
@@ -65,11 +64,6 @@ function MaterialView({ m }: { m: MaterialDetail }) {
   const listPath = m.kind === 'Raw' ? '/materials/raw' : '/materials/packaging'
   const [editOpen, setEditOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
-
-  // Depo dağılımı malzeme detayında yok; stok özetinde koduyla aranır.
-  const stockQuery = { kind: 'material' as const, search: m.code, page: 1, pageSize: 20 }
-  const stock = useQuery({ queryKey: [keys.stock, 'list', stockQuery], queryFn: () => stockApi.list(stockQuery), enabled: canStock })
-  const stockItem = stock.data?.items.find((s) => s.itemId === m.id) ?? null
 
   const open = useOpenPurchaseOrders(m.id, canPurchasing)
 
@@ -263,17 +257,8 @@ function MaterialView({ m }: { m: MaterialDetail }) {
         </SectionCard>
 
         {canStock && (
-          <SectionCard title="Depo dağılımı" description={`Toplam ${formatQuantity(m.stock, unit)}`}>
-            {stock.isLoading ? (
-              <div className="space-y-3">
-                <Skeleton className="h-8 w-full" />
-                <Skeleton className="h-8 w-full" />
-              </div>
-            ) : stock.isError ? (
-              <ErrorState className="py-6" message={errorMessage(stock.error)} onRetry={() => void stock.refetch()} />
-            ) : (
-              <WarehouseDistribution rows={stockItem?.byWarehouse ?? []} unit={unit} />
-            )}
+          <SectionCard title="Stok" description="Tek merkez depo">
+            <div className="text-2xl font-semibold tabular">{formatQuantity(m.stock, unit)}</div>
           </SectionCard>
         )}
       </div>
@@ -340,7 +325,6 @@ function LotsTable({ lots, unit, showCost }: { lots: MaterialLot[]; unit: string
       cell: (l) => (
         <div>
           <div className="font-mono text-sm font-medium">{l.lotNo}</div>
-          <div className="text-xs text-muted-foreground">{l.warehouseName}</div>
         </div>
       ),
     },

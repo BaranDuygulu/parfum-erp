@@ -241,9 +241,8 @@ public sealed class DatabaseInitializer(
     {
         if (!await db.Warehouses.AnyAsync(ct))
         {
-            db.Warehouses.AddRange(
-                new Warehouse { Code = "MRK", Name = "Merkez Depo", Type = WarehouseType.Main, Address = "Maslak, İstanbul" },
-                new Warehouse { Code = "MGZ", Name = "Nişantaşı Mağaza", Type = WarehouseType.Store, Address = "Nişantaşı, İstanbul" });
+            // Tek depo: tüm stok (ürün, hammadde, ambalaj, mamul) merkez depoda tutulur.
+            db.Warehouses.Add(new Warehouse { Code = "MRK", Name = "Merkez Depo", Type = WarehouseType.Main });
             await db.SaveChangesAsync(ct);
         }
 
@@ -252,7 +251,7 @@ public sealed class DatabaseInitializer(
             db.CashAccounts.AddRange(
                 new CashAccount { Name = "Merkez Kasa", Type = CashAccountType.Cash },
                 new CashAccount { Name = "POS Hesabı (Kart)", Type = CashAccountType.PosTerminal },
-                new CashAccount { Name = "İş Bankası Ticari", Type = CashAccountType.Bank, Iban = "TR00 0006 4000 0011 2345 6789 01" });
+                new CashAccount { Name = "Banka Hesabı", Type = CashAccountType.Bank });
             await db.SaveChangesAsync(ct);
         }
 
@@ -277,9 +276,7 @@ public sealed class DatabaseInitializer(
             await db.SaveChangesAsync(ct);
         }
 
-        // Varsayılan depo / kasa / fiyat listesi ayarlarını doldur.
-        var main = await db.Warehouses.Where(w => w.Type == WarehouseType.Main).Select(w => w.Id).FirstAsync(ct);
-        var store = await db.Warehouses.Where(w => w.Type == WarehouseType.Store).Select(w => (int?)w.Id).FirstOrDefaultAsync(ct) ?? main;
+        // Varsayılan kasa / fiyat listesi ayarlarını doldur (depo ayarı yok: tek merkez depo).
         var cash = await db.CashAccounts.Where(a => a.Type == CashAccountType.Cash).Select(a => a.Id).FirstAsync(ct);
         var pos = await db.CashAccounts.Where(a => a.Type == CashAccountType.PosTerminal).Select(a => a.Id).FirstAsync(ct);
         var bank = await db.CashAccounts.Where(a => a.Type == CashAccountType.Bank).Select(a => a.Id).FirstAsync(ct);
@@ -288,11 +285,6 @@ public sealed class DatabaseInitializer(
 
         var defaults = new Dictionary<string, int>
         {
-            [SettingKeys.PosWarehouseId] = store,
-            [SettingKeys.WholesaleWarehouseId] = main,
-            [SettingKeys.ProductionSourceWarehouseId] = main,
-            [SettingKeys.ProductionTargetWarehouseId] = main,
-            [SettingKeys.PurchasingWarehouseId] = main,
             [SettingKeys.CashAccountForCash] = cash,
             [SettingKeys.CashAccountForCard] = pos,
             [SettingKeys.CashAccountForTransfer] = bank,

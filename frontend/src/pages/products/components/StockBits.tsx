@@ -34,33 +34,6 @@ export function CoverValue({ days, className, showTag = true }: { days: number |
   )
 }
 
-interface WarehouseRow { warehouseId: number; warehouseName: string; quantity: number }
-
-/** Depo dağılımı: her depo için miktar ve toplam içindeki payı gösteren çubuk. */
-export function WarehouseDistribution({ rows, unit, className }: { rows: WarehouseRow[]; unit: string; className?: string }) {
-  const visible = rows.filter((r) => r.quantity !== 0).sort((a, b) => b.quantity - a.quantity)
-  const total = visible.reduce((s, r) => s + Math.max(0, r.quantity), 0)
-  if (visible.length === 0) return <p className={cn('text-sm text-muted-foreground', className)}>Hiçbir depoda stok yok.</p>
-  return (
-    <ul className={cn('space-y-2.5', className)}>
-      {visible.map((r) => {
-        const share = total > 0 ? Math.max(0, r.quantity) / total : 0
-        return (
-          <li key={r.warehouseId}>
-            <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="min-w-0 truncate">{r.warehouseName}</span>
-              <span className={cn('shrink-0 font-medium tabular', r.quantity < 0 && 'text-danger')}>{formatQuantity(r.quantity, unit)}</span>
-            </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-foreground/70" style={{ width: `${Math.round(share * 100)}%` }} />
-            </div>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
 interface MovementsTableProps {
   query: Pick<MovementQuery, 'productVariantId' | 'materialId'>
   /** Tümünü gör bağlantısı (hareket sayfası filtreli). */
@@ -109,7 +82,6 @@ export function MovementsTable({ query, allLink, unit = 'Piece', showCost = fals
         )
       },
     },
-    { key: 'warehouse', header: 'Depo', cell: (m) => m.warehouseName },
     {
       key: 'quantity',
       header: 'Miktar',

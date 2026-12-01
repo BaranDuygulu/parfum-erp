@@ -358,7 +358,8 @@ public sealed class WholesaleOrderService(
             SaleDate = clock.UtcNow,
             CustomerId = order.CustomerId,
             Customer = order.Customer,
-            WarehouseId = order.WarehouseId,
+            // Tek depo: sevkiyat her zaman merkez depodan (siparişte kayıtlı eski depo yok sayılır).
+            WarehouseId = await warehouses.CentralAsync(ct),
             WholesaleOrderId = order.Id,
             PricesIncludeVat = order.PricesIncludeVat,
             DueDate = clock.Today.AddDays(order.PaymentTermDays),
@@ -505,8 +506,9 @@ public sealed class WholesaleOrderService(
 
         var variantIds = o.Items.Select(i => i.ProductVariantId).ToList();
         var stock = await db.StockBalances.AsNoTracking()
-            .Where(b => b.WarehouseId == o.WarehouseId && b.ProductVariantId != null && variantIds.Contains(b.ProductVariantId.Value))
-            .ToDictionaryAsync(b => b.ProductVariantId!.Value, b => b.Quantity, ct);
+            .Where(b => b.ProductVariantId != null && variantIds.Contains(b.ProductVariantId.Value))
+            .GroupBy(b => b.ProductVariantId!.Value)
+            .ToDictionaryAsync(g => g.Key, g => g.Sum(b => b.Quantity), ct);
 
         var showCost = user.CanSeeCosts();
         var items = o.Items.OrderBy(i => i.Id).Select(i =>

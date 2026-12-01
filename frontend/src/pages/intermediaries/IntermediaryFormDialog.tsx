@@ -1,8 +1,8 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { Loader2, Save } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Field, NumberInput, SelectField } from '@/components/forms/fields'
+import { Field, NumberInput } from '@/components/forms/fields'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -10,13 +10,13 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { errorMessage } from '@/lib/api'
 import { invalidateBusinessData, queryClient } from '@/lib/query'
-import { intermediariesApi, keys, warehousesApi } from '@/services'
+import { intermediariesApi, keys } from '@/services'
 import type { IntermediaryDetail, IntermediaryInput } from '@/types'
 
 function initial(d?: IntermediaryDetail | null): IntermediaryInput {
   return {
     name: d?.name ?? '', phone: d?.phone ?? null, email: d?.email ?? null, notes: d?.notes ?? null, isActive: d?.isActive ?? true,
-    warehouseId: d?.warehouseId ?? null, paymentTermDays: d?.paymentTermDays ?? 30, creditLimit: d?.creditLimit ?? 0,
+    paymentTermDays: d?.paymentTermDays ?? 30, creditLimit: d?.creditLimit ?? 0,
     loginEmail: d?.loginEmail ?? null, loginPassword: null,
   }
 }
@@ -26,7 +26,6 @@ export function IntermediaryFormDialog({ open, onOpenChange, current, onSaved }:
   open: boolean; onOpenChange: (open: boolean) => void; current?: IntermediaryDetail | null; onSaved?: (d: IntermediaryDetail) => void
 }) {
   const [form, setForm] = useState<IntermediaryInput>(() => initial(current))
-  const warehouses = useQuery({ queryKey: [keys.warehouses], queryFn: warehousesApi.list, staleTime: 5 * 60_000 })
   const set = <K extends keyof IntermediaryInput>(key: K, value: IntermediaryInput[K]) => setForm((f) => ({ ...f, [key]: value }))
 
   const save = useMutation({
@@ -67,14 +66,6 @@ export function IntermediaryFormDialog({ open, onOpenChange, current, onSaved }:
           </Field>
           <Field label="Risk limiti" hint="0 = sınırsız">
             <NumberInput value={form.creditLimit} onChange={(v) => set('creditLimit', v ?? 0)} prefix="₺" min={0} />
-          </Field>
-          <Field label="Stoğun düşeceği depo" className="sm:col-span-2" hint="Boş bırakılırsa toptan sevkiyat deposu.">
-            <SelectField
-              value={form.warehouseId ? String(form.warehouseId) : null}
-              onChange={(v) => set('warehouseId', v ? Number(v) : null)}
-              emptyLabel="Toptan sevkiyat deposu"
-              options={(warehouses.data ?? []).filter((w) => w.isActive).map((w) => ({ value: String(w.id), label: w.name }))}
-            />
           </Field>
           <div className="space-y-3 rounded-lg border p-3 sm:col-span-2">
             <div className="text-sm font-medium">Mobil giriş hesabı</div>

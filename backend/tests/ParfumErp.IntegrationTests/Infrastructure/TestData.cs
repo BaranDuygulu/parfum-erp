@@ -11,11 +11,15 @@ public static class TestData
 {
     public static string Unique(string prefix) => $"{prefix}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
 
+    /// <summary>Tek depo: eski testlerin (ana, mağaza) çifti ikisi de merkez depoyu gösterir. Depo kimliği API'de artık seçilmez.</summary>
     public static async Task<(int Main, int Store)> WarehousesAsync(ApiClient api)
     {
-        var list = (await api.GetAsync("/api/warehouses")).AsArray();
-        int IdOf(string code) => list.First(w => w!.Str("code") == code)!.Int("id");
-        return (IdOf("MRK"), IdOf("MGZ"));
+        _ = api;
+        await using var connection = new SqlConnection(ErpFactory.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new SqlCommand("SELECT TOP 1 Id FROM Warehouses WHERE IsActive = 1 AND IsDeleted = 0 ORDER BY CASE WHEN [Type] = 'Main' THEN 0 ELSE 1 END, Id", connection);
+        var id = (int)(await command.ExecuteScalarAsync())!;
+        return (id, id);
     }
 
     /// <summary>Tek varyantlı ürün oluşturur; varyant kimliğini döndürür.</summary>
@@ -32,12 +36,12 @@ public static class TestData
     /// <summary>Açılış stok belgesiyle depoya maliyetli mamul stoğu koyar.</summary>
     public static async Task OpeningStockAsync(ApiClient api, int warehouseId, int variantId, decimal quantity, decimal unitCost)
     {
-        await api.PostAsync("/api/stock/documents", new StockDocumentInput(StockDocumentType.Opening, warehouseId, null, null, "Test açılış", null,
+        await api.PostAsync("/api/stock/documents", new StockDocumentInput(StockDocumentType.Opening, null, "Test açılış", null,
             [new StockDocumentLineInput(variantId, null, quantity, null, unitCost, null, null)]));
     }
 
     public static async Task<decimal> VariantStockAsync(ApiClient api, int variantId, int warehouseId) =>
-        (await api.GetAsync($"/api/variants/{variantId}?warehouseId={warehouseId}")).Dec("stock");
+        (await api.GetAsync($"/api/variants/{variantId}")).Dec("stock"); // tek depo
 
     public static object PosSale(int warehouseId, int variantId, decimal quantity, decimal cashAmount, string? requestId = null, int? customerId = null) => new
     {

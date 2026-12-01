@@ -16,7 +16,7 @@ public sealed class ReadEndpointsTests(ErpFactory factory)
         "/api/products", "/api/variants?pageSize=5", "/api/catalog/brands", "/api/catalog/categories", "/api/materials",
         "/api/recipes", "/api/production/orders", "/api/production/batches", "/api/stock/overview", "/api/stock",
         "/api/stock?status=critical", "/api/stock/movements", "/api/stock/lots?expiringWithinDays=90", "/api/stock/documents",
-        "/api/warehouses", "/api/purchasing/orders", "/api/purchasing/receipts", "/api/purchasing/suggestions", "/api/sales",
+        "/api/purchasing/orders", "/api/purchasing/receipts", "/api/purchasing/suggestions", "/api/sales",
         "/api/sales?channel=Wholesale", "/api/returns", "/api/wholesale-orders", "/api/customers", "/api/customers?overdueOnly=true",
         "/api/suppliers", "/api/accounts", "/api/accounts/aging", "/api/accounts/transactions", "/api/payments",
         "/api/cash/overview", "/api/cash/accounts", "/api/cash/transactions", "/api/price-lists", "/api/reports",

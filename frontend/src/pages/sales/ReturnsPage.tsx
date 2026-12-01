@@ -263,7 +263,6 @@ function ReturnSheetBody({ r, showCost, onNavigate }: { r: ReturnDetail; showCos
               r.customerName
             ),
           },
-          { label: 'Depo', value: r.warehouseName },
           { label: 'İade şekli', value: `${refundMethodLabel(r.refundMethod)}${r.cashAccountName ? ` · ${r.cashAccountName}` : ''}` },
           { label: 'Kullanıcı', value: r.createdBy ?? '—' },
           { label: 'Neden', value: <span className="font-normal">{r.reason}</span> },

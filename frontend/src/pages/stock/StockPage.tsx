@@ -21,8 +21,8 @@ import { P } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { keys, stockApi } from '@/services'
 import type { StockItem, StockQuery } from '@/types'
-import { ExpiryCell, HintIcon, KindTag, WarehouseSelect } from './components/StockBits'
-import { qty, useWarehouses } from './stock-utils'
+import { ExpiryCell, HintIcon, KindTag } from './components/StockBits'
+import { qty } from './stock-utils'
 
 type Mode = 'all' | 'critical'
 type KindFilter = NonNullable<StockQuery['kind']>
@@ -48,13 +48,10 @@ export default function StockPage({ mode }: { mode: Mode }) {
   const list = useListParams({})
 
   const kind = list.get('kind') as KindFilter | undefined
-  const warehouseId = list.getNumber('warehouseId')
   const status = (list.get('status') ?? (critical ? 'critical' : undefined)) as StatusFilter | undefined
-  const query: StockQuery = { ...list.query, kind, warehouseId, status }
+  const query: StockQuery = { ...list.query, kind, status }
 
   const stock = useQuery({ queryKey: [keys.stock, 'list', query], queryFn: () => stockApi.list(query), placeholderData: keepPreviousData })
-  const warehouses = useWarehouses()
-  const warehouseName = warehouseId ? warehouses.data?.find((w) => w.id === warehouseId)?.name : undefined
 
   const openItem = (item: StockItem) => {
     if (item.kind === 'material') navigate(`/materials/${item.itemId}`)
@@ -94,7 +91,6 @@ export default function StockPage({ mode }: { mode: Mode }) {
       cell: (i) => <span className="whitespace-nowrap text-muted-foreground tabular">{i.minStock > 0 ? qty(i.minStock, i.unit) : '—'}</span>,
     },
     { key: 'status', header: 'Durum', cell: (i) => <LabelBadge value={i.status} map={stockStatusLabels} /> },
-    { key: 'warehouses', header: 'Depolar', hideBelow: 'xl', cell: (i) => <WarehouseSpread item={i} /> },
     {
       key: 'cover',
       header: (
@@ -137,7 +133,7 @@ export default function StockPage({ mode }: { mode: Mode }) {
       : []),
   ]
 
-  const filtered = !!(list.search || kind || warehouseId || (status && !(critical && status === 'critical')))
+  const filtered = !!(list.search || kind || (status && !(critical && status === 'critical')))
 
   return (
     <div className="space-y-4">
@@ -179,7 +175,6 @@ export default function StockPage({ mode }: { mode: Mode }) {
         <FilterBar>
           <SearchInput value={list.search} onChange={list.setSearch} placeholder="Ad, SKU veya malzeme kodu…" />
           <SelectField className="sm:w-44" value={kind ?? null} onChange={(v) => list.setFilter('kind', v)} emptyLabel="Tüm kalemler" options={kindOptions} />
-          <WarehouseSelect className="sm:w-48" value={warehouseId} onChange={(v) => list.setFilter('warehouseId', v)} />
           {critical ? (
             <SelectField
               className="sm:w-48"
@@ -206,12 +201,6 @@ export default function StockPage({ mode }: { mode: Mode }) {
             />
           )}
         </FilterBar>
-        {warehouseId && (
-          <p className="-mt-2 mb-3 text-xs text-muted-foreground">
-            Miktar, durum ve tahmini yeterlilik yalnızca <span className="font-medium text-foreground">{warehouseName ?? 'seçili depo'}</span> için
-            hesaplanıyor.
-          </p>
-        )}
 
         <DataTable
           columns={columns}
@@ -367,34 +356,6 @@ function DaysOfCover({ item }: { item: StockItem }) {
   )
 }
 
-function WarehouseSpread({ item, inline }: { item: StockItem; inline?: boolean }) {
-  const rows = item.byWarehouse.filter((w) => w.quantity !== 0)
-  if (rows.length === 0) return <span className="text-muted-foreground">—</span>
-  if (inline) {
-    return (
-      <span className="text-muted-foreground">
-        {rows.map((w, idx) => (
-          <span key={w.warehouseId}>
-            {idx > 0 && ' · '}
-            {w.warehouseName} <span className="text-foreground tabular">{formatNumber(w.quantity, 3)}</span>
-          </span>
-        ))}
-      </span>
-    )
-  }
-  return (
-    <ul className="min-w-36 space-y-0.5 text-xs">
-      {rows.slice(0, 3).map((w) => (
-        <li key={w.warehouseId} className="flex justify-between gap-3">
-          <span className="max-w-36 truncate text-muted-foreground">{w.warehouseName}</span>
-          <span className="tabular">{formatNumber(w.quantity, 3)}</span>
-        </li>
-      ))}
-      {rows.length > 3 && <li className="text-muted-foreground">+{rows.length - 3} depo</li>}
-    </ul>
-  )
-}
-
 /** Kritik stokta ikmal eylemi: mamul → üretim emri, malzeme → satın alma siparişi. */
 function ReplenishAction({ item, block }: { item: StockItem; block?: boolean }) {
   const { can } = useAuth()
@@ -465,12 +426,6 @@ function StockMobileCard({ item, showCost, critical }: { item: StockItem; showCo
             <dd className="tabular">{qty(item.openOrderQuantity, item.unit)}</dd>
           </div>
         ) : null}
-        <div className="col-span-2 min-w-0">
-          <dt className="text-muted-foreground">Depolar</dt>
-          <dd className="truncate">
-            <WarehouseSpread item={item} inline />
-          </dd>
-        </div>
       </dl>
       {critical && (
         <div className="mt-3">

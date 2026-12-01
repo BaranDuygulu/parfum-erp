@@ -2,13 +2,12 @@ import { Info, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { DateRangeFilter, type DateFilterValue } from '@/components/data/DateRangeFilter'
 import { StatusBadge } from '@/components/data/badges'
-import { SelectField } from '@/components/forms/fields'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { DatePreset, IsoDate, StockKind } from '@/types'
-import { daysUntil, kindLabels, useWarehouses } from '../stock-utils'
+import { daysUntil, kindLabels } from '../stock-utils'
 
 /** Mamul / malzeme ayrımı için küçük etiket. */
 export function KindTag({ kind, className }: { kind: StockKind; className?: string }) {
@@ -65,22 +64,6 @@ export function ExpiryCell({ date, days, compact }: { date: IsoDate | null; days
       <span className="tabular">{formatDate(date)}</span>
       {badge}
     </div>
-  )
-}
-
-/** Depo filtresi (Tüm depolar + aktif/pasif depolar). */
-export function WarehouseSelect({ value, onChange, className, emptyLabel = 'Tüm depolar' }: {
-  value: number | undefined; onChange: (value: string | null) => void; className?: string; emptyLabel?: string
-}) {
-  const warehouses = useWarehouses()
-  return (
-    <SelectField
-      className={className}
-      value={value ? String(value) : null}
-      onChange={onChange}
-      emptyLabel={emptyLabel}
-      options={(warehouses.data ?? []).map((w) => ({ value: String(w.id), label: w.isActive ? w.name : `${w.name} (pasif)` }))}
-    />
   )
 }
 

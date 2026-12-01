@@ -128,7 +128,7 @@ function ShipForm({ order, onClose }: { order: WholesaleOrderDetail; onClose: ()
           <Truck className="size-4 text-muted-foreground" /> Sevk et · {order.orderNo}
         </DialogTitle>
         <DialogDescription>
-          {order.customerName} · {order.warehouseName} deposundan. Her sevkiyat bir toptan satış faturası oluşturur; {order.paymentTermDays} gün vadeli cariye yazılır.
+          {order.customerName}. Her sevkiyat bir toptan satış faturası oluşturur; {order.paymentTermDays} gün vadeli cariye yazılır.
         </DialogDescription>
       </DialogHeader>
 

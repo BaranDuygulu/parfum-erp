@@ -208,7 +208,7 @@ function OrderView({ order, onRefresh }: { order: ProductionOrderDetail; onRefre
             title={open ? 'Malzeme ihtiyacı' : completed ? 'Malzeme tüketimi' : 'Malzemeler'}
             description={
               open
-                ? `Mevcut miktarlar ${order.sourceWarehouseName} deposundaki kullanılabilir (süresi geçmemiş) stoktur.`
+                ? `Mevcut miktarlar kullanılabilir (süresi geçmemiş) stoktur.`
                 : completed
                   ? 'Planlanan ve gerçekte tüketilen miktarlar; maliyet, tüketilen lotların gerçek maliyetidir.'
                   : 'Emir iptal edildiği için malzeme düşülmedi.'
@@ -290,8 +290,6 @@ function OrderView({ order, onRefresh }: { order: ProductionOrderDetail; onRefre
                     '—'
                   ),
                 },
-                { label: 'Kaynak depo (malzeme)', value: order.sourceWarehouseName },
-                { label: 'Hedef depo (ürün)', value: order.targetWarehouseName },
                 { label: 'Planlanan tarih', value: formatDate(order.plannedDate) },
                 { label: 'Oluşturuldu', value: <Stamp at={order.createdAt} by={order.createdBy} /> },
                 { label: 'Başladı', value: <Stamp at={order.startedAt} />, hidden: !order.startedAt },
@@ -440,8 +438,6 @@ function ProductionOrderPrint({ order }: { order: ProductionOrderDetail }) {
     ['Planlanan tarih', formatDate(order.plannedDate)],
     ['Reçete versiyonu', `v${order.recipeVersionNo}`],
     ['Maserasyon', order.macerationDays ? `${order.macerationDays} gün` : '—'],
-    ['Kaynak depo', order.sourceWarehouseName],
-    ['Hedef depo', order.targetWarehouseName],
     ['Oluşturan', `${order.createdBy ?? '—'} · ${formatDateTime(order.createdAt)}`],
   ]
   if (completed && order.batch) {

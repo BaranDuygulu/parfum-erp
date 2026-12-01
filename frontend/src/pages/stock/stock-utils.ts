@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router'
 import type { DateFilterValue } from '@/components/data/DateRangeFilter'
 import { formatQuantity, toIsoDate } from '@/lib/format'
 import { unitLabels, type Tone } from '@/lib/labels'
-import { keys, stockApi, warehousesApi } from '@/services'
+import { keys, stockApi } from '@/services'
 import type { DatePreset, IsoDate, StockDocumentType, StockItem, StockKind, StockMovement, StockMovementType, UnitOfMeasure } from '@/types'
 
 /** "12,5 kg" — birimli miktar. */
@@ -28,6 +28,8 @@ export const documentTypeTones: Record<StockDocumentType, Tone> = {
 
 /** Belge türlerinin ekranda gösterilme sırası. */
 export const documentTypeOrder: StockDocumentType[] = ['Opening', 'Transfer', 'Adjustment', 'Waste', 'Sample', 'Gift']
+/** Yeni belge türleri. Tek depo: depolar arası transfer yok (eski transfer belgeleri yalnız listede/geçmişte görünür). */
+export const creatableDocumentTypes: StockDocumentType[] = ['Opening', 'Adjustment', 'Waste', 'Sample', 'Gift']
 
 export const isDocumentType = (value: string | undefined): value is StockDocumentType =>
   !!value && (documentTypeOrder as string[]).includes(value)
@@ -155,26 +157,18 @@ export function useParamUpdater() {
 
 // ---------------- Sorgular ----------------
 
-export function useWarehouses() {
-  return useQuery({ queryKey: [keys.warehouses], queryFn: warehousesApi.list, staleTime: 5 * 60_000 })
-}
-
 export const stockItemKey = (kind: StockKind, itemId: number) => `${kind}:${itemId}`
 
-/**
- * Seçili depodaki tüm kalemlerin güncel miktarı (sayım ve çıkış kontrolü için). Liste en fazla 200'lük sayfalarla gelir;
- * tüm sayfalar okunur.
- */
-export function useWarehouseStock(warehouseId: number | null | undefined) {
+/** Tüm kalemlerin güncel miktarı (tek merkez depo; sayım ve çıkış kontrolü için). Liste 200'lük sayfalarla okunur. */
+export function useStockMap() {
   return useQuery({
-    queryKey: [keys.stock, 'warehouse-map', warehouseId],
-    enabled: !!warehouseId,
+    queryKey: [keys.stock, 'stock-map'],
     staleTime: 15_000,
     queryFn: async () => {
       const map = new Map<string, StockItem>()
       const pageSize = 200
       for (let page = 1; page <= 25; page++) {
-        const result = await stockApi.list({ warehouseId: warehouseId!, page, pageSize })
+        const result = await stockApi.list({ page, pageSize })
         for (const item of result.items) map.set(stockItemKey(item.kind, item.itemId), item)
         if (page >= result.totalPages) break
       }

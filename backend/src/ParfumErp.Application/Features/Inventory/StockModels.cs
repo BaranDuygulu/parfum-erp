@@ -4,13 +4,6 @@ using ParfumErp.Domain.Enums;
 
 namespace ParfumErp.Application.Features.Inventory;
 
-public sealed record WarehouseDto(int Id, string Code, string Name, WarehouseType Type, string? Address, bool IsActive, int ItemCount,
-    decimal? StockValue);
-
-public sealed record WarehouseInput(string Code, string Name, WarehouseType Type, string? Address, bool IsActive = true);
-
-public sealed record WarehouseQuantityDto(int WarehouseId, string WarehouseName, decimal Quantity);
-
 public sealed record StockItemDto(
     string Kind,
     int ItemId,
@@ -22,7 +15,6 @@ public sealed record StockItemDto(
     decimal Quantity,
     decimal MinStock,
     string Status,
-    IReadOnlyList<WarehouseQuantityDto> ByWarehouse,
     decimal? UnitCost,
     decimal? StockValue,
     decimal? AverageDailyUsage,
@@ -47,8 +39,6 @@ public sealed record StockMovementDto(
     string ItemName,
     string? ItemCode,
     UnitOfMeasure Unit,
-    int WarehouseId,
-    string WarehouseName,
     StockMovementType Type,
     decimal Quantity,
     decimal QuantityBefore,
@@ -70,8 +60,6 @@ public sealed record LotDto(
     string ItemName,
     UnitOfMeasure Unit,
     string LotNo,
-    int WarehouseId,
-    string WarehouseName,
     decimal InitialQuantity,
     decimal RemainingQuantity,
     decimal? UnitCost,
@@ -86,8 +74,6 @@ public sealed record StockDocumentLineInput(int? ProductVariantId, int? Material
 
 public sealed record StockDocumentInput(
     StockDocumentType Type,
-    int WarehouseId,
-    int? TargetWarehouseId,
     int? CustomerId,
     string? Reason,
     string? Note,
@@ -118,7 +104,6 @@ public sealed class StockQuery : PageQuery
 {
     /// <summary>product | material | raw | packaging</summary>
     public string? Kind { get; set; }
-    public int? WarehouseId { get; set; }
     /// <summary>ok | low | out | critical (low+out)</summary>
     public string? Status { get; set; }
 }
@@ -127,7 +112,6 @@ public sealed class MovementQuery : PageQuery
 {
     public int? ProductVariantId { get; set; }
     public int? MaterialId { get; set; }
-    public int? WarehouseId { get; set; }
     public StockMovementType? Type { get; set; }
     public string? Kind { get; set; }
     public DateOnly? From { get; set; }
@@ -139,7 +123,6 @@ public sealed class LotQuery : PageQuery
     public string? Kind { get; set; }
     public int? ProductVariantId { get; set; }
     public int? MaterialId { get; set; }
-    public int? WarehouseId { get; set; }
     public int? ExpiringWithinDays { get; set; }
     public bool IncludeEmpty { get; set; }
 }
@@ -151,23 +134,12 @@ public sealed class StockDocumentQuery : PageQuery
     public DateOnly? To { get; set; }
 }
 
-public sealed class WarehouseInputValidator : AbstractValidator<WarehouseInput>
-{
-    public WarehouseInputValidator()
-    {
-        RuleFor(x => x.Code).NotEmpty().WithMessage("Depo kodu zorunludur.").MaximumLength(40);
-        RuleFor(x => x.Name).NotEmpty().WithMessage("Depo adı zorunludur.").MaximumLength(200);
-    }
-}
-
 public sealed class StockDocumentInputValidator : AbstractValidator<StockDocumentInput>
 {
     public StockDocumentInputValidator()
     {
-        RuleFor(x => x.WarehouseId).GreaterThan(0).WithMessage("Depo seçilmeli.");
-        RuleFor(x => x.TargetWarehouseId).NotNull().When(x => x.Type == StockDocumentType.Transfer).WithMessage("Hedef depo seçilmeli.");
-        RuleFor(x => x.TargetWarehouseId).NotEqual(x => x.WarehouseId).When(x => x.Type == StockDocumentType.Transfer)
-            .WithMessage("Kaynak ve hedef depo aynı olamaz.");
+        // Tek depo: depolar arası transfer yoktur (eski transfer belgeleri yalnız geçmişte görüntülenir).
+        RuleFor(x => x.Type).NotEqual(StockDocumentType.Transfer).WithMessage("Tek depo kullanıldığı için depolar arası transfer yapılamaz.");
         RuleFor(x => x.Reason).NotEmpty().When(x => x.Type is StockDocumentType.Waste or StockDocumentType.Adjustment)
             .WithMessage("Neden girilmeli.");
         RuleFor(x => x.Lines).NotEmpty().WithMessage("En az bir satır girilmeli.");

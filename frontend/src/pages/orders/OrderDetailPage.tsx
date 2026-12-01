@@ -176,7 +176,7 @@ function OrderView({ order }: { order: WholesaleOrderDetail }) {
               {late && <StatusBadge tone="danger">Teslim gecikti</StatusBadge>}
             </>
           }
-          description={`${order.customerName} · ${formatDateTime(order.orderDate)} · ${order.warehouseName}`}
+          description={`${order.customerName} · ${formatDateTime(order.orderDate)}`}
           actions={
             <>
               <Button variant="outline" onClick={() => window.print()}>
@@ -283,7 +283,6 @@ function OrderView({ order }: { order: WholesaleOrderDetail }) {
                       </span>
                     ) : '—',
                   },
-                  { label: 'Sevk deposu', value: order.warehouseName },
                   { label: 'Kargo', value: order.shippingCompany ?? '—' },
                   { label: 'Takip no', hidden: !order.trackingNumber, value: <span className="tabular">{order.trackingNumber}</span> },
                   { label: 'Teslimat adresi', value: <span className="font-normal whitespace-pre-line">{order.shippingAddress || '—'}</span> },
@@ -358,7 +357,7 @@ function LinesCard({ order, showCost, isOpen, shippedQty }: { order: WholesaleOr
       {shortCount > 0 && (
         <div className="flex items-start gap-2 border-b bg-warning-soft px-5 py-2.5 text-xs text-warning">
           <AlertTriangle className="mt-px size-3.5 shrink-0" />
-          {shortCount} kalemde {order.warehouseName} deposundaki stok kalan miktarı karşılamıyor. Kısmi sevk yapabilirsiniz.
+          {shortCount} kalemde stok kalan miktarı karşılamıyor. Kısmi sevk yapabilirsiniz.
         </div>
       )}
       <div className="hidden overflow-x-auto scrollbar-thin md:block">

@@ -10,7 +10,7 @@ import { P } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import type { VariantDetail } from '@/types'
 import { Ean13Barcode } from './Ean13Barcode'
-import { CoverValue, WarehouseDistribution } from './StockBits'
+import { CoverValue } from './StockBits'
 import { stockStatusOf } from './stock-helpers'
 import { useBarcodeActions } from './useBarcodeActions'
 
@@ -92,7 +92,6 @@ export function VariantCard({ variant: v, onManageBarcodes, onPrintLabel }: Vari
             </div>
           </div>
           {v.caseSize > 1 && v.stock > 0 && <div className="mt-1 text-xs text-muted-foreground">{formatCases(v.stock, v.caseSize)}</div>}
-          <WarehouseDistribution rows={v.stockByWarehouse} unit="adet" className="mt-3" />
         </div>
 
         <div className="grid grid-cols-2 gap-x-4 gap-y-3">

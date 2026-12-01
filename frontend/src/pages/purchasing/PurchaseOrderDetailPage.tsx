@@ -224,7 +224,7 @@ function OrderView({ order }: { order: PurchaseOrderDetail }) {
             <div className="mt-2"><ReceivedBar percent={receivedPercent} muted={order.status === 'Cancelled'} /></div>
           </div>
           <MiniStat label="Mal kabul" value={`${formatNumber(order.receipts.length)} belge`} />
-          {showCost ? <MiniStat label="Genel toplam" value={formatMoney(order.grandTotal)} tone="gold" /> : <MiniStat label="Depo" value={order.warehouseName} />}
+          {showCost ? <MiniStat label="Genel toplam" value={formatMoney(order.grandTotal)} tone="gold" /> : <MiniStat label="Kalem" value={String(order.items.length)} />}
         </div>
 
         <div className="grid gap-4 lg:grid-cols-3">
@@ -249,7 +249,6 @@ function OrderView({ order }: { order: PurchaseOrderDetail }) {
                 columns={1}
                 items={[
                   { label: 'Tedarikçi', value: <Link to={`/suppliers/${order.supplierId}`} className="hover:underline">{order.supplierName}</Link> },
-                  { label: 'Teslim alınacak depo', value: order.warehouseName },
                   { label: 'Sipariş tarihi', value: formatDateTime(order.orderDate) },
                   {
                     label: 'Beklenen teslim',

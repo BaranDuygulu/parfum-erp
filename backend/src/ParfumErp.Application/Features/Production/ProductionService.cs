@@ -162,6 +162,11 @@ public sealed class ProductionService(
             throw new BusinessRuleException($"Üretilen sağlam adet 1 ile {order.PlannedQuantity:0} arasında olmalı.");
         }
 
+        // Tek depo: tüketim ve mamul girişi her zaman merkez depoda (eski emirlerdeki depo seçimi yok sayılır).
+        var central = await warehouses.CentralAsync(ct);
+        order.SourceWarehouseId = central;
+        order.TargetWarehouseId = central;
+
         // 1) Stok kontrolü: tüm malzemeler yeterli mi?
         var available = await inventory.GetUsableMaterialQuantitiesAsync(order.Items.Select(i => i.MaterialId).ToList(),
             order.SourceWarehouseId, ct);

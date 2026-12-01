@@ -18,7 +18,7 @@ import { P } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { keys, stockApi } from '@/services'
 import type { Lot, LotQuery, StockKind } from '@/types'
-import { ExpiryCell, FilterChip, KindTag, WarehouseSelect } from './components/StockBits'
+import { ExpiryCell, FilterChip, KindTag } from './components/StockBits'
 import { StockDocumentDialog, type StockDocumentDraft } from './components/StockDocumentDialog'
 import { qty, useParamUpdater } from './stock-utils'
 
@@ -29,7 +29,7 @@ const expiryLabel = (days: number) =>
   days < 0 ? 'Süresi dolmuş olanlar' : days === 0 ? 'SKT’si bugün ya da geçmiş' : `SKT’si ${days} gün içinde (geçmişler dahil)`
 
 /**
- * Lot / SKT takibi. URL: ?expiringWithinDays=30 (N gün içinde dolan ya da dolmuş), kind, warehouseId, includeEmpty,
+ * Lot / SKT takibi. URL: ?expiringWithinDays=30 (N gün içinde dolan ya da dolmuş), kind, includeEmpty,
  * productVariantId / materialId (tek kalemin lotları).
  */
 export default function LotsPage() {
@@ -42,7 +42,6 @@ export default function LotsPage() {
   const [draft, setDraft] = useState<StockDocumentDraft | null>(null)
 
   const kind = list.get('kind') as StockKind | undefined
-  const warehouseId = list.getNumber('warehouseId')
   const expiringWithinDays = list.getNumber('expiringWithinDays')
   const includeEmpty = list.get('includeEmpty') === 'true'
   const variantId = list.getNumber('productVariantId')
@@ -51,7 +50,6 @@ export default function LotsPage() {
   const query: LotQuery = {
     ...list.query,
     kind,
-    warehouseId,
     expiringWithinDays: Number.isFinite(expiringWithinDays) ? expiringWithinDays : undefined,
     includeEmpty: includeEmpty || undefined,
     productVariantId: variantId,
@@ -63,12 +61,11 @@ export default function LotsPage() {
   if (expiringWithinDays !== undefined && Number.isFinite(expiringWithinDays) && !expiryOptions.includes(expiringWithinDays)) {
     expiryOptions.push(expiringWithinDays)
   }
-  const filtered = !!(list.search || kind || warehouseId || expiringWithinDays !== undefined || variantId || materialId)
+  const filtered = !!(list.search || kind || expiringWithinDays !== undefined || variantId || materialId)
 
   const writeOff = (l: Lot) =>
     setDraft({
       type: 'Waste',
-      warehouseId: l.warehouseId,
       reason: 'SKT geçti',
       lines: [{ kind: l.kind, itemId: l.itemId, label: l.itemName, unit: l.unit, quantity: l.remainingQuantity, lotId: l.id }],
     })
@@ -85,7 +82,6 @@ export default function LotsPage() {
       ),
     },
     { key: 'item', header: 'Ürün / malzeme', cell: (l) => <ItemName lot={l} /> },
-    { key: 'warehouse', header: 'Depo', hideBelow: 'lg', cell: (l) => <span className="whitespace-nowrap">{l.warehouseName}</span> },
     { key: 'remaining', header: 'Kalan / başlangıç', align: 'right', cell: (l) => <Remaining lot={l} /> },
     { key: 'expiry', header: 'SKT', cell: (l) => <ExpiryCell date={l.expiryDate} days={l.daysToExpiry} /> },
     { key: 'source', header: 'Kaynak', hideBelow: 'md', cell: (l) => <Source lot={l} /> },
@@ -151,7 +147,6 @@ export default function LotsPage() {
               { value: 'material', label: 'Malzeme' },
             ]}
           />
-          <WarehouseSelect className="sm:w-44" value={warehouseId} onChange={(v) => list.setFilter('warehouseId', v)} />
           <SelectField
             className="sm:w-64"
             value={expiringWithinDays !== undefined ? String(expiringWithinDays) : null}
@@ -291,11 +286,7 @@ function LotMobileCard({ lot, showCost, onWriteOff }: { lot: Lot; showCost: bool
             <ExpiryCell date={lot.expiryDate} days={lot.daysToExpiry} compact />
           </dd>
         </div>
-        <div className="min-w-0">
-          <dt className="text-muted-foreground">Depo</dt>
-          <dd className="truncate">{lot.warehouseName}</dd>
-        </div>
-        <div className="min-w-0">
+                <div className="min-w-0">
           <dt className="text-muted-foreground">Kaynak</dt>
           <dd className="truncate">
             <Source lot={lot} />

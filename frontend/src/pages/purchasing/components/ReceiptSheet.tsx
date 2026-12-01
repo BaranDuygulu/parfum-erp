@@ -28,7 +28,7 @@ export function ReceiptSheet({ receiptId, onOpenChange }: { receiptId: number | 
       <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-xl">
         <SheetHeader className="border-b pr-12">
           <SheetTitle className="text-base">{r ? r.receiptNo : 'Mal kabul'}</SheetTitle>
-          <SheetDescription>{r ? `${formatDateTime(r.receiptDate)} · ${r.warehouseName}` : 'Yükleniyor…'}</SheetDescription>
+          <SheetDescription>{r ? formatDateTime(r.receiptDate) : 'Yükleniyor…'}</SheetDescription>
         </SheetHeader>
 
         {query.isError ? (

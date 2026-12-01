@@ -1,12 +1,12 @@
 import type { WarehouseStock } from './catalog'
 import type {
   IsoDate, IsoDateTime, MaterialType, PageQuery, ProductionOrderStatus, PurchaseOrderStatus, SaleChannel, StockDocumentType,
-  StockMovementType, UnitOfMeasure, WarehouseType,
+  StockMovementType, UnitOfMeasure,
 } from './common'
 
 // ---------------- Üretim ----------------
 
-export interface ProductionPreviewRequest { productVariantId: number; quantity: number; recipeVersionId?: number | null; sourceWarehouseId?: number | null }
+export interface ProductionPreviewRequest { productVariantId: number; quantity: number; recipeVersionId?: number | null }
 
 export interface RequirementLine {
   materialId: number; materialCode: string; materialName: string; materialType: MaterialType; unit: UnitOfMeasure; perUnit: number
@@ -21,8 +21,8 @@ export interface ProductionPreview {
 }
 
 export interface ProductionOrderInput {
-  productVariantId: number; quantity: number; recipeVersionId?: number | null; sourceWarehouseId?: number | null
-  targetWarehouseId?: number | null; plannedDate?: IsoDate | null; notes?: string | null; completeImmediately?: boolean
+  productVariantId: number; quantity: number; recipeVersionId?: number | null
+  plannedDate?: IsoDate | null; notes?: string | null; completeImmediately?: boolean
 }
 
 export interface CompleteProductionInput { producedQuantity?: number | null; expiryDate?: IsoDate | null; notes?: string | null }
@@ -73,16 +73,11 @@ export interface BatchQuery extends PageQuery { productVariantId?: number; from?
 
 // ---------------- Stok ----------------
 
-export interface Warehouse {
-  id: number; code: string; name: string; type: WarehouseType; address: string | null; isActive: boolean; itemCount: number; stockValue: number | null
-}
-export interface WarehouseInput { code: string; name: string; type: WarehouseType; address?: string | null; isActive: boolean }
-
 export type StockKind = 'product' | 'material'
 
 export interface StockItem {
   kind: StockKind; itemId: number; productId: number | null; code: string; name: string; group: string | null; unit: UnitOfMeasure; quantity: number; minStock: number
-  status: 'ok' | 'low' | 'out'; byWarehouse: { warehouseId: number; warehouseName: string; quantity: number }[]; unitCost: number | null
+  status: 'ok' | 'low' | 'out'; unitCost: number | null
   stockValue: number | null; averageDailyUsage: number | null; daysOfCover: number | null; openOrderQuantity: number; nearestExpiry: IsoDate | null
 }
 
@@ -91,27 +86,27 @@ export interface StockOverview {
   outCount: number; expiringLotCount: number
 }
 
-export interface StockQuery extends PageQuery { kind?: 'product' | 'material' | 'raw' | 'packaging'; warehouseId?: number; status?: 'ok' | 'low' | 'out' | 'critical' }
+export interface StockQuery extends PageQuery { kind?: 'product' | 'material' | 'raw' | 'packaging'; status?: 'ok' | 'low' | 'out' | 'critical' }
 
 export interface StockMovement {
   id: number; createdAt: IsoDateTime; kind: StockKind; itemId: number; itemName: string; itemCode: string | null; unit: UnitOfMeasure
-  warehouseId: number; warehouseName: string; type: StockMovementType; quantity: number; quantityBefore: number; quantityAfter: number
+  type: StockMovementType; quantity: number; quantityBefore: number; quantityAfter: number
   unitCost: number | null; totalCost: number | null; lotNo: string | null; sourceType: string; sourceId: number | null; documentNo: string | null
   note: string | null; createdBy: string | null; productId: number | null
 }
 
 export interface MovementQuery extends PageQuery {
-  productVariantId?: number; materialId?: number; warehouseId?: number; type?: StockMovementType; kind?: StockKind; from?: IsoDate; to?: IsoDate
+  productVariantId?: number; materialId?: number; type?: StockMovementType; kind?: StockKind; from?: IsoDate; to?: IsoDate
 }
 
 export interface Lot {
-  id: number; kind: StockKind; itemId: number; itemName: string; unit: UnitOfMeasure; lotNo: string; warehouseId: number; warehouseName: string
+  id: number; kind: StockKind; itemId: number; itemName: string; unit: UnitOfMeasure; lotNo: string
   initialQuantity: number; remainingQuantity: number; unitCost: number | null; expiryDate: IsoDate | null; daysToExpiry: number | null
   supplierName: string | null; productionBatchId: number | null; receivedAt: IsoDateTime
 }
 
 export interface LotQuery extends PageQuery {
-  kind?: StockKind; productVariantId?: number; materialId?: number; warehouseId?: number; expiringWithinDays?: number; includeEmpty?: boolean
+  kind?: StockKind; productVariantId?: number; materialId?: number; expiringWithinDays?: number; includeEmpty?: boolean
 }
 
 export interface StockDocumentLineInput {
@@ -120,7 +115,7 @@ export interface StockDocumentLineInput {
 }
 
 export interface StockDocumentInput {
-  type: StockDocumentType; warehouseId: number; targetWarehouseId?: number | null; customerId?: number | null; reason?: string | null
+  type: StockDocumentType; customerId?: number | null; reason?: string | null
   note?: string | null; lines: StockDocumentLineInput[]
 }
 
@@ -141,7 +136,7 @@ export interface StockDocumentQuery extends PageQuery { type?: StockDocumentType
 
 export interface PurchaseLineInput { materialId: number; quantity: number; unitPrice: number; vatRate: number }
 export interface PurchaseOrderInput {
-  supplierId: number; warehouseId?: number | null; expectedDate?: IsoDate | null; notes?: string | null; placeOrder: boolean; lines: PurchaseLineInput[]
+  supplierId: number; expectedDate?: IsoDate | null; notes?: string | null; placeOrder: boolean; lines: PurchaseLineInput[]
 }
 export interface ReceiveLineInput {
   orderItemId?: number | null; materialId?: number | null; quantity: number; unitPrice?: number | null; vatRate?: number | null
@@ -149,7 +144,7 @@ export interface ReceiveLineInput {
 }
 export interface ReceiveInput { supplierInvoiceNo?: string | null; dueDate?: IsoDate | null; notes?: string | null; lines: ReceiveLineInput[] }
 export interface QuickPurchaseInput {
-  supplierId: number; warehouseId?: number | null; supplierInvoiceNo?: string | null; dueDate?: IsoDate | null; notes?: string | null
+  supplierId: number; supplierInvoiceNo?: string | null; dueDate?: IsoDate | null; notes?: string | null
   lines: ReceiveLineInput[]
 }
 

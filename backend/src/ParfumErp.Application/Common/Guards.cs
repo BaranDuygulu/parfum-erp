@@ -36,35 +36,29 @@ public enum WarehouseRole
     Purchasing,
 }
 
-/// <summary>İşlem türüne göre varsayılan depoyu ayarlardan bulur; ayar yoksa ilk ana depo.</summary>
-public sealed class WarehouseResolver(IAppDbContext db, SettingsReader settings)
+/// <summary>
+/// Tek depo: işletmenin tüm stoğu (ürün, hammadde, ambalaj, mamul) tek merkez depoda tutulur. Satış, satın alma, üretim, iade ve
+/// stok fişleri hep bu depoya işlenir; istemciden gelen depo seçimi dikkate alınmaz. 2.0 öncesi ek depolar "Tek depoya geçiş"
+/// migration'ıyla merkez depoya birleştirilip pasife alınmıştır (geçmiş hareketleri silinmez).
+/// </summary>
+public sealed class WarehouseResolver(IAppDbContext db)
 {
-    public async Task<int> ResolveAsync(int? requested, WarehouseRole role, CancellationToken ct)
+    private int? _central;
+
+    /// <summary>Eski imza: istenen depo ve rol yok sayılır, her zaman merkez depo döner.</summary>
+    public Task<int> ResolveAsync(int? requested, WarehouseRole role, CancellationToken ct) => CentralAsync(ct);
+
+    public async Task<int> CentralAsync(CancellationToken ct)
     {
-        if (requested is { } id)
+        if (_central is { } cached)
         {
-            var ok = await db.Warehouses.AnyAsync(w => w.Id == id && w.IsActive, ct);
-            return ok ? id : throw new BusinessRuleException("Seçilen depo bulunamadı veya pasif.");
+            return cached;
         }
 
-        var key = role switch
-        {
-            WarehouseRole.Pos => SettingKeys.PosWarehouseId,
-            WarehouseRole.Wholesale => SettingKeys.WholesaleWarehouseId,
-            WarehouseRole.ProductionSource => SettingKeys.ProductionSourceWarehouseId,
-            WarehouseRole.ProductionTarget => SettingKeys.ProductionTargetWarehouseId,
-            _ => SettingKeys.PurchasingWarehouseId,
-        };
-
-        var configured = await settings.GetIntAsync(key, ct);
-        if (configured is not null && await db.Warehouses.AnyAsync(w => w.Id == configured && w.IsActive, ct))
-        {
-            return configured.Value;
-        }
-
-        return await db.Warehouses.Where(w => w.IsActive)
-                   .OrderBy(w => w.Type != WarehouseType.Main).ThenBy(w => w.Id)
-                   .Select(w => (int?)w.Id).FirstOrDefaultAsync(ct)
-               ?? throw new BusinessRuleException("Tanımlı bir depo yok. Önce Stok > Depolar'dan depo ekleyin.");
+        _central = await db.Warehouses.Where(w => w.IsActive && !w.IsDeleted)
+                       .OrderBy(w => w.Type != WarehouseType.Main).ThenBy(w => w.Id)
+                       .Select(w => (int?)w.Id).FirstOrDefaultAsync(ct)
+                   ?? throw new BusinessRuleException("Merkez depo bulunamadı. Program kurulumunu kontrol edin.");
+        return _central.Value;
     }
 }

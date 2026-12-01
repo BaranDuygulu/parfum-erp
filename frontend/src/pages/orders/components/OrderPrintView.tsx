@@ -42,7 +42,6 @@ export function OrderPrintView({ order, className }: { order: WholesaleOrderDeta
         <div className="space-y-0.5">
           <Row label="İstenen teslim" value={formatDate(order.requestedDeliveryDate)} />
           <Row label="Vade" value={`${order.paymentTermDays} gün`} />
-          <Row label="Sevk deposu" value={order.warehouseName} />
           {order.priceListName && <Row label="Fiyat listesi" value={order.priceListName} />}
           {order.shippingCompany && <Row label="Kargo" value={`${order.shippingCompany}${order.trackingNumber ? ` · ${order.trackingNumber}` : ''}`} />}
         </div>

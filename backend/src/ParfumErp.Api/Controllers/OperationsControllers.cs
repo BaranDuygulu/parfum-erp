@@ -68,31 +68,12 @@ public sealed class StockController(StockService stock) : ControllerBase
     [HttpGet("documents/{id:int}")]
     public Task<StockDocumentDto> Document(int id, CancellationToken ct) => stock.GetDocumentAsync(id, ct);
 
-    /// <summary>Fire, numune, hediye, sayım düzeltmesi, depolar arası transfer veya açılış stoğu.</summary>
+    /// <summary>Fire, numune, hediye, sayım düzeltmesi veya açılış stoğu (tek merkez depo).</summary>
     [HttpPost("documents"), HasPermission(P.StockManage)]
     public Task<StockDocumentDto> CreateDocument(StockDocumentInput input, CancellationToken ct) => stock.CreateDocumentAsync(input, ct);
 }
 
-[ApiController]
-[Route("api/warehouses")]
-public sealed class WarehousesController(StockService stock) : ControllerBase
-{
-    [HttpGet]
-    public Task<IReadOnlyList<WarehouseDto>> List(CancellationToken ct) => stock.ListWarehousesAsync(ct);
 
-    [HttpPost, HasPermission(P.StockManage, P.SettingsManage)]
-    public Task<WarehouseDto> Create(WarehouseInput input, CancellationToken ct) => stock.SaveWarehouseAsync(null, input, ct);
-
-    [HttpPut("{id:int}"), HasPermission(P.StockManage, P.SettingsManage)]
-    public Task<WarehouseDto> Update(int id, WarehouseInput input, CancellationToken ct) => stock.SaveWarehouseAsync(id, input, ct);
-
-    [HttpDelete("{id:int}"), HasPermission(P.StockManage, P.SettingsManage)]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
-    {
-        await stock.DeleteWarehouseAsync(id, ct);
-        return NoContent();
-    }
-}
 
 [ApiController]
 [Route("api/purchasing")]

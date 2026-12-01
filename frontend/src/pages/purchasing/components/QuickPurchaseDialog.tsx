@@ -17,7 +17,7 @@ import { formatDate, formatMoney } from '@/lib/format'
 import { unitLabels } from '@/lib/labels'
 import { P } from '@/lib/permissions'
 import { invalidateBusinessData } from '@/lib/query'
-import { keys, purchasingApi, suppliersApi, warehousesApi } from '@/services'
+import { keys, purchasingApi, suppliersApi } from '@/services'
 import type { ReceiptDetail, UnitOfMeasure } from '@/types'
 import { applyServerErrors, lineAmounts, sumAmounts, useVatSettings } from './purchasing-utils'
 
@@ -94,7 +94,6 @@ export function QuickPurchaseDialog({ open, onOpenChange, initialSupplierId, ini
   const supplierName = useWatch({ control: form.control, name: 'supplierName' })
   const lines = useWatch({ control: form.control, name: 'lines' })
 
-  const warehouses = useQuery({ queryKey: [keys.warehouses], queryFn: warehousesApi.list, enabled: open, staleTime: 5 * 60_000 })
   const supplier = useQuery({
     queryKey: [keys.suppliers, supplierId],
     queryFn: () => suppliersApi.get(supplierId!),
@@ -123,7 +122,6 @@ export function QuickPurchaseDialog({ open, onOpenChange, initialSupplierId, ini
     try {
       const receipt = await purchasingApi.quickPurchase({
         supplierId: v.supplierId!,
-        warehouseId: v.warehouseId,
         supplierInvoiceNo: v.supplierInvoiceNo.trim() || null,
         dueDate: v.dueDate,
         notes: v.notes.trim() || null,
@@ -173,20 +171,6 @@ export function QuickPurchaseDialog({ open, onOpenChange, initialSupplierId, ini
                   form.setValue('supplierId', s?.id ?? null, { shouldValidate: form.formState.isSubmitted })
                   form.setValue('supplierName', s?.companyName ?? null)
                 }}
-              />
-            </Field>
-            <Field label="Depo" hint="Boşsa satın alma için tanımlı varsayılan depo">
-              <Controller
-                control={form.control}
-                name="warehouseId"
-                render={({ field }) => (
-                  <SelectField
-                    value={field.value ? String(field.value) : null}
-                    onChange={(v) => field.onChange(v ? Number(v) : null)}
-                    emptyLabel="Varsayılan depo"
-                    options={(warehouses.data ?? []).filter((w) => w.isActive).map((w) => ({ value: String(w.id), label: w.name }))}
-                  />
-                )}
               />
             </Field>
             <Field label="Tedarikçi fatura no" error={errors.supplierInvoiceNo?.message}>

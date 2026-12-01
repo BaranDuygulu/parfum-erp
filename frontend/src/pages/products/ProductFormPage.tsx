@@ -19,7 +19,7 @@ import { useAuth } from '@/lib/auth'
 import { fragranceFamilyLabels, genderLabels } from '@/lib/labels'
 import { P } from '@/lib/permissions'
 import { invalidateBusinessData } from '@/lib/query'
-import { catalogApi, keys, productsApi, settingsApi, stockApi, warehousesApi } from '@/services'
+import { catalogApi, keys, productsApi, settingsApi, stockApi } from '@/services'
 import type { ProductDetail } from '@/types'
 import { BrandFormDialog, CategoryFormDialog } from '@/pages/catalog/components/CatalogDialogs'
 import { applyServerErrors } from './components/form-errors'
@@ -97,11 +97,9 @@ function ProductForm({ product, defaults }: ProductFormProps) {
   const saving = form.formState.isSubmitting
   /** Kayıt başarılı olunca detaya gidilir (yönlendirme engelleyicisi güncellendikten sonra). */
   const [savedId, setSavedId] = useState<number | null>(null)
-  const [stockWarehouseId, setStockWarehouseId] = useState<number | null>(null)
 
   const brands = useQuery({ queryKey: [keys.brands], queryFn: catalogApi.brands, staleTime: 5 * 60_000 })
   const categories = useQuery({ queryKey: [keys.categories], queryFn: catalogApi.categories, staleTime: 5 * 60_000 })
-  const warehouses = useQuery({ queryKey: [keys.warehouses], queryFn: warehousesApi.list, enabled: !isEdit && canAddStock, staleTime: 5 * 60_000 })
   const brandId = useWatch({ control, name: 'brandId' })
   const categoryId = useWatch({ control, name: 'categoryId' })
 
@@ -150,12 +148,6 @@ function ProductForm({ product, defaults }: ProductFormProps) {
       const openingLines = !isEdit && canAddStock
         ? values.variants.filter((value) => (value.initialStock ?? 0) > 0)
         : []
-      const mainWarehouse = (warehouses.data ?? []).find((w) => w.type === 'Main' && w.isActive)
-      const warehouseId = stockWarehouseId ?? mainWarehouse?.id ?? null
-      if (openingLines.length > 0 && (!warehouseId || warehouses.isError)) {
-        toast.error('Başlangıç stoğu için aktif bir depo seçin.')
-        return
-      }
       let saved: ProductDetail
       try {
         saved = product ? await productsApi.update(product.id, input) : await productsApi.create(input)
@@ -165,7 +157,7 @@ function ProductForm({ product, defaults }: ProductFormProps) {
       }
 
       let stockEntryFailed = false
-      if (openingLines.length > 0 && warehouseId) {
+      if (openingLines.length > 0) {
         const lines = openingLines.map((value) => {
           const sku = effectiveSku(values.name, value).toUpperCase()
           const variant = saved.variants.find((candidate) => candidate.sku === sku)
@@ -184,7 +176,6 @@ function ProductForm({ product, defaults }: ProductFormProps) {
           if (lines.some((line) => line === null)) throw new Error('Başlangıç stoğu varyantlardan biriyle eşleştirilemedi. Ürün kaydedildi; stoğu Stok girişi ekranından ekleyin.')
           await stockApi.createDocument({
             type: 'Opening',
-            warehouseId,
             reason: 'Parfüm oluşturulurken girilen başlangıç stoğu',
             note: `${saved.name} ürün kartından kaydedildi.`,
             lines: lines.filter((line): line is NonNullable<typeof line> => line !== null),
@@ -390,20 +381,6 @@ function ProductForm({ product, defaults }: ProductFormProps) {
             ? 'Her boyut ayrı bir stok kalemidir (SKU). Perakende fiyatı KDV dahil girilir; toptan fiyat müşteri kademesi yoksa kullanılan taban fiyattır.'
             : 'Her boyut ayrı bir stok kalemidir (SKU). İstersen burada başlangıç adedini gir; üretim emri veya reçete gerekmeden stok hareketi oluşturulur.'}
         >
-          {!isEdit && canAddStock && (
-            <div className="mb-4 max-w-sm">
-              <Field label="Başlangıç stoğunun gireceği depo" htmlFor="initialStockWarehouse" hint="Başlangıç stoğu girecekseniz depo seçin; miktarları varyant kartlarında belirleyin.">
-                <SelectField
-                  id="initialStockWarehouse"
-                  value={stockWarehouseId ? String(stockWarehouseId) : (warehouses.data ?? []).find((w) => w.type === 'Main' && w.isActive)?.id.toString() ?? null}
-                  onChange={(value) => setStockWarehouseId(value ? Number(value) : null)}
-                  placeholder={warehouses.isLoading ? 'Depolar yükleniyor…' : 'Depo seçin'}
-                  options={(warehouses.data ?? []).filter((w) => w.isActive).map((w) => ({ value: String(w.id), label: w.name }))}
-                  disabled={warehouses.isLoading || warehouses.isError}
-                />
-              </Field>
-            </div>
-          )}
           <VariantEditor form={form} showCost={showCost} showInitialStock={!isEdit && canAddStock} vatRates={defaults.vatRates} defaults={defaults} stockByVariant={stockByVariant} />
         </SectionCard>
 

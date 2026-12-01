@@ -1,9 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Barcode, Clock, Loader2, PauseCircle, ScanLine, ShoppingCart, Trash2, Warehouse } from 'lucide-react'
+import { Barcode, Clock, Loader2, PauseCircle, ScanLine, ShoppingCart, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useConfirm } from '@/components/forms/confirm'
-import { SelectField } from '@/components/forms/fields'
 import { SaleReceiptPrintPortal, printSaleReceipt } from '@/components/sales/SaleReceipt'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,7 +17,7 @@ import { ApiError, errorMessage } from '@/lib/api'
 import { formatMoney, formatNumber, formatRelative } from '@/lib/format'
 import { invalidateBusinessData } from '@/lib/query'
 import { cn } from '@/lib/utils'
-import { catalogApi, keys, posApi, settingsApi, variantsApi, warehousesApi } from '@/services'
+import { catalogApi, keys, posApi, settingsApi, variantsApi } from '@/services'
 import type { PosPaymentInput, PosSaleResult, VariantLookup } from '@/types'
 import { CartPanel } from './components/CartPanel'
 import { CustomerDialog } from './components/CustomerDialog'
@@ -41,17 +40,7 @@ export default function PosPage() {
   const { cart, dispatch, totals, itemCount } = pos
 
   const settings = useQuery({ queryKey: [keys.publicSettings], queryFn: settingsApi.public, staleTime: 5 * 60_000 })
-  const warehouses = useQuery({ queryKey: [keys.warehouses], queryFn: warehousesApi.list, staleTime: 5 * 60_000 })
   const categories = useQuery({ queryKey: [keys.categories], queryFn: catalogApi.categories, staleTime: 5 * 60_000 })
-
-  const [savedWarehouse, setSavedWarehouse] = useLocalStorage<number | null>('perp.pos.warehouse', null)
-  const activeWarehouses = (warehouses.data ?? []).filter((w) => w.isActive)
-  const warehouseId =
-    (savedWarehouse && activeWarehouses.some((w) => w.id === savedWarehouse) ? savedWarehouse : null) ??
-    settings.data?.posWarehouseId ??
-    activeWarehouses.find((w) => w.type === 'Store')?.id ??
-    activeWarehouses[0]?.id ??
-    null
 
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search.trim(), 250)
@@ -86,11 +75,11 @@ export default function PosPage() {
     }
   }, [prices.data, dispatch])
 
-  // ---- Stok: depo değişince (ya da sayfa yeniden açılınca) sepetteki ürünlerin depo stoğu tazelenir ----
+  // ---- Stok: sayfa yeniden açılınca sepetteki ürünlerin stoğu tazelenir (tek merkez depo) ----
   const stock = useQuery({
-    queryKey: [keys.variants, 'pos-stock', warehouseId, variantIds],
-    queryFn: () => Promise.all(variantIds.map((id) => variantsApi.get(id, warehouseId ?? undefined))),
-    enabled: variantIds.length > 0 && warehouseId !== null,
+    queryKey: [keys.variants, 'pos-stock', variantIds],
+    queryFn: () => Promise.all(variantIds.map((id) => variantsApi.get(id))),
+    enabled: variantIds.length > 0,
     staleTime: 30_000,
   })
   useEffect(() => {
@@ -145,7 +134,7 @@ export default function PosPage() {
     try {
       if (looksLikeBarcode) {
         try {
-          const found = await variantsApi.byBarcode(code, warehouseId)
+          const found = await variantsApi.byBarcode(code)
           addToCart(found.variant, quantity * found.multiplier)
           setSearch('')
           return
@@ -154,7 +143,7 @@ export default function PosPage() {
         }
       }
       // Barkod değilse: arama tek sonuç döndürüyorsa onu ekle.
-      const results = await variantsApi.lookup({ search: code, warehouseId: warehouseId ?? undefined, onlyActive: true, pageSize: 2 })
+      const results = await variantsApi.lookup({ search: code, onlyActive: true, pageSize: 2 })
       if (results.items.length === 1) {
         addToCart(results.items[0], quantity)
         setSearch('')
@@ -175,13 +164,12 @@ export default function PosPage() {
       setScanning(false)
       focusSearch()
     }
-  }, [search, warehouseId, addToCart, focusSearch])
+  }, [search, addToCart, focusSearch])
 
   // ---- Satış ----
   const sale = useMutation({
     mutationFn: (payments: PosPaymentInput[]) =>
       posApi.createSale({
-        warehouseId,
         customerId: cart.customer?.id ?? null,
         lines: cart.lines.map((l) => ({
           productVariantId: l.variant.id,
@@ -313,16 +301,6 @@ export default function PosPage() {
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <SelectField
-              className="h-12! w-full sm:w-48"
-              value={warehouseId ? String(warehouseId) : null}
-              onChange={(v) => setSavedWarehouse(v ? Number(v) : null)}
-              placeholder="Depo"
-              options={activeWarehouses.map((w) => ({
-                value: String(w.id),
-                label: <span className="inline-flex items-center gap-1.5"><Warehouse className="size-3.5" />{w.name}</span>,
-              }))}
-            />
             <ParkedMenu pos={pos} onRestore={focusSearch} />
           </div>
         </div>
@@ -345,7 +323,6 @@ export default function PosPage() {
           <ProductGrid
             search={debouncedSearch}
             categoryId={categoryId}
-            warehouseId={warehouseId}
             inStockOnly={inStockOnly}
             cartQuantities={cartQuantities}
             onAdd={(v) => {
@@ -416,7 +393,6 @@ export default function PosPage() {
       />
       <UnknownBarcodeDialog
         code={unknownCode}
-        warehouseId={warehouseId}
         onClose={() => {
           setUnknownCode(null)
           focusSearch()

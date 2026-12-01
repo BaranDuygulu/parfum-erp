@@ -97,7 +97,6 @@ export function SuggestionsPanel({ onCreated }: { onCreated: (orders: PurchaseOr
       try {
         const order = await purchasingApi.create({
           supplierId,
-          warehouseId: null,
           expectedDate: null,
           notes: 'Satın alma önerilerinden oluşturuldu.',
           placeOrder: false,

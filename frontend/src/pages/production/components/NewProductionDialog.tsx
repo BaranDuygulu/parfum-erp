@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { VariantPicker } from '@/components/forms/EntityPicker'
-import { DatePicker, Field, NumberInput, SelectField } from '@/components/forms/fields'
+import { DatePicker, Field, NumberInput } from '@/components/forms/fields'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -19,7 +19,7 @@ import { materialTypeLabels, unitLabels } from '@/lib/labels'
 import { P } from '@/lib/permissions'
 import { invalidateBusinessData } from '@/lib/query'
 import { cn } from '@/lib/utils'
-import { keys, productionApi, recipesApi, warehousesApi } from '@/services'
+import { keys, productionApi, recipesApi } from '@/services'
 import type { ProductionPreview, RequirementLine } from '@/types'
 import { useProductionSettings, useVariant } from '../lib'
 import { ShortageAlert, type ShortageItem } from './shared'
@@ -63,15 +63,12 @@ function NewProductionForm({ initialVariantId, onClose }: { initialVariantId: nu
   const [variantId, setVariantId] = useState<number | null>(initialVariantId)
   const [quantity, setQuantity] = useState<number | null>(null)
   const [plannedDate, setPlannedDate] = useState<string | null>(null)
-  const [sourceId, setSourceId] = useState<number | null>(null)
-  const [targetId, setTargetId] = useState<number | null>(null)
   const [notes, setNotes] = useState('')
   const [completeNow, setCompleteNow] = useState(false)
   const [serverShortages, setServerShortages] = useState<ShortageItem[] | null>(null)
   const [quantityError, setQuantityError] = useState<string | null>(null)
 
   const variant = useVariant(variantId)
-  const warehouses = useQuery({ queryKey: [keys.warehouses], queryFn: warehousesApi.list, staleTime: 5 * 60_000 })
   const recipeLookup = useQuery({
     queryKey: [keys.recipes, 'by-variant', variantId],
     queryFn: () => recipesApi.byVariant(variantId!),
@@ -81,7 +78,7 @@ function NewProductionForm({ initialVariantId, onClose }: { initialVariantId: nu
 
   const quantityValid = quantity !== null && quantity > 0 && quantity <= MAX_QUANTITY
   const debouncedQuantity = useDebounce(quantity, 300)
-  const previewInput = { productVariantId: variantId ?? 0, quantity: debouncedQuantity ?? 0, sourceWarehouseId: sourceId }
+  const previewInput = { productVariantId: variantId ?? 0, quantity: debouncedQuantity ?? 0 }
   const preview = useQuery({
     queryKey: [keys.production, 'preview', previewInput],
     queryFn: () => productionApi.preview(previewInput),
@@ -103,8 +100,6 @@ function NewProductionForm({ initialVariantId, onClose }: { initialVariantId: nu
       productionApi.create({
         productVariantId: variantId!,
         quantity: quantity!,
-        sourceWarehouseId: sourceId,
-        targetWarehouseId: targetId,
         plannedDate,
         notes: notes.trim() || null,
         completeImmediately,
@@ -112,7 +107,7 @@ function NewProductionForm({ initialVariantId, onClose }: { initialVariantId: nu
     onSuccess: async (order) => {
       if (order.status === 'Completed' && order.batch) {
         toast.success(`${order.orderNo} üretildi — parti ${order.batch.batchNo}`, {
-          description: `${formatNumber(order.producedQuantity ?? order.plannedQuantity)} adet ${order.productName} ${order.targetWarehouseName} stoğuna girdi.`,
+          description: `${formatNumber(order.producedQuantity ?? order.plannedQuantity)} adet ${order.productName} stoğa girdi.`,
         })
       } else {
         toast.success(`${order.orderNo} üretim emri oluşturuldu`, {
@@ -139,7 +134,6 @@ function NewProductionForm({ initialVariantId, onClose }: { initialVariantId: nu
   // "Hemen tamamla" seçiliyken önizleme yenilenene dek bekle; stok yetmezse düğme etiketi "Üretim emri oluştur"a döner.
   const waitingForPreview = completeNow && !completeAllowed && calculating
   const canSubmit = !!variantId && quantityValid && !noRecipe && !preview.isError && !mutation.isPending && !waitingForPreview
-  const activeWarehouses = (warehouses.data ?? []).filter((w) => w.isActive)
   const qtyMessage =
     quantityError ?? (quantity !== null && quantity <= 0 ? 'Üretim miktarı sıfırdan büyük olmalı.' : quantity !== null && quantity > MAX_QUANTITY ? 'Üretim miktarı çok büyük.' : undefined)
 
@@ -231,7 +225,6 @@ function NewProductionForm({ initialVariantId, onClose }: { initialVariantId: nu
               <Stat label="Reçete">
                 <Link to={`/production/recipes/${data.recipeId}`} className="hover:underline">v{data.recipeVersionNo} (aktif)</Link>
               </Stat>
-              <Stat label="Kaynak depo">{data.sourceWarehouseName}</Stat>
               <Stat label="Üretilebilir en fazla">
                 {data.maxProducible > 0 && data.maxProducible !== quantity ? (
                   <button
@@ -293,22 +286,6 @@ function NewProductionForm({ initialVariantId, onClose }: { initialVariantId: nu
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Planlanan tarih" hint="Boşsa bugün">
             <DatePicker value={plannedDate} onChange={setPlannedDate} clearable />
-          </Field>
-          <Field label="Kaynak depo" hint="Malzemelerin düşüleceği depo">
-            <SelectField
-              value={sourceId ? String(sourceId) : null}
-              onChange={(v) => setSourceId(v ? Number(v) : null)}
-              emptyLabel={data && !sourceId ? `Varsayılan (${data.sourceWarehouseName})` : 'Varsayılan depo'}
-              options={activeWarehouses.map((w) => ({ value: String(w.id), label: w.name }))}
-            />
-          </Field>
-          <Field label="Hedef depo" hint="Ürünün gireceği depo">
-            <SelectField
-              value={targetId ? String(targetId) : null}
-              onChange={(v) => setTargetId(v ? Number(v) : null)}
-              emptyLabel="Varsayılan depo"
-              options={activeWarehouses.map((w) => ({ value: String(w.id), label: w.name }))}
-            />
           </Field>
         </div>
         <Field label="Notlar">

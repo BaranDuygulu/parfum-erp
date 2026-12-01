@@ -19,9 +19,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { useHotkey, usePageTitle } from '@/hooks'
 import { ApiError, errorMessage } from '@/lib/api'
 import { formatDateTime, formatNumber } from '@/lib/format'
-import { cashAccountTypeLabels, paymentMethodLabels, warehouseTypeLabels } from '@/lib/labels'
+import { cashAccountTypeLabels, paymentMethodLabels } from '@/lib/labels'
 import { invalidateBusinessData, queryClient } from '@/lib/query'
-import { cashApi, keys, pricingApi, settingsApi, warehousesApi } from '@/services'
+import { cashApi, keys, pricingApi, settingsApi } from '@/services'
 import type { SystemSettings } from '@/types'
 
 // ---------------- Şema (backend SystemSettingsValidator ile aynı kurallar) ----------------
@@ -63,16 +63,11 @@ const schema = z
     cashAccountForCash: z.number().nullable(),
     cashAccountForCard: z.number().nullable(),
     cashAccountForTransfer: z.number().nullable(),
-    posWarehouseId: z.number().nullable(),
     posReceiptFooter: optionalText,
     posDefaultPaymentMethod: z.enum(['Cash', 'Card', 'BankTransfer']),
     posPrintReceipt: z.boolean(),
-    wholesaleWarehouseId: z.number().nullable(),
     wholesalePaymentTermDays: intBetween(0, 365),
     defaultCaseSize: intBetween(1, 1000),
-    productionSourceWarehouseId: z.number().nullable(),
-    productionTargetWarehouseId: z.number().nullable(),
-    purchasingWarehouseId: z.number().nullable(),
     barcodePrefix: z.string().trim().regex(/^\d{2,11}$/, 'Barkod öneki 2–11 haneli rakam olmalı.'),
     monthlySalesTarget: requiredNumber('Hedef girin (hedef yoksa 0).').pipe(z.number().min(0, 'Negatif olamaz.')),
     theme: z.enum(['system', 'light', 'dark']),
@@ -157,7 +152,6 @@ export default function SystemSettingsPage() {
 function SettingsForm({ initial }: { initial: SystemSettings }) {
   const form = useForm<FormInput, unknown, FormOutput>({ resolver: zodResolver(schema), defaultValues: toForm(initial) })
   const { isDirty, isSubmitting, errors } = useFormState({ control: form.control })
-  const warehouses = useQuery({ queryKey: [keys.warehouses], queryFn: warehousesApi.list, staleTime: 60_000 })
   const accounts = useQuery({ queryKey: [keys.cash, 'accounts'], queryFn: cashApi.accounts, staleTime: 60_000 })
   const priceLists = useQuery({ queryKey: [keys.priceLists], queryFn: pricingApi.lists, staleTime: 60_000 })
 
@@ -183,7 +177,6 @@ function SettingsForm({ initial }: { initial: SystemSettings }) {
     if (isDirty && !isSubmitting) void submit()
   })
 
-  const warehouseOptions = (warehouses.data ?? []).filter((w) => w.isActive).map((w) => ({ value: String(w.id), label: `${w.name} · ${warehouseTypeLabels[w.type]}` }))
   const accountOptions = () =>
     (accounts.data ?? []).filter((a) => a.isActive).map((a) => ({ value: String(a.id), label: `${a.name} · ${cashAccountTypeLabels[a.type]}` }))
   const listOptions = (type: 'Retail' | 'Wholesale') =>
@@ -257,7 +250,6 @@ function SettingsForm({ initial }: { initial: SystemSettings }) {
 
           <Section id="satis" title="Satış ve fiş" description="POS, toptan satış ve fiyat listesi varsayılanları.">
             <div className="grid gap-4 sm:grid-cols-2">
-              <IdSelect control={c} name="posWarehouseId" label="POS deposu" hint="Mağaza satışlarında stok bu depodan düşer." options={warehouseOptions} />
               <Field label="POS varsayılan ödeme">
                 <Controller
                   control={c}
@@ -289,7 +281,6 @@ function SettingsForm({ initial }: { initial: SystemSettings }) {
               />
               <IdSelect control={c} name="defaultRetailPriceListId" label="Varsayılan perakende listesi" options={listOptions('Retail')} />
               <IdSelect control={c} name="defaultWholesalePriceListId" label="Varsayılan toptan listesi" options={listOptions('Wholesale')} />
-              <IdSelect control={c} name="wholesaleWarehouseId" label="Toptan sevkiyat deposu" options={warehouseOptions} />
               <IntField control={c} name="wholesalePaymentTermDays" label="Toptan varsayılan vade" suffix="gün" error={errors.wholesalePaymentTermDays?.message} hint="0 = peşin" />
               <IntField control={c} name="defaultCaseSize" label="Varsayılan koli içi adet" suffix="adet" error={errors.defaultCaseSize?.message} />
               <Field label="Aylık satış hedefi" error={errors.monthlySalesTarget?.message} hint="Dashboard'daki hedef kartında kullanılır; 0 = hedef yok.">
@@ -312,7 +303,6 @@ function SettingsForm({ initial }: { initial: SystemSettings }) {
               <IntField control={c} name="forecastWindowDays" label="Tahmin penceresi" suffix="gün" error={errors.forecastWindowDays?.message} hint="Stok bitiş tahmini son kaç günün satışına göre hesaplanır." />
               <IntField control={c} name="expiryWarningDays" label="Son kullanma uyarısı" suffix="gün" error={errors.expiryWarningDays?.message} hint="SKT'sine bu kadar gün kalan lotlar uyarılır." />
               <IntField control={c} name="dueSoonDays" label="Yaklaşan vade uyarısı" suffix="gün" error={errors.dueSoonDays?.message} />
-              <IdSelect control={c} name="purchasingWarehouseId" label="Mal kabul deposu" options={warehouseOptions} />
               <Field label="Barkod öneki" htmlFor="s-barcode" error={errors.barcodePrefix?.message} hint="Üretilen EAN-13 barkodların başı (2–11 hane). Kendi GS1 firma önekiniz yoksa 2 ile başlayan iç kullanım öneki (örn. 200) kullanın.">
                 <Input id="s-barcode" inputMode="numeric" className="font-mono" {...form.register('barcodePrefix')} />
               </Field>
@@ -338,8 +328,6 @@ function SettingsForm({ initial }: { initial: SystemSettings }) {
           <Section id="uretim" title="Üretim" description="Üretim emirlerinin varsayılan depoları ve raf ömrü.">
             <div className="grid gap-4 sm:grid-cols-3">
               <IntField control={c} name="productShelfLifeMonths" label="Varsayılan raf ömrü" suffix="ay" error={errors.productShelfLifeMonths?.message} hint="Partinin SKT'si üretim tarihine eklenir." />
-              <IdSelect control={c} name="productionSourceWarehouseId" label="Hammadde deposu" options={warehouseOptions} />
-              <IdSelect control={c} name="productionTargetWarehouseId" label="Mamul giriş deposu" options={warehouseOptions} />
             </div>
           </Section>
 
@@ -376,8 +364,8 @@ function Section({ id, title, description, children }: { id: string; title: stri
 }
 
 type IdName =
-  | 'posWarehouseId' | 'defaultRetailPriceListId' | 'defaultWholesalePriceListId' | 'wholesaleWarehouseId' | 'cashAccountForCash'
-  | 'cashAccountForCard' | 'cashAccountForTransfer' | 'purchasingWarehouseId' | 'productionSourceWarehouseId' | 'productionTargetWarehouseId'
+  | 'defaultRetailPriceListId' | 'defaultWholesalePriceListId' | 'cashAccountForCash'
+  | 'cashAccountForCard' | 'cashAccountForTransfer'
 
 function IdSelect({ control, name, label, hint, options }: { control: Control<FormInput, unknown, FormOutput>; name: IdName; label: string; hint?: string; options: { value: string; label: string }[] }) {
   return (

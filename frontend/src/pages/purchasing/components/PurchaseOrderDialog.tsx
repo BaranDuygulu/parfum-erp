@@ -17,7 +17,7 @@ import { unitLabels } from '@/lib/labels'
 import { P } from '@/lib/permissions'
 import { invalidateBusinessData } from '@/lib/query'
 import { cn } from '@/lib/utils'
-import { keys, materialsApi, purchasingApi, suppliersApi, warehousesApi } from '@/services'
+import { keys, materialsApi, purchasingApi, suppliersApi } from '@/services'
 import type { PurchaseOrderDetail, PurchaseOrderInput, UnitOfMeasure } from '@/types'
 import { applyServerErrors, lineAmounts, sumAmounts, useVatSettings } from './purchasing-utils'
 
@@ -108,7 +108,6 @@ export function PurchaseOrderDialog({ open, onOpenChange, order, initialSupplier
   const supplierName = useWatch({ control: form.control, name: 'supplierName' })
   const lines = useWatch({ control: form.control, name: 'lines' })
 
-  const warehouses = useQuery({ queryKey: [keys.warehouses], queryFn: warehousesApi.list, enabled: open, staleTime: 5 * 60_000 })
   const supplier = useQuery({
     queryKey: [keys.suppliers, supplierId],
     queryFn: () => suppliersApi.get(supplierId!),
@@ -162,7 +161,6 @@ export function PurchaseOrderDialog({ open, onOpenChange, order, initialSupplier
     form.handleSubmit(async (v) => {
       const input: PurchaseOrderInput = {
         supplierId: v.supplierId!,
-        warehouseId: v.warehouseId,
         expectedDate: v.expectedDate,
         notes: v.notes.trim() || null,
         placeOrder: place,
@@ -214,20 +212,6 @@ export function PurchaseOrderDialog({ open, onOpenChange, order, initialSupplier
                   form.setValue('supplierId', s?.id ?? null, { shouldValidate: form.formState.isSubmitted })
                   form.setValue('supplierName', s?.companyName ?? null)
                 }}
-              />
-            </Field>
-            <Field label="Teslim alınacak depo" hint="Boşsa satın alma için tanımlı varsayılan depo">
-              <Controller
-                control={form.control}
-                name="warehouseId"
-                render={({ field }) => (
-                  <SelectField
-                    value={field.value ? String(field.value) : null}
-                    onChange={(v) => field.onChange(v ? Number(v) : null)}
-                    emptyLabel="Varsayılan depo"
-                    options={(warehouses.data ?? []).filter((w) => w.isActive || w.id === field.value).map((w) => ({ value: String(w.id), label: w.name }))}
-                  />
-                )}
               />
             </Field>
             <Field label="Beklenen teslim tarihi" hint="Geçerse listede “Gecikti” olarak işaretlenir">

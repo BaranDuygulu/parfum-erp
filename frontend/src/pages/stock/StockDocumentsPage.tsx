@@ -53,7 +53,8 @@ export default function StockDocumentsPage() {
     { key: 'date', header: 'Tarih', hideBelow: 'md', cell: (d) => <span className="whitespace-nowrap tabular">{formatDateTime(d.documentDate)}</span> },
     {
       key: 'warehouse',
-      header: 'Depo',
+      // Tek depo: yalnız 2.0 öncesi depolar arası transfer belgelerinde kaynak → hedef gösterilir (geçmiş kayıt).
+      header: 'Eski transfer',
       hideBelow: 'lg',
       cell: (d) =>
         d.type === 'Transfer' ? (
@@ -61,7 +62,7 @@ export default function StockDocumentsPage() {
             {d.warehouseName} <ArrowRight className="size-3 text-muted-foreground" /> {d.targetWarehouseName ?? '—'}
           </span>
         ) : (
-          <span className="whitespace-nowrap">{d.warehouseName}</span>
+          <span className="text-muted-foreground">—</span>
         ),
     },
     { key: 'customer', header: 'Müşteri', hideBelow: 'xl', cell: (d) => d.customerName ?? <span className="text-muted-foreground">—</span> },

@@ -280,27 +280,6 @@ public sealed class InventoryEngine(
         return new ExitResult(allocations);
     }
 
-    /// <summary>Depolar arası transfer: kaynaktan FEFO ile çıkar, hedefe aynı lot numarası/SKT/maliyetle girer.</summary>
-    public async Task<ExitResult> TransferAsync(StockItemRef item, int fromWarehouseId, int toWarehouseId, decimal quantity,
-        string sourceType, int? sourceId, string? documentNo, string? note, CancellationToken ct)
-    {
-        if (fromWarehouseId == toWarehouseId)
-        {
-            throw new BusinessRuleException("Kaynak ve hedef depo aynı olamaz.");
-        }
-
-        var exit = await IssueAsync(new StockExit(item, fromWarehouseId, quantity, StockMovementType.TransferOut,
-            sourceType, sourceId, documentNo, note, AllowExpired: true), ct);
-
-        foreach (var a in exit.Allocations)
-        {
-            await ReceiveAsync(new StockEntry(item, toWarehouseId, a.Quantity, a.UnitCost, StockMovementType.TransferIn,
-                sourceType, sourceId, documentNo, a.LotNo, a.ExpiryDate, a.SupplierId, a.ProductionBatchId, note), ct);
-        }
-
-        return exit;
-    }
-
     public async Task<decimal> GetOnHandAsync(StockItemRef item, int warehouseId, CancellationToken ct) =>
         (await FindBalanceAsync(item, warehouseId, ct))?.Quantity ?? 0;
 

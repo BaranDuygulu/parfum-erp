@@ -28,7 +28,7 @@ export interface CardTransaction {
   saleId: number | null; saleNo: string | null; refundReference: string | null; refundedAt: string | null
 }
 export interface PosSaleInput {
-  warehouseId?: number | null; customerId?: number | null; lines: PosLineInput[]; payments: PosPaymentInput[]
+  customerId?: number | null; lines: PosLineInput[]; payments: PosPaymentInput[]
   cartDiscountAmount?: number; cartDiscountPercent?: number; notes?: string | null; clientRequestId?: string | null
 }
 export interface PosSaleResult { sale: SaleDetail; changeAmount: number }
@@ -113,7 +113,7 @@ export interface WholesaleLineInput {
 export interface QuickPaymentInput { amount: number; method: PaymentMethod; cashAccountId?: number | null }
 
 export interface WholesaleOrderInput {
-  customerId: number; warehouseId?: number | null; priceListId?: number | null; requestedDeliveryDate?: IsoDate | null
+  customerId: number; priceListId?: number | null; requestedDeliveryDate?: IsoDate | null
   paymentTermDays?: number | null; shippingAddress?: string | null; shippingCompany?: string | null; notes?: string | null
   lines: WholesaleLineInput[]; confirm: boolean; shipNow?: boolean; payment?: QuickPaymentInput | null
 }

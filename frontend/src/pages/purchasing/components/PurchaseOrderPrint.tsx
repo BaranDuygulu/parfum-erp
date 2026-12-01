@@ -50,7 +50,6 @@ export function PurchaseOrderPrint({ order, showPrices }: { order: PurchaseOrder
         </div>
         <div className="rounded border border-black/30 p-2.5">
           <div className="mb-1 text-[10px] font-semibold tracking-wider text-black/60 uppercase">Teslimat</div>
-          <div className="font-semibold">{order.warehouseName}</div>
           {company?.companyAddress && <div>{company.companyAddress}</div>}
           {s && <div>Ödeme vadesi: {s.paymentTermDays} gün</div>}
         </div>

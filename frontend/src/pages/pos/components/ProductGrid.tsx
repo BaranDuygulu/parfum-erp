@@ -12,7 +12,6 @@ import type { VariantLookup } from '@/types'
 interface Props {
   search: string
   categoryId: number | null
-  warehouseId: number | null
   inStockOnly: boolean
   /** Sepetteki adetler (kart üstünde rozet). */
   cartQuantities: Map<number, number>
@@ -22,20 +21,20 @@ interface Props {
 const PAGE = 36
 
 /** POS ürün ızgarası: dokunmatik ekran için büyük kartlar; stok seçili mağaza deposuna göredir. */
-export function ProductGrid({ search, categoryId, warehouseId, inStockOnly, cartQuantities, onAdd }: Props) {
+export function ProductGrid({ search, categoryId, inStockOnly, cartQuantities, onAdd }: Props) {
   const [limit, setLimit] = useState(PAGE)
   const [lastKey, setLastKey] = useState('')
-  const filterKey = `${search}|${categoryId}|${warehouseId}|${inStockOnly}`
+  const filterKey = `${search}|${categoryId}|${inStockOnly}`
   if (filterKey !== lastKey) {
     setLastKey(filterKey)
     setLimit(PAGE)
   }
 
   const query = useQuery({
-    queryKey: [keys.variants, 'pos', search, categoryId, warehouseId, inStockOnly, limit],
+    queryKey: [keys.variants, 'pos', search, categoryId, inStockOnly, limit],
     queryFn: async () => {
       const page = await variantsApi.lookup({
-        search: search || undefined, categoryId: categoryId ?? undefined, warehouseId: warehouseId ?? undefined, onlyActive: true,
+        search: search || undefined, categoryId: categoryId ?? undefined, onlyActive: true,
         inStock: inStockOnly || undefined, pageSize: limit,
       })
       return page

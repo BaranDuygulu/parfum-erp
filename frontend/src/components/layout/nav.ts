@@ -1,7 +1,7 @@
 import {
   ArrowLeftRight, BadgePercent, BarChart3, Boxes, Building2, Calculator, ClipboardList, Coins, Factory, FileClock, FlaskConical, FolderTree,
   HandCoins, History, LayoutDashboard, Layers, ListChecks, type LucideIcon, Package, PackageOpen, Receipt, ReceiptText, RotateCcw, ScanBarcode,
-  ScrollText, Settings2, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Tags, TrendingUp, Truck, UserCog, Users, Wallet, Warehouse,
+  ScrollText, Settings2, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Tags, TrendingUp, Truck, UserCog, Users, Wallet,
   AlertTriangle, CalendarClock, Landmark, Beaker, Droplets, DatabaseBackup, Handshake, Barcode, FileUp, Printer, CreditCard, FileText,
 } from 'lucide-react'
 import { P } from '@/lib/permissions'
@@ -38,7 +38,6 @@ export const navDescriptions: Record<string, string> = {
   '/stock/critical': 'Minimum seviyenin altındaki veya kritik seviyeye yaklaşan stokları görün.',
   '/stock/lots': 'Lot numaralarını ve son kullanma tarihlerini izleyin.',
   '/stock/documents': 'Stok açılışı, sayım, fire, numune, hediye ve depo transferi kaydedin.',
-  '/stock/warehouses': 'Depoları tanımlayın ve depo bazındaki stokları düzenleyin.',
   '/customers/retail': 'Perakende müşterilerini, alışveriş geçmişlerini ve iletişim bilgilerini yönetin.',
   '/customers/wholesale': 'Bayi ve toptan müşterileri, özel fiyatları ve risk bilgilerini yönetin.',
   '/accounts': 'Müşteri ve tedarikçi cari bakiyelerini ve belge bakiyelerini takip edin.',
@@ -124,7 +123,6 @@ export const navSections: NavSection[] = [
       { label: 'Kritik Stoklar', to: '/stock/critical', icon: AlertTriangle, permissions: [P.StockView] },
       { label: 'Lot / SKT', to: '/stock/lots', icon: CalendarClock, permissions: [P.StockView], keywords: 'son kullanma parti' },
       { label: 'Fire / Transfer / Sayım', to: '/stock/documents', icon: ListChecks, permissions: [P.StockView], keywords: 'numune hediye sayım' },
-      { label: 'Depolar', to: '/stock/warehouses', icon: Warehouse, permissions: [P.StockView] },
     ],
   },
   {

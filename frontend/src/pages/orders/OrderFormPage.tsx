@@ -21,7 +21,7 @@ import { orderStatusLabels } from '@/lib/labels'
 import { P } from '@/lib/permissions'
 import { invalidateBusinessData } from '@/lib/query'
 import { cn } from '@/lib/utils'
-import { customersApi, keys, ordersApi, pricingApi, variantsApi, warehousesApi } from '@/services'
+import { customersApi, keys, ordersApi, pricingApi, variantsApi } from '@/services'
 import type { QuoteRequest, VariantLookup, WholesaleOrderDetail, WholesaleOrderInput } from '@/types'
 import { OrderLinesEditor } from './components/OrderLinesEditor'
 import { computeLine, lineFromItem, lineFromVariant, validateLine, type OrderLine } from './components/order-form'
@@ -82,7 +82,6 @@ function OrderForm({ initial, presetCustomerId }: { initial?: WholesaleOrderDeta
   const [customerId, setCustomerId] = useState<number | null>(initial?.customerId ?? presetCustomerId ?? null)
   const [customerLabel, setCustomerLabel] = useState<string | null>(initial?.customerName ?? null)
   const [priceListId, setPriceListId] = useState<number | null>(initial?.priceListId ?? null)
-  const [warehouseId, setWarehouseId] = useState<number | null>(initial?.warehouseId ?? null)
   const [paymentTermDays, setPaymentTermDays] = useState<number | null>(initial?.paymentTermDays ?? null)
   const [requestedDate, setRequestedDate] = useState<string | null>(initial?.requestedDeliveryDate ?? null)
   const [shippingCompany, setShippingCompany] = useState(initial?.shippingCompany ?? '')
@@ -99,7 +98,6 @@ function OrderForm({ initial, presetCustomerId }: { initial?: WholesaleOrderDeta
     enabled: !!customerId && canSeeCustomer,
   })
   const priceLists = useQuery({ queryKey: [keys.priceLists], queryFn: pricingApi.lists, staleTime: 5 * 60_000 })
-  const warehouses = useQuery({ queryKey: [keys.warehouses], queryFn: warehousesApi.list, staleTime: 5 * 60_000 })
 
   // ---- Sunucu fiyat teklifi (özel fiyat → kademe → liste) ----
   const quoteReq = useMemo<QuoteRequest | null>(
@@ -124,8 +122,8 @@ function OrderForm({ initial, presetCustomerId }: { initial?: WholesaleOrderDeta
   const variantIds = useMemo(() => [...new Set(lines.map((l) => l.variantId))], [lines])
   const variantQueries = useQueries({
     queries: variantIds.map((vid) => ({
-      queryKey: [keys.variants, 'single', vid, warehouseId],
-      queryFn: () => variantsApi.get(vid, warehouseId ?? undefined),
+      queryKey: [keys.variants, 'single', vid],
+      queryFn: () => variantsApi.get(vid),
       staleTime: 30_000,
     })),
   })
@@ -146,8 +144,6 @@ function OrderForm({ initial, presetCustomerId }: { initial?: WholesaleOrderDeta
       }, 0)
     : null
 
-  const selectedWarehouse = warehouses.data?.find((w) => w.id === warehouseId)
-  const warehouseLabel = selectedWarehouse?.name ?? 'Tüm depolar'
   const creditLimit = customer.data?.creditLimit ?? initial?.customerCreditLimit ?? 0
   const balance = customer.data?.analytics.balance ?? initial?.customerBalance ?? 0
   const projected = balance + totals.total
@@ -167,7 +163,7 @@ function OrderForm({ initial, presetCustomerId }: { initial?: WholesaleOrderDeta
       toast.info(`${v.displayName} zaten siparişte`, { description: 'Mevcut satırın miktarını değiştirin.' })
       return
     }
-    queryClient.setQueryData([keys.variants, 'single', v.id, warehouseId], v)
+    queryClient.setQueryData([keys.variants, 'single', v.id], v)
     setLines((ls) => [...ls, lineFromVariant(v)])
     clearError('lines')
   }
@@ -184,7 +180,6 @@ function OrderForm({ initial, presetCustomerId }: { initial?: WholesaleOrderDeta
   // ---- Kaydet ----
   const buildInput = (confirm: boolean): WholesaleOrderInput => ({
     customerId: customerId!,
-    warehouseId,
     priceListId,
     requestedDeliveryDate: requestedDate,
     paymentTermDays,
@@ -265,9 +260,6 @@ function OrderForm({ initial, presetCustomerId }: { initial?: WholesaleOrderDeta
   const priceListOptions = (priceLists.data ?? [])
     .filter((p) => (p.type === 'Wholesale' && p.isActive) || p.id === priceListId)
     .map((p) => ({ value: String(p.id), label: `${p.name}${p.pricesIncludeVat ? ' (KDV dahil)' : ''}` }))
-  const warehouseOptions = (warehouses.data ?? [])
-    .filter((w) => w.isActive || w.id === warehouseId)
-    .map((w) => ({ value: String(w.id), label: w.name }))
   const c = customer.data
 
   return (
@@ -336,14 +328,6 @@ function OrderForm({ initial, presetCustomerId }: { initial?: WholesaleOrderDeta
                     options={priceListOptions}
                   />
                 </Field>
-                <Field label="Sevk deposu" hint={warehouseId === null ? 'Boşsa ayarlardaki toptan deposu; stok bilgisi tüm depoların toplamıdır.' : undefined}>
-                  <SelectField
-                    value={warehouseId ? String(warehouseId) : null}
-                    onChange={(v) => setWarehouseId(v ? Number(v) : null)}
-                    emptyLabel="Varsayılan toptan deposu"
-                    options={warehouseOptions}
-                  />
-                </Field>
                 <Field label="Vade (gün)" error={errors.paymentTermDays} hint={paymentTermDays === null ? `Boşsa müşterinin vadesi${c ? ` (${c.paymentTermDays} gün)` : ''}.` : 'Sevk tarihinden itibaren.'}>
                   <NumberInput
                     value={paymentTermDays}
@@ -379,8 +363,6 @@ function OrderForm({ initial, presetCustomerId }: { initial?: WholesaleOrderDeta
             <OrderLinesEditor
               rows={rows}
               variantInfo={variantInfo}
-              warehouseId={warehouseId}
-              warehouseLabel={warehouseLabel}
               pricesIncludeVat={pricesIncludeVat}
               quotePending={quotePending}
               canOverride={canOverride}
@@ -463,7 +445,7 @@ function OrderForm({ initial, presetCustomerId }: { initial?: WholesaleOrderDeta
               {shortLines > 0 && (
                 <p className="mt-3 flex items-start gap-1.5 text-xs text-warning">
                   <AlertTriangle className="mt-px size-3.5 shrink-0" />
-                  {shortLines} kalemde {warehouseLabel === 'Tüm depolar' ? 'toplam' : warehouseLabel} stok yetersiz. Bilgi amaçlıdır; sipariş kaydedilir, stok sevkiyatta kontrol edilir.
+                  {shortLines} kalemde stok yetersiz. Bilgi amaçlıdır; sipariş kaydedilir, stok sevkiyatta kontrol edilir.
                 </p>
               )}
 

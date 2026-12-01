@@ -70,7 +70,7 @@ export interface VariantLookup {
   brandName: string | null; fragranceFamily: FragranceFamily; isActive: boolean
 }
 
-export interface VariantQuery extends PageQuery { categoryId?: number; warehouseId?: number; onlyActive?: boolean; inStock?: boolean }
+export interface VariantQuery extends PageQuery { categoryId?: number; onlyActive?: boolean; inStock?: boolean }
 
 export interface BarcodeLookup { variant: VariantLookup; multiplier: number; code: string }
 export interface BarcodeInput { code: string; multiplier: number; description?: string | null }

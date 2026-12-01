@@ -55,7 +55,7 @@ function CompleteProductionBody({ order, onClose }: { order: ProductionOrderDeta
     onSuccess: async (result) => {
       setDone(result)
       toast.success(`${result.orderNo} tamamlandı${result.batch ? ` — parti ${result.batch.batchNo}` : ''}`, {
-        description: `${formatNumber(result.producedQuantity ?? 0)} adet ${result.targetWarehouseName} stoğuna girdi.`,
+        description: `${formatNumber(result.producedQuantity ?? 0)} adet stoğa girdi.`,
       })
       await invalidateBusinessData()
     },
@@ -91,7 +91,7 @@ function CompleteProductionBody({ order, onClose }: { order: ProductionOrderDeta
         <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">Oluşan parti numarası</div>
         <div className="font-mono text-2xl font-semibold tracking-wide text-gold tabular sm:text-3xl">{done.batch?.batchNo ?? '—'}</div>
         <div className="text-sm text-muted-foreground">
-          {formatNumber(done.producedQuantity ?? 0)} adet {done.targetWarehouseName} stoğuna girdi
+          {formatNumber(done.producedQuantity ?? 0)} adet stoğa girdi
           {done.wasteQuantity ? ` · fire ${formatNumber(done.wasteQuantity)} adet` : ''}
           {done.batch?.expiryDate && ` · SKT ${formatDate(done.batch.expiryDate)}`}
         </div>
@@ -121,8 +121,8 @@ function CompleteProductionBody({ order, onClose }: { order: ProductionOrderDeta
       <DialogHeader>
         <DialogTitle>Üretimi tamamla</DialogTitle>
         <DialogDescription>
-          {order.orderNo} · {formatNumber(order.plannedQuantity)} adet {order.productName}. Malzemeler {order.sourceWarehouseName} deposundan son
-          kullanma tarihi en yakın lottan başlayarak düşülür; ürün {order.targetWarehouseName} stoğuna parti numarasıyla girer.
+          {order.orderNo} · {formatNumber(order.plannedQuantity)} adet {order.productName}. Malzemeler son
+          kullanma tarihi en yakın lottan başlayarak düşülür; ürün stoğa parti numarasıyla girer.
         </DialogDescription>
       </DialogHeader>
 

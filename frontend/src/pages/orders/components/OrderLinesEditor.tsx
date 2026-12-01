@@ -18,8 +18,6 @@ import { classifyPriceSource } from './order-utils'
 interface OrderLinesEditorProps {
   rows: ComputedLine[]
   variantInfo: Map<number, VariantLookup | undefined>
-  warehouseId: number | null
-  warehouseLabel: string
   pricesIncludeVat: boolean
   quotePending: boolean
   canOverride: boolean
@@ -32,7 +30,7 @@ interface OrderLinesEditorProps {
 
 /** Sipariş satır editörü: ürün ekle, miktarı adet ya da koli olarak gir; fiyat sunucudan (özel fiyat → kademe → liste) gelir. */
 export function OrderLinesEditor({
-  rows, variantInfo, warehouseId, warehouseLabel, pricesIncludeVat, quotePending, canOverride, showCost, errors, onAdd, onUpdate, onRemove,
+  rows, variantInfo, pricesIncludeVat, quotePending, canOverride, showCost, errors, onAdd, onUpdate, onRemove,
 }: OrderLinesEditorProps) {
   return (
     <div>
@@ -50,7 +48,6 @@ export function OrderLinesEditor({
               key={row.line.key}
               row={row}
               info={variantInfo.get(row.line.variantId)}
-              warehouseLabel={warehouseLabel}
               pricesIncludeVat={pricesIncludeVat}
               quotePending={quotePending}
               canOverride={canOverride}
@@ -64,7 +61,7 @@ export function OrderLinesEditor({
       )}
       <div className="border-t bg-surface/50 p-4">
         <Label className="mb-1.5 text-[0.8rem]">Ürün ekle</Label>
-        <VariantPicker value={null} warehouseId={warehouseId} showCost={showCost} onChange={(v) => v && onAdd(v)} placeholder="Ürün ara (ad, SKU veya barkod) ve ekle" />
+        <VariantPicker value={null} showCost={showCost} onChange={(v) => v && onAdd(v)} placeholder="Ürün ara (ad, SKU veya barkod) ve ekle" />
       </div>
     </div>
   )
@@ -125,11 +122,10 @@ function FieldBlock({ label, extra, children, className }: { label: string; extr
 }
 
 function LineRow({
-  row, info, warehouseLabel, pricesIncludeVat, quotePending, canOverride, showCost, error, onUpdate, onRemove,
+  row, info, pricesIncludeVat, quotePending, canOverride, showCost, error, onUpdate, onRemove,
 }: {
   row: ComputedLine
   info: VariantLookup | undefined
-  warehouseLabel: string
   pricesIncludeVat: boolean
   quotePending: boolean
   canOverride: boolean
@@ -161,7 +157,7 @@ function LineRow({
             {` · KDV ${formatPercent(line.vatRate, 0)}`}
             {minQty ? ` · min. ${formatNumber(minQty)} adet` : ''}
             {stock !== undefined && (
-              <span className={cn(short > 0 && 'text-warning')}> · {warehouseLabel}: {formatNumber(stock)} adet</span>
+              <span className={cn(short > 0 && 'text-warning')}> · Stok: {formatNumber(stock)} adet</span>
             )}
           </div>
         </div>
@@ -274,7 +270,7 @@ function LineRow({
           <p className="flex items-start gap-1.5 text-warning">
             <AlertTriangle className="mt-px size-3.5 shrink-0" />
             <span>
-              Stok yetersiz: {warehouseLabel} deposunda {formatNumber(Math.max(0, stock!))} adet var, {formatNumber(short)} adet eksik. Sipariş yine kaydedilir; stok sevkiyatta kontrol edilir.
+              Stok yetersiz: depoda {formatNumber(Math.max(0, stock!))} adet var, {formatNumber(short)} adet eksik. Sipariş yine kaydedilir; stok sevkiyatta kontrol edilir.
             </span>
           </p>
         )}

@@ -17,70 +17,11 @@ public sealed class StockService(
     BusinessClock clock,
     InventoryEngine inventory,
     SettingsReader settings,
+    WarehouseResolver warehouses,
     IDocumentNumberService numbers,
     IAuditTrail audit)
 {
     public const string DocumentSourceType = "StockDocument";
-
-    // ---------------- Depolar ----------------
-
-    public async Task<IReadOnlyList<WarehouseDto>> ListWarehousesAsync(CancellationToken ct)
-    {
-        var rows = await db.Warehouses.AsNoTracking().Where(w => !w.IsDeleted).OrderBy(w => w.Type).ThenBy(w => w.Name)
-            .Select(w => new
-            {
-                w.Id, w.Code, w.Name, w.Type, w.Address, w.IsActive,
-                Items = db.StockBalances.Count(b => b.WarehouseId == w.Id && b.Quantity > 0),
-                Value = db.StockLots.Where(l => l.WarehouseId == w.Id && l.RemainingQuantity > 0).Sum(l => (decimal?)(l.RemainingQuantity * l.UnitCost)) ?? 0,
-            })
-            .ToListAsync(ct);
-        return rows.Select(w => new WarehouseDto(w.Id, w.Code, w.Name, w.Type, w.Address, w.IsActive, w.Items, user.Cost(Money.Round(w.Value))))
-            .ToList();
-    }
-
-    public async Task<WarehouseDto> SaveWarehouseAsync(int? id, WarehouseInput input, CancellationToken ct)
-    {
-        user.Require(Permissions.StockManage, Permissions.SettingsManage);
-        var code = input.Code.Trim().ToUpperInvariant();
-        if (await db.Warehouses.AnyAsync(w => w.Code == code && !w.IsDeleted && w.Id != (id ?? 0), ct))
-        {
-            throw new BusinessRuleException($"\"{code}\" kodlu bir depo zaten var.");
-        }
-
-        var warehouse = id is null
-            ? new Warehouse()
-            : await db.Warehouses.FirstOrDefaultAsync(w => w.Id == id && !w.IsDeleted, ct) ?? throw NotFoundException.For("Depo", id);
-        if (id is not null && !input.IsActive && await db.StockBalances.AnyAsync(b => b.WarehouseId == id && b.Quantity > 0, ct))
-        {
-            throw new BusinessRuleException("İçinde stok bulunan depo pasife alınamaz. Önce stoğu transfer edin.");
-        }
-
-        warehouse.Code = code;
-        warehouse.Name = input.Name.Trim();
-        warehouse.Type = input.Type;
-        warehouse.Address = input.Address?.Trim();
-        warehouse.IsActive = input.IsActive;
-        if (id is null)
-        {
-            db.Warehouses.Add(warehouse);
-        }
-
-        await db.SaveChangesAsync(ct);
-        return (await ListWarehousesAsync(ct)).First(w => w.Id == warehouse.Id);
-    }
-
-    public async Task DeleteWarehouseAsync(int id, CancellationToken ct)
-    {
-        user.Require(Permissions.StockManage, Permissions.SettingsManage);
-        var warehouse = await db.Warehouses.FirstOrDefaultAsync(w => w.Id == id && !w.IsDeleted, ct) ?? throw NotFoundException.For("Depo", id);
-        if (await db.StockBalances.AnyAsync(b => b.WarehouseId == id && b.Quantity > 0, ct))
-        {
-            throw new BusinessRuleException("İçinde stok bulunan depo silinemez.");
-        }
-
-        db.Warehouses.Remove(warehouse);
-        await db.SaveChangesAsync(ct);
-    }
 
     // ---------------- Stok durumu ----------------
 
@@ -89,7 +30,7 @@ public sealed class StockService(
 
     public async Task<StockOverviewDto> OverviewAsync(CancellationToken ct)
     {
-        var all = await BuildStockAsync(null, ct);
+        var all = await BuildStockAsync(ct);
         var expiryDays = await settings.GetIntAsync(SettingKeys.ExpiryWarningDays, 60, ct);
         var limit = clock.Today.AddDays(expiryDays);
         var expiring = await db.StockLots.CountAsync(l => l.RemainingQuantity > 0 && l.ExpiryDate != null && l.ExpiryDate <= limit, ct);
@@ -102,7 +43,7 @@ public sealed class StockService(
 
     public async Task<PagedResult<StockItemDto>> ListStockAsync(StockQuery query, CancellationToken ct)
     {
-        IEnumerable<StockItemDto> items = await BuildStockAsync(query.WarehouseId, ct);
+        IEnumerable<StockItemDto> items = await BuildStockAsync(ct);
 
         items = query.Kind switch
         {
@@ -148,7 +89,7 @@ public sealed class StockService(
     private static bool IsPackagingGroup(string group) => group is "Şişe" or "Kapak" or "Pompa" or "Kutu" or "Etiket";
 
     /// <summary>Mamül ve malzeme stoklarını tek listede birleştirir (işletme ölçeğinde bellekte hesaplanır).</summary>
-    private async Task<List<StockItemDto>> BuildStockAsync(int? warehouseId, CancellationToken ct)
+    private async Task<List<StockItemDto>> BuildStockAsync(CancellationToken ct)
     {
         var window = await settings.GetIntAsync(SettingKeys.ForecastWindowDays, 30, ct);
         var since = clock.UtcNow.AddDays(-window);
@@ -162,13 +103,13 @@ public sealed class StockService(
             .ToListAsync(ct);
         var materialTypes = await db.Materials.AsNoTracking().Where(m => !m.IsDeleted).ToDictionaryAsync(m => m.Id, m => m.Type, ct);
 
+        // Tek depo. Geçiş öncesi ek depolardaki stok merkez depoya taşındığı için (bakiyeleri 0) toplam = merkez depo stoğu.
         var balances = await db.StockBalances.AsNoTracking()
-            .Where(b => warehouseId == null || b.WarehouseId == warehouseId)
-            .Select(b => new { b.ProductVariantId, b.MaterialId, b.WarehouseId, Warehouse = b.Warehouse.Name, b.Quantity })
+            .Select(b => new { b.ProductVariantId, b.MaterialId, b.Quantity })
             .ToListAsync(ct);
 
         var lotValues = await db.StockLots.AsNoTracking()
-            .Where(l => l.RemainingQuantity > 0 && (warehouseId == null || l.WarehouseId == warehouseId))
+            .Where(l => l.RemainingQuantity > 0)
             .GroupBy(l => new { l.ProductVariantId, l.MaterialId })
             .Select(g => new { g.Key.ProductVariantId, g.Key.MaterialId, Value = g.Sum(l => l.RemainingQuantity * l.UnitCost), Expiry = g.Min(l => l.ExpiryDate) })
             .ToListAsync(ct);
@@ -199,7 +140,6 @@ public sealed class StockService(
             var avg = StockForecast.AverageDaily(used, window);
             result.Add(new StockItemDto(item.Kind, item.Id, item.ProductId, item.Code, item.Name, item.Group, item.Unit, qty, item.MinStock,
                 StockStatus.Of(qty, item.MinStock),
-                rows.Select(r => new WarehouseQuantityDto(r.WarehouseId, r.Warehouse, r.Quantity)).ToList(),
                 showCost ? item.UnitCost : null, showCost ? Money.Round(lot?.Value ?? 0) : null, avg > 0 ? avg : null,
                 StockForecast.DaysOfCover(qty, avg), isVariant ? openOrders.GetValueOrDefault(item.Id) : 0, lot?.Expiry));
         }
@@ -229,11 +169,6 @@ public sealed class StockService(
         else if (query.Kind == "material")
         {
             q = q.Where(m => m.MaterialId != null);
-        }
-
-        if (query.WarehouseId is { } warehouseId)
-        {
-            q = q.Where(m => m.WarehouseId == warehouseId);
         }
 
         if (query.Type is { } type)
@@ -270,14 +205,14 @@ public sealed class StockService(
                 Name = m.ProductVariant != null ? m.ProductVariant.Product.Name + " " + m.ProductVariant.Name : m.Material!.Name,
                 Code = m.ProductVariant != null ? m.ProductVariant.Sku : m.Material!.Code,
                 Unit = m.Material != null ? m.Material.Unit : UnitOfMeasure.Piece,
-                m.WarehouseId, Warehouse = m.Warehouse.Name, m.Type, m.Quantity, m.QuantityBefore, m.QuantityAfter, m.UnitCost, m.TotalCost,
+                m.Type, m.Quantity, m.QuantityBefore, m.QuantityAfter, m.UnitCost, m.TotalCost,
                 LotNo = m.StockLot != null ? m.StockLot.LotNo : null, m.SourceType, m.SourceId, m.DocumentNo, m.Note,
                 CreatedBy = db.Users.Where(u => u.Id == m.CreatedById).Select(u => u.FullName).FirstOrDefault(),
             })
             .ToPagedAsync(query, ct);
 
         return new PagedResult<StockMovementDto>(page.Items.Select(m => new StockMovementDto(m.Id, m.CreatedAt, m.IsVariant ? "product" : "material",
-            m.ItemId, m.Name, m.Code, m.Unit, m.WarehouseId, m.Warehouse, m.Type, m.Quantity, m.QuantityBefore, m.QuantityAfter,
+            m.ItemId, m.Name, m.Code, m.Unit, m.Type, m.Quantity, m.QuantityBefore, m.QuantityAfter,
             showCost ? m.UnitCost : null, showCost ? m.TotalCost : null, m.LotNo, m.SourceType, m.SourceId, m.DocumentNo, m.Note,
             m.CreatedBy, m.ProductId)).ToList(), page.TotalCount, page.Page, page.PageSize);
     }
@@ -312,11 +247,6 @@ public sealed class StockService(
             q = q.Where(l => l.MaterialId == materialId);
         }
 
-        if (query.WarehouseId is { } warehouseId)
-        {
-            q = q.Where(l => l.WarehouseId == warehouseId);
-        }
-
         if (query.ExpiringWithinDays is { } days)
         {
             var limit = today.AddDays(days);
@@ -335,37 +265,38 @@ public sealed class StockService(
             {
                 l.Id, IsVariant = l.ProductVariantId != null, ItemId = l.ProductVariantId ?? l.MaterialId ?? 0,
                 Name = l.ProductVariant != null ? l.ProductVariant.Product.Name + " " + l.ProductVariant.Name : l.Material!.Name,
-                Unit = l.Material != null ? l.Material.Unit : UnitOfMeasure.Piece, l.LotNo, l.WarehouseId, Warehouse = l.Warehouse.Name,
+                Unit = l.Material != null ? l.Material.Unit : UnitOfMeasure.Piece, l.LotNo,
                 l.InitialQuantity, l.RemainingQuantity, l.UnitCost, l.ExpiryDate, Supplier = l.Supplier != null ? l.Supplier.CompanyName : null,
                 l.ProductionBatchId, l.ReceivedAt,
             })
             .ToPagedAsync(query, ct);
 
         return new PagedResult<LotDto>(page.Items.Select(l => new LotDto(l.Id, l.IsVariant ? "product" : "material", l.ItemId, l.Name, l.Unit, l.LotNo,
-            l.WarehouseId, l.Warehouse, l.InitialQuantity, l.RemainingQuantity, showCost ? l.UnitCost : null, l.ExpiryDate,
+            l.InitialQuantity, l.RemainingQuantity, showCost ? l.UnitCost : null, l.ExpiryDate,
             l.ExpiryDate is { } e ? e.DayNumber - today.DayNumber : null, l.Supplier, l.ProductionBatchId, l.ReceivedAt)).ToList(),
             page.TotalCount, page.Page, page.PageSize);
     }
 
-    // ---------------- Stok belgeleri (fire, numune, hediye, sayım, transfer, açılış) ----------------
+    // ---------------- Stok belgeleri (fire, numune, hediye, sayım, açılış) ----------------
 
     public async Task<StockDocumentDto> CreateDocumentAsync(StockDocumentInput input, CancellationToken ct)
     {
         user.Require(Permissions.StockManage);
         var id = await db.ExecuteInTransactionAsync(async token =>
         {
-            if (!await db.Warehouses.AnyAsync(w => w.Id == input.WarehouseId && w.IsActive && !w.IsDeleted, token))
+            if (input.Type == StockDocumentType.Transfer)
             {
-                throw new BusinessRuleException("Depo bulunamadı veya pasif.");
+                throw new BusinessRuleException("Tek depo kullanıldığı için depolar arası transfer yapılamaz.", "transfer_removed");
             }
+
+            var warehouseId = await warehouses.CentralAsync(token);
 
             var doc = new StockDocument
             {
                 DocumentNo = await numbers.NextAsync(DocumentPrefixes.StockDocument, token),
                 Type = input.Type,
                 DocumentDate = clock.UtcNow,
-                WarehouseId = input.WarehouseId,
-                TargetWarehouseId = input.Type == StockDocumentType.Transfer ? input.TargetWarehouseId : null,
+                WarehouseId = warehouseId,
                 CustomerId = input.Type is StockDocumentType.Sample or StockDocumentType.Gift ? input.CustomerId : null,
                 Reason = input.Reason?.Trim(),
                 Note = input.Note?.Trim(),
@@ -394,14 +325,6 @@ public sealed class StockService(
                         };
                         var exit = await inventory.IssueAsync(new StockExit(item, doc.WarehouseId, line.Quantity, type, DocumentSourceType, doc.Id,
                             doc.DocumentNo, note, line.LotId, AllowExpired: input.Type == StockDocumentType.Waste), token);
-                        cost = exit.TotalCost;
-                        lotNo = LotSummary(exit.Allocations.Select(a => a.LotNo));
-                        break;
-                    }
-                    case StockDocumentType.Transfer:
-                    {
-                        var exit = await inventory.TransferAsync(item, doc.WarehouseId, doc.TargetWarehouseId!.Value, line.Quantity, DocumentSourceType,
-                            doc.Id, doc.DocumentNo, note, token);
                         cost = exit.TotalCost;
                         lotNo = LotSummary(exit.Allocations.Select(a => a.LotNo));
                         break;

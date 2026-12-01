@@ -73,7 +73,7 @@ export interface SetupCompany {
 }
 export interface SetupStatus { completed: boolean; company: SetupCompany; adminMustChangePassword: boolean }
 export interface PublicSettings {
-  companyName: string; companyLogoUrl: string | null; currency: string; vatRates: number[]; defaultVatRate: number; posWarehouseId: number | null
+  companyName: string; companyLogoUrl: string | null; currency: string; vatRates: number[]; defaultVatRate: number
   posReceiptFooter: string | null; posDefaultPaymentMethod: string; posPrintReceipt: boolean; defaultCaseSize: number; theme: 'system' | 'light' | 'dark'
   companyPhone: string | null; companyAddress: string | null; companyTaxOffice: string | null; companyTaxNumber: string | null; companyLegalName: string | null
   expiryWarningDays: number; productShelfLifeMonths: number; dueSoonDays: number
@@ -88,10 +88,10 @@ export interface SystemSettings {
   companyAddress: string | null; companyTaxOffice: string | null; companyTaxNumber: string | null; companyWebsite: string | null
   currency: string; vatRates: string; defaultVatRate: number; defaultRetailPriceListId: number | null; defaultWholesalePriceListId: number | null
   criticalDaysThreshold: number; forecastWindowDays: number; expiryWarningDays: number; productShelfLifeMonths: number; dueSoonDays: number
-  cashAccountForCash: number | null; cashAccountForCard: number | null; cashAccountForTransfer: number | null; posWarehouseId: number | null
-  posReceiptFooter: string | null; posDefaultPaymentMethod: string; posPrintReceipt: boolean; wholesaleWarehouseId: number | null
-  wholesalePaymentTermDays: number; defaultCaseSize: number; productionSourceWarehouseId: number | null; productionTargetWarehouseId: number | null
-  purchasingWarehouseId: number | null; barcodePrefix: string; monthlySalesTarget: number; theme: 'system' | 'light' | 'dark'
+  cashAccountForCash: number | null; cashAccountForCard: number | null; cashAccountForTransfer: number | null
+  posReceiptFooter: string | null; posDefaultPaymentMethod: string; posPrintReceipt: boolean
+  wholesalePaymentTermDays: number; defaultCaseSize: number
+  barcodePrefix: string; monthlySalesTarget: number; theme: 'system' | 'light' | 'dark'
   showAdvancedModules: boolean
 }
 
@@ -164,12 +164,12 @@ export interface IntermediaryCollection {
 }
 export interface IntermediaryDetail {
   id: number; name: string; phone: string | null; email: string | null; notes: string | null; isActive: boolean; customerId: number
-  customerCode: string; warehouseId: number | null; paymentTermDays: number; creditLimit: number; loginEmail: string | null
+  customerCode: string; paymentTermDays: number; creditLimit: number; loginEmail: string | null
   loginMustChangePassword: boolean; balance: number; thisMonth: IntermediaryFigures; allTime: IntermediaryFigures
   thisMonthMainProfit: number | null; allTimeMainProfit: number | null; recentSales: IntermediarySale[]; recentCollections: IntermediaryCollection[]
 }
 export interface IntermediaryInput {
-  name: string; phone: string | null; email: string | null; notes: string | null; isActive: boolean; warehouseId: number | null
+  name: string; phone: string | null; email: string | null; notes: string | null; isActive: boolean
   paymentTermDays: number; creditLimit: number; loginEmail: string | null; loginPassword: string | null
 }
 export interface ChannelSplit {

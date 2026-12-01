@@ -5,7 +5,7 @@ import {
 import { useMemo, useRef, useState, type ComponentType } from 'react'
 import { toast } from 'sonner'
 import { CustomerPicker, MaterialPicker, VariantPicker } from '@/components/forms/EntityPicker'
-import { DatePicker, Field, NumberInput, SelectField } from '@/components/forms/fields'
+import { DatePicker, Field, NumberInput } from '@/components/forms/fields'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -23,7 +23,7 @@ import { invalidateBusinessData } from '@/lib/query'
 import { cn } from '@/lib/utils'
 import { keys, stockApi } from '@/services'
 import type { Lot, StockDocument, StockDocumentInput, StockDocumentLineInput, StockDocumentType, StockItem, StockKind, UnitOfMeasure } from '@/types'
-import { documentTypeOrder, qty, roundQty, stockItemKey, useWarehouses, useWarehouseStock } from '../stock-utils'
+import { creatableDocumentTypes, qty, roundQty, stockItemKey, useStockMap } from '../stock-utils'
 import { KindTag } from './StockBits'
 
 // ---------------- Dış arayüz ----------------
@@ -42,7 +42,6 @@ export interface StockDocumentDraft {
   type?: StockDocumentType
   /** Sayım düzeltmesinde "sayılan miktarı gir" modu (varsayılan açık). */
   countMode?: boolean
-  warehouseId?: number
   reason?: string
   lines?: DraftLineInit[]
 }
@@ -55,7 +54,7 @@ interface StockDocumentDialogProps {
 }
 
 /**
- * Yeni stok belgesi: açılış (giriş), transfer, sayım/düzeltme, fire, numune, hediye.
+ * Yeni stok belgesi (tek merkez depo): açılış (giriş), sayım/düzeltme, fire, numune, hediye.
  * Sayım modunda kullanıcı sayılan miktarı girer; sistemdeki miktarla farkı (+/−) hesaplanıp belge fark miktarıyla gönderilir.
  */
 export function StockDocumentDialog({ open, onOpenChange, initial, onCreated }: StockDocumentDialogProps) {
@@ -119,8 +118,6 @@ interface DraftLine {
 
 interface FormErrors {
   type?: string
-  warehouseId?: string
-  targetWarehouseId?: string
   reason?: string
   form?: string
   lines: Record<string, string>
@@ -162,13 +159,9 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
 }) {
   const { can } = useAuth()
   const canCost = can(P.CostsView)
-  const warehouses = useWarehouses()
-  const active = useMemo(() => (warehouses.data ?? []).filter((w) => w.isActive), [warehouses.data])
 
   const [type, setType] = useState<StockDocumentType | null>(initial?.type ?? null)
   const [adjustMode, setAdjustMode] = useState<AdjustMode>(initial?.countMode === false ? 'direct' : 'count')
-  const [warehouseChoice, setWarehouseChoice] = useState<number | null>(initial?.warehouseId ?? null)
-  const [targetWarehouseId, setTargetWarehouseId] = useState<number | null>(null)
   const [customer, setCustomer] = useState<{ id: number; label: string } | null>(null)
   const [reason, setReason] = useState(initial?.reason ?? '')
   const [note, setNote] = useState('')
@@ -181,9 +174,7 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
   const revealFirstError = () =>
     requestAnimationFrame(() => rootRef.current?.querySelector('[data-error], p.text-danger')?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
 
-  const defaultWarehouseId = (active.find((w) => w.type === 'Main') ?? active[0])?.id ?? null
-  const warehouseId = warehouseChoice ?? defaultWarehouseId
-  const stockMap = useWarehouseStock(warehouseId)
+  const stockMap = useStockMap()
   const mode = lineModeOf(type, adjustMode)
   const reasonRequired = type === 'Waste' || type === 'Adjustment'
 
@@ -197,12 +188,6 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
   const removeLine = (key: string) => setLines((prev) => (prev.length === 1 ? [emptyLine(prev[0].kind)] : prev.filter((l) => l.key !== key)))
   const addLine = () => setLines((prev) => [...prev, emptyLine(prev.at(-1)?.kind ?? 'product')])
 
-  const changeWarehouse = (id: number | null) => {
-    setWarehouseChoice(id)
-    // Lot seçimleri depoya özeldir.
-    setLines((prev) => prev.map((l) => ({ ...l, lotId: null })))
-    if (id && id === targetWarehouseId) setTargetWarehouseId(null)
-  }
 
   /** Sayım modunda depodaki stoklu kalemleri listeye ekler (zaten ekli olanlar atlanır). */
   const addWarehouseItems = (filter: 'all' | StockKind) => {
@@ -243,11 +228,6 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
   const build = (): { errors: FormErrors; input: StockDocumentInput | null; keys: string[] } => {
     const e: FormErrors = { lines: {} }
     if (!type) e.type = 'Belge türünü seçin.'
-    if (!warehouseId) e.warehouseId = 'Depo seçin.'
-    if (type === 'Transfer') {
-      if (!targetWarehouseId) e.targetWarehouseId = 'Hedef depoyu seçin.'
-      else if (targetWarehouseId === warehouseId) e.targetWarehouseId = 'Kaynak ve hedef depo aynı olamaz.'
-    }
     if (reasonRequired && !reason.trim()) e.reason = type === 'Waste' ? 'Fire nedenini yazın.' : 'Düzeltme nedenini yazın.'
 
     const hasItems = lines.some((l) => l.itemId)
@@ -306,15 +286,13 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
         : 'En az bir kalem ekleyin.'
     }
 
-    const valid = !e.type && !e.warehouseId && !e.targetWarehouseId && !e.reason && !e.form && Object.values(e.lines).every((v) => !v)
-    if (!valid || !type || !warehouseId) return { errors: e, input: null, keys: payloadKeys }
+    const valid = !e.type && !e.reason && !e.form && Object.values(e.lines).every((v) => !v)
+    if (!valid || !type) return { errors: e, input: null, keys: payloadKeys }
     return {
       errors: e,
       keys: payloadKeys,
       input: {
         type,
-        warehouseId,
-        targetWarehouseId: type === 'Transfer' ? targetWarehouseId : null,
         customerId: type === 'Sample' || type === 'Gift' ? customer?.id ?? null : null,
         reason: reason.trim() || null,
         note: note.trim() || null,
@@ -346,8 +324,7 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
           if (lineMatch) {
             const key = submittedKeys.current[Number(lineMatch[1])]
             if (key) next.lines[key] = message
-          } else if (field === 'warehouseId') next.warehouseId = message
-          else if (field === 'targetWarehouseId') next.targetWarehouseId = message
+          }
           else if (field === 'reason') next.reason = message
           else next.form = message
         }
@@ -388,7 +365,7 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
           Belge türü <span className="text-danger">*</span>
         </h3>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Belge türü">
-          {documentTypeOrder.map((t) => {
+          {creatableDocumentTypes.map((t) => {
             const meta = typeMeta[t]
             const Icon = meta.icon
             const selected = type === t
@@ -442,29 +419,8 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
             </ToggleGroup>
           )}
 
-          {/* 2) Depo, müşteri, neden */}
+          {/* 2) Müşteri, neden */}
           <section className="grid gap-4 sm:grid-cols-2">
-            <Field label={type === 'Transfer' ? 'Kaynak depo' : 'Depo'} required error={errors.warehouseId}>
-              <SelectField
-                value={warehouseId ? String(warehouseId) : null}
-                onChange={(v) => changeWarehouse(v ? Number(v) : null)}
-                placeholder={warehouses.isLoading ? 'Depolar yükleniyor…' : 'Depo seçin'}
-                options={active.map((w) => ({ value: String(w.id), label: w.name }))}
-              />
-            </Field>
-            {type === 'Transfer' && (
-              <Field label="Hedef depo" required error={errors.targetWarehouseId}>
-                <SelectField
-                  value={targetWarehouseId ? String(targetWarehouseId) : null}
-                  onChange={(v) => {
-                    setTargetWarehouseId(v ? Number(v) : null)
-                    setErrors((e) => ({ ...e, targetWarehouseId: undefined }))
-                  }}
-                  placeholder="Hedef depo seçin"
-                  options={active.filter((w) => w.id !== warehouseId).map((w) => ({ value: String(w.id), label: w.name }))}
-                />
-              </Field>
-            )}
             {(type === 'Sample' || type === 'Gift') && (
               <Field label="Kime verildi" hint="İsteğe bağlı; müşteri kartında görünür.">
                 <CustomerPicker
@@ -529,12 +485,12 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
               </div>
               {mode === 'count' && (
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => void stockMap.refetch()} disabled={!warehouseId || stockMap.isFetching}>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => void stockMap.refetch()} disabled={stockMap.isFetching}>
                     <RefreshCw className={cn(stockMap.isFetching && 'animate-spin')} /> Miktarları yenile
                   </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button type="button" variant="outline" size="sm" disabled={!warehouseId || !stockMap.data}>
+                      <Button type="button" variant="outline" size="sm" disabled={!stockMap.data}>
                         <ListPlus /> Depodaki kalemleri ekle
                       </Button>
                     </DropdownMenuTrigger>
@@ -566,7 +522,6 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
                       line={line}
                       item={stockOf(line)}
                       stockLoading={stockMap.isLoading}
-                      warehouseId={warehouseId}
                       error={errors.lines[line.key]}
                       onChange={(patch) => updateLine(line.key, patch)}
                       onPick={(patch) => {
@@ -587,7 +542,6 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
                       type={type}
                       mode={mode}
                       item={stockOf(line)}
-                      warehouseId={warehouseId}
                       canCost={canCost}
                       error={errors.lines[line.key]}
                       onChange={(patch) => updateLine(line.key, patch)}
@@ -648,8 +602,8 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
 
 // ---------------- Satırlar ----------------
 
-function ItemPicker({ line, warehouseId, canCost, invalid, onPick }: {
-  line: DraftLine; warehouseId: number | null; canCost: boolean; invalid?: boolean
+function ItemPicker({ line, canCost, invalid, onPick }: {
+  line: DraftLine; canCost: boolean; invalid?: boolean
   onPick: (patch: Partial<DraftLine>) => void
 }) {
   return (
@@ -671,7 +625,6 @@ function ItemPicker({ line, warehouseId, canCost, invalid, onPick }: {
           <VariantPicker
             value={line.itemId}
             selectedLabel={line.label}
-            warehouseId={warehouseId}
             showCost={canCost}
             invalid={invalid}
             onChange={(v) => v && onPick({ kind: 'product', itemId: v.id, label: v.displayName, code: v.sku, unit: 'Piece', lotId: null })}
@@ -689,8 +642,8 @@ function ItemPicker({ line, warehouseId, canCost, invalid, onPick }: {
   )
 }
 
-function CountLine({ line, item, stockLoading, warehouseId, error, onChange, onPick, onRemove }: {
-  line: DraftLine; item: StockItem | undefined; stockLoading: boolean; warehouseId: number | null; error?: string
+function CountLine({ line, item, stockLoading, error, onChange, onPick, onRemove }: {
+  line: DraftLine; item: StockItem | undefined; stockLoading: boolean; error?: string
   onChange: (patch: Partial<DraftLine>) => void; onPick: (patch: Partial<DraftLine>) => void; onRemove: () => void
 }) {
   const system = item?.quantity
@@ -700,7 +653,7 @@ function CountLine({ line, item, stockLoading, warehouseId, error, onChange, onP
     <div className={cn('rounded-lg border bg-card px-3 py-2.5', error && 'border-danger/50')}>
       {!line.itemId ? (
         <div className="flex items-start gap-2">
-          <ItemPicker line={line} warehouseId={warehouseId} canCost={false} invalid={!!error} onPick={onPick} />
+          <ItemPicker line={line} canCost={false} invalid={!!error} onPick={onPick} />
           <Button type="button" variant="ghost" size="icon-sm" onClick={onRemove} aria-label="Satırı sil">
             <Trash2 />
           </Button>
@@ -762,21 +715,20 @@ function CountLine({ line, item, stockLoading, warehouseId, error, onChange, onP
   )
 }
 
-function EditLine({ index, line, type, mode, item, warehouseId, canCost, error, onChange, onRemove }: {
-  index: number; line: DraftLine; type: StockDocumentType | null; mode: LineMode; item: StockItem | undefined; warehouseId: number | null
+function EditLine({ index, line, type, mode, item, canCost, error, onChange, onRemove }: {
+  index: number; line: DraftLine; type: StockDocumentType | null; mode: LineMode; item: StockItem | undefined
   canCost: boolean; error?: string; onChange: (patch: Partial<DraftLine>) => void; onRemove: () => void
 }) {
   const unit = unitLabels[line.unit]
   const decimals = line.unit === 'Piece' ? 0 : 3
   const isOut = mode === 'exit' || mode === 'transfer' || (mode === 'adjust' && line.direction === 'out')
-  const wantsLots = !!line.itemId && !!warehouseId && (mode === 'exit' || mode === 'adjust')
+  const wantsLots = !!line.itemId && (mode === 'exit' || mode === 'adjust')
   const lots = useQuery({
-    queryKey: [keys.stock, 'lots', 'line', line.kind, line.itemId, warehouseId],
+    queryKey: [keys.stock, 'lots', 'line', line.kind, line.itemId],
     queryFn: () =>
       stockApi.lots({
         productVariantId: line.kind === 'product' ? line.itemId! : undefined,
         materialId: line.kind === 'material' ? line.itemId! : undefined,
-        warehouseId: warehouseId!,
         pageSize: 100,
       }),
     enabled: wantsLots,
@@ -791,7 +743,7 @@ function EditLine({ index, line, type, mode, item, warehouseId, canCost, error, 
     <div className={cn('rounded-lg border bg-card p-3', error && 'border-danger/50')}>
       <div className="flex items-start gap-2">
         <span className="mt-1.5 hidden w-5 shrink-0 text-xs text-muted-foreground tabular sm:block">{index + 1}.</span>
-        <ItemPicker line={line} warehouseId={warehouseId} canCost={canCost} invalid={!!error && !line.itemId} onPick={onChange} />
+        <ItemPicker line={line} canCost={canCost} invalid={!!error && !line.itemId} onPick={onChange} />
         <Button type="button" variant="ghost" size="icon-sm" onClick={onRemove} aria-label="Satırı sil">
           <Trash2 />
         </Button>
@@ -834,7 +786,7 @@ function EditLine({ index, line, type, mode, item, warehouseId, canCost, error, 
             <LotSelect
               lots={lots.data?.items}
               loading={lots.isLoading && wantsLots}
-              disabled={!line.itemId || !warehouseId}
+              disabled={!line.itemId}
               value={line.lotId}
               autoLabel={mode === 'adjust' && line.direction === 'in' ? 'Yeni lot oluştur' : 'Otomatik (SKT’si en yakın önce)'}
               allowExpired={!!type && (expiredAllowed(type) && isOut)}

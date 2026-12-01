@@ -78,7 +78,7 @@ function SaleView({ sale }: { sale: SaleDetail }) {
             </StatusBadge>
           </>
         }
-        description={`${formatDateTime(sale.saleDate)} · ${sale.warehouseName}${sale.createdBy ? ` · ${sale.createdBy}` : ''}`}
+        description={`${formatDateTime(sale.saleDate)}${sale.createdBy ? ` · ${sale.createdBy}` : ''}`}
         actions={
           <>
             <Button variant="outline" onClick={printSaleReceipt}>
@@ -133,7 +133,6 @@ function SaleView({ sale }: { sale: SaleDetail }) {
               columns={1}
               items={[
                 { label: 'Kanal', value: channelLabels[sale.channel] },
-                { label: 'Depo', value: sale.warehouseName },
                 { label: retail ? 'Kasiyer' : 'Oluşturan', value: sale.createdBy ?? '—' },
                 {
                   label: 'Bağlı sipariş',
