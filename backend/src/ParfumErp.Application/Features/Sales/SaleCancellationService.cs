@@ -34,7 +34,8 @@ public sealed class SaleCancellationService(
     CashLedger cash,
     IAuditTrail audit,
     SalesService sales,
-    CardPaymentService cards)
+    CardPaymentService cards,
+    Intermediaries.IntermediaryStockService intermediaryStock)
 {
     public const string SourceType = "SaleCancellation";
 
@@ -56,10 +57,15 @@ public sealed class SaleCancellationService(
                 throw new BusinessRuleException("Bu satış zaten iptal edilmiş.", "already_cancelled");
             }
 
-            if (sale.Channel != SaleChannel.Retail)
+            // Perakende satışlar ve aracıya yapılan satışlar (siparişsiz) iptal edilebilir; toptan sipariş sevkiyatı için iade alınır.
+            var intermediaryId = await intermediaryStock.IntermediaryIdForCustomerAsync(sale.CustomerId, token);
+            if (sale.Channel != SaleChannel.Retail && !(intermediaryId is not null && sale.WholesaleOrderId is null))
             {
-                throw new BusinessRuleException("Yalnız perakende (POS) satışları iptal edilebilir. Toptan sevkiyat için iade alın.", "cancel_not_allowed");
+                throw new BusinessRuleException("Yalnız perakende (POS) satışları ve aracıya satışlar iptal edilebilir. Toptan sevkiyat için iade alın.", "cancel_not_allowed");
             }
+
+            // Aracıya satışta: ürünler hâlâ aracının elinde olmalı (aracının kendi müşterisine sattığı ürün geri alınamaz).
+            await intermediaryStock.EnsureCanTakeBackAsync(sale.CustomerId, sale.Items.Select(i => (i.ProductVariantId, i.Quantity)), token);
 
             if (sale.Status != SaleStatus.Completed || sale.ReturnedAmount > 0)
             {

@@ -331,9 +331,17 @@ public sealed class SqlServerBackupService : IDatabaseBackupService
         }
 
         var serverPath = ServerPath(manifest.FileName);
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        void Step(string name)
+        {
+            _logger.LogInformation("Geri yükleme testi adımı: {Step} ({Ms} ms)", name, timer.ElapsedMilliseconds);
+            timer.Restart();
+        }
+
         try
         {
             await VerifyOnlyAsync(serverPath, ct);
+            Step("RESTORE VERIFYONLY");
         }
         catch (SqlException ex)
         {
@@ -342,6 +350,7 @@ public sealed class SqlServerBackupService : IDatabaseBackupService
 
         // Önceki bir test yarıda kaldıysa (elektrik kesintisi, program kapatıldı) kalan geçici veritabanları temizlenir.
         await DropOrphanedTestDatabasesAsync();
+        Step("eski geçici veritabanı temizliği");
         var tempDb = $"{DatabaseName}{TestDatabaseSuffix}{Guid.NewGuid():N}"[..Math.Min(DatabaseName.Length + 20, 120)];
         Directory.CreateDirectory(Path.Combine(store.PrimaryDirectory, BackupFileStore.RestoreTestFolderName));
         try
@@ -351,6 +360,7 @@ public sealed class SqlServerBackupService : IDatabaseBackupService
                     ServerPath($"{BackupFileStore.RestoreTestFolderName}/{tempDb}_{i}{(f.Type == "L" ? ".ldf" : ".mdf")}")))
                 .ToList();
             await RestoreAsync(tempDb, serverPath, moves, replace: false, ct);
+            Step("geçici veritabanına açma");
 
             var integrityOk = true;
             string? integrityMessage = null;
@@ -364,9 +374,12 @@ public sealed class SqlServerBackupService : IDatabaseBackupService
                 integrityMessage = "Fiziksel bütünlük kontrolü (DBCC CHECKDB) hata buldu: " + ex.Message;
             }
 
+            Step("DBCC CHECKDB");
+
             var tempConnection = new SqlConnectionStringBuilder(_connectionString) { InitialCatalog = tempDb, Pooling = false }.ConnectionString;
             var lastMigration = (await ReadMigrationsAsync(tempDb, ct)).LastOrDefault();
             var checks = await ConsistencyChecks.RunAsync(tempConnection, ct);
+            Step("tutarlılık kontrolleri");
             var violations = checks
                 .Where(c => c.Violations > 0 || c.Error is not null)
                 .Select(c => c.Error is null ? $"{c.Title}: {c.Violations} ihlal" : $"{c.Title}: kontrol çalıştırılamadı ({c.Error})")

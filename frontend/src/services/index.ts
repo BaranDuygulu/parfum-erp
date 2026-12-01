@@ -315,6 +315,9 @@ export const intermediariesApi = {
   /** 1. adım: ana işletmeden aracıya satış (fiyat elle; stok burada düşer). */
   sellTo: (id: number, input: T.IntermediaryPurchaseInput) => api.post<T.SaleDetail>(`/intermediaries/${id}/purchases`, input),
   /** 2. adım aracı adına: aracının kendi müşterisine satışı (ana işletmeye yansımaz). */
+  stockHistory: (id: number, variantId: number) => api.get<T.IntermediaryStockMovement[]>(`/intermediaries/${id}/stock/${variantId}/history`),
+  cancelEndSale: (id: number, saleId: number, reason: string) =>
+    api.post<T.IntermediarySale>(`/intermediaries/${id}/end-sales/${saleId}/cancel`, { reason }),
   recordEndSale: (id: number, input: T.PortalSaleInput) => api.post<T.IntermediarySale>(`/intermediaries/${id}/end-sales`, input),
 }
 
@@ -329,6 +332,10 @@ export const portalApi = {
   collections: () => api.get<T.IntermediaryCollection[]>('/portal/collections'),
   createCollection: (input: T.PortalCollectionInput) => api.post<T.IntermediaryCollection>('/portal/collections', input),
   report: (groupBy: 'day' | 'month', from?: string, to?: string) => api.get<T.PortalReport>('/portal/report', { groupBy, from, to }),
+  /** Elimdeki ürünler (yalnız kendi kayıtları). */
+  stock: () => api.get<T.IntermediaryHolding[]>('/portal/stock'),
+  stockHistory: (variantId: number) => api.get<T.IntermediaryStockMovement[]>(`/portal/stock/${variantId}/history`),
+  cancelSale: (id: number, reason: string) => api.post<T.IntermediarySale>(`/portal/sales/${id}/cancel`, { reason }),
 }
 
 export const usersApi = {

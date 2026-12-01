@@ -23,6 +23,7 @@ public sealed class ReturnService(
     BusinessClock clock,
     InventoryEngine inventory,
     WarehouseResolver warehouses,
+    Intermediaries.IntermediaryStockService intermediaryStock,
     AccountLedger accounts,
     CashLedger cash,
     ReceivableAllocator allocator,
@@ -59,6 +60,10 @@ public sealed class ReturnService(
                 throw new BusinessRuleException(
                     $"Satışın {Labels.Money(sale.RemainingAmount)} ödenmemiş bakiyesi var. İadeyi 'cari alacak' olarak yapın; borçtan düşülür.");
             }
+
+            // Aracıya yapılmış satıştan iade: iade edilen miktar aracının elinde olmalı.
+            await intermediaryStock.EnsureCanTakeBackAsync(sale.CustomerId,
+                input.Lines.Select(l => (sale.Items.FirstOrDefault(i => i.Id == l.SaleItemId)?.ProductVariantId ?? 0, l.Quantity)), token);
 
             var ret = new Return
             {

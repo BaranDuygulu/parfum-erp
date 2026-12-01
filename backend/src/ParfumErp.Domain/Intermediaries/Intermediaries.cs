@@ -71,8 +71,15 @@ public class IntermediarySale : BaseEntity
     public int? SaleId { get; set; }
     public Sale? Sale { get; set; }
 
-    /// <summary>Aracının son müşteriye satış toplamı (aracının cirosu).</summary>
+    /// <summary>Aracının girdiği birim fiyatlar KDV dahil mi? (Ana işletme belgelerindeki kuralla aynı mantık.)</summary>
+    public bool PricesIncludeVat { get; set; }
+
+    /// <summary>Aracının son müşteriye satış toplamı, KDV hariç (aracının cirosu).</summary>
     public decimal EndTotal { get; set; }
+    /// <summary>Son müşteri satışının KDV'si.</summary>
+    public decimal EndVatTotal { get; set; }
+    /// <summary>Son müşterinin ödeyeceği genel toplam (KDV dahil).</summary>
+    public decimal EndGrandTotal { get; set; }
     /// <summary>Satılan ürünlerin aracıya maliyeti: aracının ana işletmeden ortalama alış fiyatı (KDV hariç) × miktar.</summary>
     public decimal PurchaseTotal { get; set; }
     /// <summary>Aracının brüt fiyat farkı = EndTotal − PurchaseTotal.</summary>
@@ -80,6 +87,10 @@ public class IntermediarySale : BaseEntity
 
     public string? Notes { get; set; }
     public string? ClientRequestId { get; set; }
+
+    /// <summary>İptal edilen satış silinmez; ürünler aracının elindeki stoğa geri döner.</summary>
+    public DateTime? CancelledAt { get; set; }
+    public string? CancelReason { get; set; }
 
     public List<IntermediarySaleItem> Items { get; set; } = [];
 }
@@ -96,10 +107,13 @@ public class IntermediarySaleItem
     public decimal ReferencePrice { get; set; }
     /// <summary>Aracının bu ürünü ana işletmeden ortalama alış fiyatı (KDV hariç).</summary>
     public decimal PurchaseUnitPrice { get; set; }
-    /// <summary>Aracının son müşteriye birim satış fiyatı.</summary>
+    /// <summary>Aracının son müşteriye birim satış fiyatı (girildiği gibi; KDV kuralı satış başlığında).</summary>
     public decimal EndUnitPrice { get; set; }
+    public decimal VatRate { get; set; }
     public decimal PurchaseTotal { get; set; }
+    /// <summary>Satır tutarı, KDV hariç.</summary>
     public decimal EndTotal { get; set; }
+    public decimal EndVatAmount { get; set; }
 }
 
 /// <summary>

@@ -66,7 +66,7 @@ export const navDescriptions: Record<string, string> = {
   '/settings/audit': 'Kullanıcıların önemli değişikliklerini ve önceki/yeni değerleri inceleyin.',
   '/barcodes/labels': 'Barkod etiketlerini önizleyip etiket yazıcısından basın; ölçü ve kalibrasyonu ayarlayın.',
   '/barcodes/import': 'Eski barkodlarınızı Excel/CSV dosyasından kontrol ederek ürünlere bağlayın.',
-  '/intermediaries': 'Aracı satıcıları, onların satışlarını, ana işletmeye borçlarını ve ciro ayrımını izleyin.',
+  '/sales/intermediary': 'Aracıya ürün satın (fiyat elle), aracıların elindeki ürünleri, kendi satışlarını ve borçlarını izleyin.',
   '/settings/backups': 'Veritabanını yedekleyin, yedeklerin sağlamlığını test edin, ek kopya konumlarını ve geri yüklemeyi yönetin.',
 }
 
@@ -92,6 +92,7 @@ export const navSections: NavSection[] = [
     items: [
       { label: 'Perakende Satışlar', to: '/sales/retail', icon: Receipt, permissions: [P.SalesView], keywords: 'fiş' },
       { label: 'Toptan Satışlar', to: '/sales/wholesale', icon: ReceiptText, permissions: [P.SalesView], keywords: 'sevkiyat fatura' },
+      { label: 'Aracılı Satış', to: '/sales/intermediary', icon: Handshake, permissions: [P.IntermediariesManage], keywords: 'aracı bayi komisyoncu mobil emanet' },
       { label: 'e-Fatura / e-Arşiv', to: '/sales/edocuments', icon: FileText, permissions: [P.SalesView], keywords: 'efatura earşiv ettn gib' },
       { label: 'Toptan Siparişler', to: '/orders', icon: ClipboardList, permissions: [P.WholesaleView], keywords: 'sipariş' },
       { label: 'İadeler', to: '/returns', icon: RotateCcw, permissions: [P.ReturnsManage, P.SalesView] },
@@ -134,7 +135,6 @@ export const navSections: NavSection[] = [
     ],
   },
   { items: [{ label: 'Tedarikçiler', to: '/suppliers', icon: Truck, permissions: [P.SuppliersView] }] },
-  { items: [{ label: 'Aracı Satıcılar', to: '/intermediaries', icon: Handshake, permissions: [P.IntermediariesManage], keywords: 'aracı bayi komisyoncu mobil' }] },
   {
     title: 'Cari Hesaplar',
     icon: Landmark,

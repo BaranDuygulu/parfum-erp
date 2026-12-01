@@ -152,7 +152,7 @@ export interface IntermediaryListItem {
 }
 export interface IntermediarySaleLine {
   productVariantId: number; productName: string; sku: string; quantity: number; referencePrice: number; purchaseUnitPrice: number
-  endUnitPrice: number; purchaseTotal: number; endTotal: number
+  endUnitPrice: number; purchaseTotal: number; endTotal: number; vatRate: number; endVatAmount: number; barcode: string | null
 }
 export interface IntermediarySale {
   id: number; saleNo: string; saleDate: IsoDateTime; status: 'Completed' | 'Cancelled'; customerId: number | null; customerName: string | null
@@ -160,6 +160,8 @@ export interface IntermediarySale {
   mainSaleId: number | null; mainSaleNo: string | null; endTotal: number; purchaseTotal: number; margin: number; mainGrandTotal: number | null
   notes: string | null
   lines: IntermediarySaleLine[]
+  /** endTotal KDV hariçtir; endGrandTotal son müşterinin ödediği KDV dahil toplam. */
+  pricesIncludeVat: boolean; endVatTotal: number; endGrandTotal: number; cancelledAt: IsoDateTime | null; cancelReason: string | null
 }
 export interface IntermediaryCollection {
   id: number; collectedAt: IsoDateTime; amount: number; method: string; customerName: string | null; saleNo: string | null; notes: string | null
@@ -174,7 +176,14 @@ export interface IntermediaryDetail {
 /** Aracının elindeki stok: ana işletmeden aldığı (iadeler düşülmüş) − kendi müşterilerine sattığı. */
 export interface IntermediaryHolding {
   productVariantId: number; productName: string; sku: string; barcode: string | null; imageUrl: string | null; referencePrice: number
-  purchased: number; sold: number; onHand: number; averagePurchasePrice: number
+  purchased: number; sold: number; onHand: number; averagePurchasePrice: number; vatRate: number
+  /** Satışa uygun miktar (rezervasyon yok; elindeki miktar, eksiye düşmez). */
+  available: number
+}
+export interface IntermediaryStockMovement {
+  date: IsoDateTime; kind: 'purchase' | 'purchaseCancelled' | 'returnToMain' | 'endSale' | 'endSaleCancelled'; kindLabel: string
+  documentNo: string; quantity: number; balance: number; unitPrice: number | null; counterpartyName: string | null
+  mainSaleId: number | null; intermediarySaleId: number | null
 }
 export interface IntermediaryPurchaseSummary {
   saleId: number; saleNo: string; saleDate: IsoDateTime; quantity: number; netTotal: number; grandTotal: number; pricesIncludeVat: boolean; status: string
@@ -195,12 +204,14 @@ export interface ChannelSplit {
 export interface PortalSummary { intermediaryId: number; name: string; debtToMain: number; today: IntermediaryFigures; thisMonth: IntermediaryFigures }
 export interface PortalProduct {
   productVariantId: number; productName: string; sku: string; barcode: string | null; imageUrl: string | null; referencePrice: number
-  purchasePrice: number; purchasePriceIncludesVat: boolean; available: number
+  purchasePrice: number; purchasePriceIncludesVat: boolean; available: number; vatRate: number
 }
 export interface PortalCustomer { id: number; name: string; phone: string | null; notes: string | null; createdAt: IsoDateTime }
 export interface PortalSaleInput {
   clientRequestId: string; customerId: number | null; lines: { productVariantId: number; quantity: number; endUnitPrice: number }[]
   notes: string | null; collection: { amount: number; method: string } | null
+  /** Girilen son müşteri fiyatları KDV dahil mi? */
+  pricesIncludeVat?: boolean
 }
 export interface PortalCollectionInput {
   clientRequestId: string; customerId: number | null; saleId: number | null; amount: number; method: string; notes: string | null

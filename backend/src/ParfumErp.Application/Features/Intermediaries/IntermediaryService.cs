@@ -28,6 +28,7 @@ public sealed class IntermediaryService(
     BusinessClock clock,
     IPasswordHasher hasher,
     SalesService sales,
+    IntermediaryStockService stock,
     SaleComposer composer,
     WarehouseResolver warehouses,
     AccountLedger accounts,
@@ -287,42 +288,8 @@ public sealed class IntermediaryService(
         return await sales.GetAsync(saleId, ct);
     }
 
-    /// <summary>
-    /// Aracının elindeki stok. Alınan = ana işletmenin bu aracıya (carisine) yaptığı iptal edilmemiş satış satırları − iadeler;
-    /// satılan = aracının kendi müşterilerine tamamlanmış satışları. Ortalama alış fiyatı KDV hariç satır tutarlarından hesaplanır.
-    /// </summary>
-    internal async Task<List<IntermediaryHoldingDto>> HoldingsAsync(Intermediary intermediary, CancellationToken ct)
-    {
-        var purchased = await db.SaleItems.AsNoTracking()
-            .Where(x => x.Sale.CustomerId == intermediary.CustomerId && x.Sale.Status != SaleStatus.Cancelled)
-            .GroupBy(x => x.ProductVariantId)
-            .Select(g => new { Id = g.Key, Qty = g.Sum(x => x.Quantity - x.ReturnedQuantity), GrossQty = g.Sum(x => x.Quantity), Net = g.Sum(x => x.NetAmount) })
-            .ToListAsync(ct);
-        var sold = await db.IntermediarySaleItems.AsNoTracking()
-            .Where(x => x.IntermediarySale.IntermediaryId == intermediary.Id && x.IntermediarySale.Status == IntermediarySaleStatus.Completed)
-            .GroupBy(x => x.ProductVariantId)
-            .Select(g => new { Id = g.Key, Qty = g.Sum(x => x.Quantity) })
-            .ToDictionaryAsync(x => x.Id, x => x.Qty, ct);
-        var ids = purchased.Select(p => p.Id).Union(sold.Keys).ToList();
-        if (ids.Count == 0)
-        {
-            return [];
-        }
-
-        var info = await db.ProductVariants.AsNoTracking().Where(v => ids.Contains(v.Id))
-            .Select(v => new { v.Id, Name = v.Product.Name + " " + v.Name, v.Sku, v.Barcode, v.Product.ImageUrl, v.RetailPrice })
-            .ToDictionaryAsync(v => v.Id, ct);
-        return ids.Where(info.ContainsKey).Select(id =>
-            {
-                var p = purchased.FirstOrDefault(x => x.Id == id);
-                var bought = p?.Qty ?? 0;
-                var soldQty = sold.GetValueOrDefault(id);
-                var avg = p is { GrossQty: > 0 } ? Money.RoundCost(p.Net / p.GrossQty) : 0;
-                var v = info[id];
-                return new IntermediaryHoldingDto(id, v.Name, v.Sku, v.Barcode, v.ImageUrl, v.RetailPrice, bought, soldQty, bought - soldQty, avg);
-            })
-            .OrderBy(h => h.ProductName).ToList();
-    }
+    internal Task<List<IntermediaryHoldingDto>> HoldingsAsync(Intermediary intermediary, CancellationToken ct) =>
+        stock.HoldingsAsync(intermediary.Id, intermediary.CustomerId, ct);
 
     internal async Task<IReadOnlyList<IntermediaryPurchaseSummaryDto>> PurchasesAsync(int customerId, int take, CancellationToken ct) =>
         await db.Sales.AsNoTracking().Where(s => s.CustomerId == customerId)
@@ -384,10 +351,16 @@ public sealed class IntermediaryService(
                 SaleDate = clock.UtcNow,
                 Notes = input.Notes?.Trim(),
                 ClientRequestId = requestId,
+                PricesIncludeVat = input.PricesIncludeVat,
             };
             foreach (var l in lines)
             {
                 var h = holdings[l.ProductVariantId];
+                // Girilen fiyat KDV dahilse KDV içinden ayrılır, hariçse üstüne eklenir. Ciro ve fiyat farkı KDV hariç tutardan hesaplanır
+                // (ana işletmenin cirosu da KDV hariçtir).
+                var entered = Money.Round(l.Quantity * l.EndUnitPrice);
+                var net = input.PricesIncludeVat && h.VatRate > 0 ? Money.Round(entered / (1 + h.VatRate / 100m)) : entered;
+                var vat = input.PricesIncludeVat ? entered - net : Money.Round(net * h.VatRate / 100m);
                 record.Items.Add(new IntermediarySaleItem
                 {
                     ProductVariantId = l.ProductVariantId,
@@ -395,12 +368,16 @@ public sealed class IntermediaryService(
                     ReferencePrice = h.ReferencePrice,
                     PurchaseUnitPrice = h.AveragePurchasePrice,
                     EndUnitPrice = l.EndUnitPrice,
+                    VatRate = h.VatRate,
                     PurchaseTotal = Money.Round(l.Quantity * h.AveragePurchasePrice),
-                    EndTotal = Money.Round(l.Quantity * l.EndUnitPrice),
+                    EndTotal = net,
+                    EndVatAmount = vat,
                 });
             }
 
             record.EndTotal = record.Items.Sum(x => x.EndTotal);
+            record.EndVatTotal = record.Items.Sum(x => x.EndVatAmount);
+            record.EndGrandTotal = record.EndTotal + record.EndVatTotal;
             record.PurchaseTotal = record.Items.Sum(x => x.PurchaseTotal);
             record.Margin = record.EndTotal - record.PurchaseTotal;
             db.IntermediarySales.Add(record);
@@ -426,6 +403,78 @@ public sealed class IntermediaryService(
             return record.Id;
         }, ct);
     }
+
+    /// <summary>
+    /// Aracının kendi müşterisine satışını iptal eder: kayıt silinmez ("İptal" olur), ürünler aracının elindeki stoğa döner. Satışta alınan
+    /// tahsilat varsa eksi tutarlı bir "tahsilat iadesi" satırıyla geri alınır. Ana işletmenin stoğu, cirosu ve carisi değişmez.
+    /// </summary>
+    internal async Task CancelEndSaleAsync(Intermediary intermediary, int saleId, string reason, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < 3)
+        {
+            throw new BusinessRuleException("İptal gerekçesi yazın (en az 3 karakter).", "reason_required");
+        }
+
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            var sale = await db.IntermediarySales.FirstOrDefaultAsync(s => s.Id == saleId && s.IntermediaryId == intermediary.Id, token)
+                       ?? throw NotFoundException.For("Satış", saleId);
+            if (sale.Status == IntermediarySaleStatus.Cancelled)
+            {
+                throw new BusinessRuleException("Bu satış zaten iptal edilmiş.", "already_cancelled");
+            }
+
+            if (sale.SaleId is not null)
+            {
+                throw new BusinessRuleException(
+                    "Bu kayıt eski (birleşik) akışla oluşturuldu; ana işletme belgesine bağlı. İptal için ana işletme satış belgesinden iade alın.",
+                    "legacy_sale");
+            }
+
+            sale.Status = IntermediarySaleStatus.Cancelled;
+            sale.CancelledAt = clock.UtcNow;
+            sale.CancelReason = reason.Trim();
+            var collected = await db.IntermediaryCollections.Where(c => c.IntermediarySaleId == sale.Id).SumAsync(c => (decimal?)c.Amount, token) ?? 0;
+            if (collected > 0)
+            {
+                db.IntermediaryCollections.Add(new IntermediaryCollection
+                {
+                    IntermediaryId = intermediary.Id,
+                    IntermediaryCustomerId = sale.IntermediaryCustomerId,
+                    IntermediarySaleId = sale.Id,
+                    CollectedAt = clock.UtcNow,
+                    Amount = -collected,
+                    Method = "Other",
+                    Notes = $"Satış iptali — tahsilat iadesi ({sale.SaleNo})",
+                });
+            }
+
+            audit.Record($"Aracı satışı iptal edildi: {sale.SaleNo} ({intermediary.Name}). Gerekçe: {sale.CancelReason}", nameof(IntermediarySale),
+                sale.Id.ToString());
+            await db.SaveChangesAsync(token);
+            return sale.Id;
+        }, ct);
+    }
+
+    /// <summary>Yönetim ekranından aracı satışını iptal.</summary>
+    public async Task<IntermediarySaleDto> CancelEndSaleForAsync(int intermediaryId, int saleId, string reason, CancellationToken ct)
+    {
+        user.Require(Permissions.IntermediariesManage);
+        var intermediary = await db.Intermediaries.AsNoTracking().FirstOrDefaultAsync(i => i.Id == intermediaryId, ct)
+                           ?? throw NotFoundException.For("Aracı", intermediaryId);
+        await CancelEndSaleAsync(intermediary, saleId, reason, ct);
+        return (await SalesAsync(intermediaryId, null, null, 1000, ct)).First(s => s.Id == saleId);
+    }
+
+    /// <summary>Yönetim: aracının elindeki tek ürünün hareket geçmişi.</summary>
+    public async Task<IReadOnlyList<IntermediaryStockMovementDto>> StockHistoryAsync(int intermediaryId, int variantId, CancellationToken ct)
+    {
+        user.Require(Permissions.IntermediariesManage);
+        var intermediary = await db.Intermediaries.AsNoTracking().FirstOrDefaultAsync(i => i.Id == intermediaryId, ct)
+                           ?? throw NotFoundException.For("Aracı", intermediaryId);
+        return await stock.HistoryAsync(intermediary.Id, intermediary.CustomerId, variantId, ct);
+    }
+
     /// <summary>Yönetim ekranından, aracı adına kendi müşterisine satış kaydı (aracının telefonu yoksa).</summary>
     public async Task<IntermediarySaleDto> RecordSaleForAsync(int intermediaryId, PortalSaleInput input, CancellationToken ct)
     {
@@ -539,7 +588,9 @@ public sealed class IntermediaryService(
     internal static IntermediarySaleDto ToDto(IntermediarySale s) => new(s.Id, s.SaleNo, s.SaleDate, s.Status, s.IntermediaryCustomerId,
         s.IntermediaryCustomer?.Name, s.SaleId, s.Sale?.SaleNo, s.EndTotal, s.PurchaseTotal, s.Margin, s.Sale?.GrandTotal, s.Notes,
         s.Items.OrderBy(i => i.Id).Select(i => new IntermediarySaleLineDto(i.ProductVariantId, $"{i.ProductVariant.Product.Name} {i.ProductVariant.Name}",
-            i.ProductVariant.Sku, i.Quantity, i.ReferencePrice, i.PurchaseUnitPrice, i.EndUnitPrice, i.PurchaseTotal, i.EndTotal)).ToList());
+            i.ProductVariant.Sku, i.Quantity, i.ReferencePrice, i.PurchaseUnitPrice, i.EndUnitPrice, i.PurchaseTotal, i.EndTotal, i.VatRate,
+            i.EndVatAmount, i.ProductVariant.Barcode)).ToList(),
+        s.PricesIncludeVat, s.EndVatTotal, s.EndGrandTotal, s.CancelledAt, s.CancelReason);
 
     internal async Task<IReadOnlyList<IntermediaryCollectionDto>> CollectionsAsync(int intermediaryId, int take, CancellationToken ct) =>
         await db.IntermediaryCollections.AsNoTracking().Where(c => c.IntermediaryId == intermediaryId)

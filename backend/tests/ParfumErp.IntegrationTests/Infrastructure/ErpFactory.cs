@@ -80,6 +80,8 @@ public sealed class ErpFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Storage:UploadsPath", Path.Combine(Path.GetTempPath(), "parfumerp-test-uploads"));
         builder.UseSetting("Backup:Directory", BackupDirectory);
         builder.UseSetting("Backup:SchedulerEnabled", "false");
+        // Testler çok sayıda aracı hesabıyla giriş yapar; üretimdeki giriş hız sınırı (dakikada 20) testleri yavaşlatmasın.
+        builder.UseSetting("Security:AuthAttemptsPerMinute", "1000");
         builder.ConfigureTestServices(services =>
         {
             services.AddScoped<ICardPaymentTerminal, TestCardTerminal>();
@@ -176,7 +178,7 @@ public sealed class ErpFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 _tokens[email] = token;
             }
 
-            return new ApiClient(CreateClient(), token);
+            return new ApiClient(LongClient(), token);
         }
         finally
         {
@@ -189,7 +191,15 @@ public sealed class ErpFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public Task<ApiClient> WarehouseAsync() => ClientAsync("warehouse@example.com", "Warehouse123!");
     public Task<ApiClient> ProductionAsync() => ClientAsync("production@example.com", "Production123!");
     public Task<ApiClient> AccountingAsync() => ClientAsync("accounting@example.com", "Accounting123!");
-    public ApiClient Anonymous() => new(CreateClient(), null);
+    public ApiClient Anonymous() => new(LongClient(), null);
+
+    /// <summary>Yedek geri yükleme gibi uzun süren işlemler için 100 sn yerine 5 dk zaman aşımı (uygulamanın kendisinde sınır yoktur).</summary>
+    public HttpClient LongClient()
+    {
+        var client = CreateClient();
+        client.Timeout = TimeSpan.FromMinutes(5);
+        return client;
+    }
 }
 
 [CollectionDefinition(Name)]

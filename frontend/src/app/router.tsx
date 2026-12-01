@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import { FullScreenLoader, HomeRedirect, RequireAuth, RequirePermission } from '@/app/guards'
 import { AppShell } from '@/components/layout/AppShell'
 import { P } from '@/lib/permissions'
@@ -64,6 +64,7 @@ const PortalShell = lazy(() => import('@/pages/portal/PortalShell'))
 const PortalHomePage = lazy(() => import('@/pages/portal/PortalHomePage'))
 const PortalSalePage = lazy(() => import('@/pages/portal/PortalSalePage'))
 const PortalSalesPage = lazy(() => import('@/pages/portal/PortalSalesPage'))
+const PortalStockPage = lazy(() => import('@/pages/portal/PortalStockPage'))
 const PortalCustomersPage = lazy(() => import('@/pages/portal/PortalCustomersPage'))
 const PortalReportPage = lazy(() => import('@/pages/portal/PortalReportPage'))
 const ProfilePage = lazy(() => import('@/pages/auth/ProfilePage'))
@@ -98,6 +99,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <PortalHomePage /> },
       { path: 'satis', element: <PortalSalePage /> },
+      { path: 'stok', element: <PortalStockPage /> },
       { path: 'satislar', element: <PortalSalesPage /> },
       { path: 'musteriler', element: <PortalCustomersPage /> },
       { path: 'rapor', element: <PortalReportPage /> },
@@ -156,7 +158,10 @@ export const router = createBrowserRouter([
 
       { path: 'barcodes/import', element: guard([P.ProductsManage], <BarcodeImportPage />) },
       { path: 'barcodes/labels', element: guard([P.ProductsView], <LabelPrintPage />) },
-      { path: 'intermediaries', element: guard([P.IntermediariesManage], <IntermediariesPage />) },
+      // Satışlar › Aracılı Satış (eski /intermediaries adresi buraya yönlenir)
+      { path: 'sales/intermediary', element: guard([P.IntermediariesManage], <IntermediariesPage />) },
+      { path: 'sales/intermediary/:id', element: guard([P.IntermediariesManage], <IntermediaryDetailPage />) },
+      { path: 'intermediaries', element: <Navigate to="/sales/intermediary" replace /> },
       { path: 'intermediaries/:id', element: guard([P.IntermediariesManage], <IntermediaryDetailPage />) },
       { path: 'suppliers', element: guard([P.SuppliersView, P.PurchasingView], <SuppliersPage />) },
       { path: 'suppliers/:id', element: guard([P.SuppliersView, P.PurchasingView], <SupplierDetailPage />) },

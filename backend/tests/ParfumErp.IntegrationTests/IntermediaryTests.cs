@@ -271,4 +271,144 @@ public sealed class IntermediaryTests(ErpFactory factory)
         Assert.Equal(300m, report["total"].Dec("intermediaryMargin"));
         Assert.Equal(900m, report["total"].Dec("mainRevenue")); // aracının ana işletmeden alışı
     }
+
+    [Fact]
+    public async Task Vat_inclusive_end_price_is_split_and_margin_uses_the_net_amount()
+    {
+        var s = await CreateAsync();
+        await SellToIntermediaryAsync(s, 1m, 450m);
+        // Aracı son müşteriye KDV DAHİL 720 TL'ye satar → net 600, KDV 120; fiyat farkı net tutardan: 600 − 450 = 150
+        var sale = await s.Portal.PostAsync("/api/portal/sales", new
+        {
+            clientRequestId = Guid.NewGuid().ToString(), pricesIncludeVat = true,
+            lines = new[] { new { productVariantId = s.VariantId, quantity = 1m, endUnitPrice = 720m } },
+        });
+        Assert.True(sale["pricesIncludeVat"]!.GetValue<bool>());
+        Assert.Equal(600m, sale.Dec("endTotal"));
+        Assert.Equal(120m, sale.Dec("endVatTotal"));
+        Assert.Equal(720m, sale.Dec("endGrandTotal"));
+        Assert.Equal(150m, sale.Dec("margin"));
+
+        // KDV hariç 600 girilirse: net 600, KDV 120, genel toplam 720
+        await SellToIntermediaryAsync(s, 1m, 450m);
+        var excl = await s.Portal.PostAsync("/api/portal/sales", EndSale(s.VariantId, 1m, 600m));
+        Assert.Equal(600m, excl.Dec("endTotal"));
+        Assert.Equal(720m, excl.Dec("endGrandTotal"));
+    }
+
+    [Fact]
+    public async Task Cancelling_an_end_sale_returns_goods_to_the_intermediary_and_reverses_its_collection_only()
+    {
+        var s = await CreateAsync();
+        await SellToIntermediaryAsync(s, 1m, 450m);
+        var sale = await s.Portal.PostAsync("/api/portal/sales", EndSale(s.VariantId, 1m, 600m, collection: new { amount = 600m, method = "Cash" }));
+        Assert.Equal(0m, (await s.Portal.GetAsync("/api/portal/stock")).AsArray().Single()!.Dec("onHand"));
+
+        var (noReason, _) = await s.Portal.SendRawAsync(HttpMethod.Post, $"/api/portal/sales/{sale.Int("id")}/cancel", new { reason = "" });
+        Assert.Equal(HttpStatusCode.BadRequest, noReason);
+        var cancelled = await s.Portal.PostAsync($"/api/portal/sales/{sale.Int("id")}/cancel", new { reason = "Müşteri vazgeçti" });
+        Assert.Equal("Cancelled", cancelled.Str("status"));
+        Assert.Equal("Müşteri vazgeçti", cancelled.Str("cancelReason"));
+        var (again, _) = await s.Portal.SendRawAsync(HttpMethod.Post, $"/api/portal/sales/{sale.Int("id")}/cancel", new { reason = "tekrar" });
+        Assert.Equal(HttpStatusCode.BadRequest, again);
+
+        var stock = (await s.Portal.GetAsync("/api/portal/stock")).AsArray().Single()!;
+        Assert.Equal(1m, stock.Dec("onHand"));
+        Assert.Equal(1m, stock.Dec("available"));
+        var summary = await s.Portal.GetAsync("/api/portal/summary");
+        Assert.Equal(0m, summary["today"].Dec("endTurnover"));
+        Assert.Equal(0m, summary["today"].Dec("intermediaryCollections")); // 600 tahsilat + (−600) iade
+        Assert.Equal(540m, summary.Dec("debtToMain"));                    // ana işletmeye borç değişmez
+        Assert.Equal(4m, await TestData.VariantStockAsync(s.Admin, s.VariantId, s.Warehouse));
+
+        var history = (await s.Portal.GetAsync($"/api/portal/stock/{s.VariantId}/history")).AsArray();
+        Assert.Equal(["purchase", "endSale", "endSaleCancelled"], history.Select(h => h!.Str("kind")));
+        Assert.Equal(1m, history.Last()!.Dec("balance"));
+    }
+
+    [Fact]
+    public async Task Sale_to_intermediary_can_be_cancelled_or_returned_only_while_goods_are_still_with_the_intermediary()
+    {
+        var s = await CreateAsync(stock: 5m);
+        var main = await SellToIntermediaryAsync(s, 2m, 450m);
+        Assert.Equal(3m, await TestData.VariantStockAsync(s.Admin, s.VariantId, s.Warehouse));
+        var endSale = await s.Portal.PostAsync("/api/portal/sales", EndSale(s.VariantId, 1m, 600m));
+
+        // Aracı 1 adedi sattı: 2 adetlik belge iptal edilemez, 2 adet iade alınamaz
+        var (cancelBlocked, cancelBody) = await s.Admin.SendRawAsync(HttpMethod.Post, $"/api/sales/{main.Int("id")}/cancel", new { reason = "Yanlış kayıt" });
+        Assert.Equal(HttpStatusCode.BadRequest, cancelBlocked);
+        Assert.Equal("intermediary_stock", cancelBody.Str("code"));
+        var itemId = main.Arr("items")[0].Int("id");
+        var (returnBlocked, _) = await s.Admin.SendRawAsync(HttpMethod.Post, "/api/returns", new
+        {
+            saleId = main.Int("id"), refundMethod = "OnAccount", reason = "İade",
+            lines = new[] { new { saleItemId = itemId, quantity = 2m, condition = "Resellable" } },
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, returnBlocked);
+
+        // Elindeki 1 adedi ana işletmeye iade edebilir → merkez stok +1, aracının borcu 1 adet kadar azalır
+        await s.Admin.PostAsync("/api/returns", new
+        {
+            saleId = main.Int("id"), refundMethod = "OnAccount", reason = "Aracı iade etti",
+            lines = new[] { new { saleItemId = itemId, quantity = 1m, condition = "Resellable" } },
+        });
+        Assert.Equal(4m, await TestData.VariantStockAsync(s.Admin, s.VariantId, s.Warehouse));
+        var detail = await s.Admin.GetAsync($"/api/intermediaries/{s.IntermediaryId}");
+        Assert.Equal(0m, detail.Arr("holdings").Single()!.Dec("onHand"));
+        Assert.Equal(540m, detail.Dec("balance")); // 1.080 − 540 iade
+
+        // Aracının satışı iptal edilince ürün eline döner; ardından ana işletmeye iade edilebilir
+        await s.Admin.PostAsync($"/api/intermediaries/{s.IntermediaryId}/end-sales/{endSale.Int("id")}/cancel", new { reason = "Yanlış giriş" });
+        await s.Admin.PostAsync("/api/returns", new
+        {
+            saleId = main.Int("id"), refundMethod = "OnAccount", reason = "Aracı iade etti",
+            lines = new[] { new { saleItemId = itemId, quantity = 1m, condition = "Resellable" } },
+        });
+        Assert.Equal(5m, await TestData.VariantStockAsync(s.Admin, s.VariantId, s.Warehouse));
+        Assert.Equal(0m, (await s.Admin.GetAsync($"/api/intermediaries/{s.IntermediaryId}")).Dec("balance"));
+        await TestData.AssertDatabaseConsistentAsync();
+    }
+
+    [Fact]
+    public async Task Sale_to_intermediary_cancel_reverses_stock_and_debt_when_nothing_was_sold_on()
+    {
+        var s = await CreateAsync(stock: 5m);
+        var main = await SellToIntermediaryAsync(s, 2m, 450m);
+        var cancelled = await s.Admin.PostAsync($"/api/sales/{main.Int("id")}/cancel", new { reason = "Yanlış aracı seçildi" });
+        Assert.Equal("Cancelled", cancelled.Str("status"));
+        Assert.Equal(5m, await TestData.VariantStockAsync(s.Admin, s.VariantId, s.Warehouse));
+        var detail = await s.Admin.GetAsync($"/api/intermediaries/{s.IntermediaryId}");
+        Assert.Equal(0m, detail.Dec("balance"));
+        Assert.Empty(detail.Arr("holdings")); // iptal edilen alış aracının elindeki stoğa sayılmaz
+        Assert.Equal(0m, detail["thisMonth"].Dec("mainRevenue"));
+        await TestData.AssertDatabaseConsistentAsync();
+    }
+
+    [Fact]
+    public async Task Intermediary_sees_only_its_own_stock_and_history()
+    {
+        var s = await CreateAsync();
+        var other = await CreateAsync();
+        await SellToIntermediaryAsync(s, 2m, 450m);
+        await SellToIntermediaryAsync(other, 1m, 470m);
+
+        var mine = (await s.Portal.GetAsync("/api/portal/stock")).AsArray();
+        Assert.Single(mine);
+        Assert.Equal(s.VariantId, mine[0]!.Int("productVariantId"));
+        Assert.Empty((await s.Portal.GetAsync($"/api/portal/stock/{other.VariantId}/history")).AsArray()); // başkasının ürün hareketi görünmez
+        Assert.DoesNotContain("cost", mine.ToJsonString(), StringComparison.OrdinalIgnoreCase);
+
+        // Aracı, başka aracının satışını iptal edemez
+        var otherSale = await other.Portal.PostAsync("/api/portal/sales", EndSale(other.VariantId, 1m, 600m));
+        var (status, _) = await s.Portal.SendRawAsync(HttpMethod.Post, $"/api/portal/sales/{otherSale.Int("id")}/cancel", new { reason = "deneme" });
+        Assert.Equal(HttpStatusCode.NotFound, status);
+
+        // Kasiyer yönetim uçlarını kullanamaz
+        var cashier = await factory.CashierAsync();
+        var (forbidden, _) = await cashier.SendRawAsync(HttpMethod.Post, $"/api/intermediaries/{s.IntermediaryId}/purchases", new
+        {
+            clientRequestId = "k1", lines = new[] { new { productVariantId = s.VariantId, quantity = 1m, unitPrice = 1m } },
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden);
+    }
 }

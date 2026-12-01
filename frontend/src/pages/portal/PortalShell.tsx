@@ -1,4 +1,4 @@
-import { BarChart3, Home, LogOut, ReceiptText, ScanBarcode, Users, WifiOff } from 'lucide-react'
+import { BarChart3, Home, LogOut, Package, ReceiptText, ScanBarcode, Users, WifiOff } from 'lucide-react'
 import { Suspense } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { PageSkeleton } from '@/components/data/states'
@@ -10,6 +10,7 @@ import { useOutbox } from './outbox'
 const tabs = [
   { to: '/portal', label: 'Özet', icon: Home, end: true },
   { to: '/portal/satis', label: 'Satış', icon: ScanBarcode },
+  { to: '/portal/stok', label: 'Stoğum', icon: Package },
   { to: '/portal/satislar', label: 'Satışlarım', icon: ReceiptText },
   { to: '/portal/musteriler', label: 'Müşteriler', icon: Users },
   { to: '/portal/rapor', label: 'Rapor', icon: BarChart3 },
@@ -49,7 +50,7 @@ export default function PortalShell() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur safe-bottom" aria-label="Aracı menüsü">
-        <ul className="mx-auto grid max-w-2xl grid-cols-5">
+        <ul className="mx-auto grid max-w-2xl grid-cols-6">
           {tabs.map((t) => (
             <li key={t.to}>
               <NavLink to={t.to} end={t.end} className={({ isActive }) => cn('flex h-16 flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground', isActive && 'text-foreground')}>

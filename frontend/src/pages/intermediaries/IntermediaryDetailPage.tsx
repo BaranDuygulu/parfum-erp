@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { HandCoins, Pencil, Tags } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { HandCoins, Pencil, ShoppingCart, Tags } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { StatusBadge } from '@/components/data/badges'
@@ -15,6 +15,8 @@ import { P } from '@/lib/permissions'
 import { intermediariesApi, keys } from '@/services'
 import type { IntermediaryFigures } from '@/types'
 import { IntermediaryFormDialog } from './IntermediaryFormDialog'
+import { EndSalesList, HoldingsTable, PurchasesList } from './IntermediaryPanels'
+import { SellToIntermediaryDialog } from './SellToIntermediaryDialog'
 
 const methodLabels: Record<string, string> = { Cash: 'Nakit', Card: 'Kart', BankTransfer: 'Havale / EFT', Other: 'Diğer' }
 
@@ -48,6 +50,8 @@ export default function IntermediaryDetailPage() {
   const { can } = useAuth()
   const [editOpen, setEditOpen] = useState(false)
   const [collectOpen, setCollectOpen] = useState(false)
+  const [sellOpen, setSellOpen] = useState(false)
+  const qc = useQueryClient()
   const query = useQuery({ queryKey: [keys.intermediaries, id], queryFn: () => intermediariesApi.get(id), enabled: id > 0 })
   usePageTitle(query.data?.name ?? 'Aracı')
 
@@ -58,7 +62,7 @@ export default function IntermediaryDetailPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        back={{ to: '/intermediaries', label: 'Aracı satıcılar' }}
+        back={{ to: '/sales/intermediary', label: 'Aracılı satış' }}
         title={d.name}
         badge={<>{!d.isActive && <StatusBadge tone="muted">Pasif</StatusBadge>}{d.loginEmail && <StatusBadge tone="info">Mobil giriş açık</StatusBadge>}</>}
         description={`Cari: ${d.customerCode} · vade ${d.paymentTermDays} gün${d.phone ? ` · ${d.phone}` : ''}`}
@@ -66,14 +70,15 @@ export default function IntermediaryDetailPage() {
           <>
             <Button variant="outline" asChild><Link to={`/customers/${d.customerId}`}><Tags /> Aracı fiyatları / cari</Link></Button>
             {can(P.PaymentsManage) && <Button variant="outline" onClick={() => setCollectOpen(true)}><HandCoins /> Aracıdan tahsilat al</Button>}
-            <Button onClick={() => setEditOpen(true)}><Pencil /> Düzenle</Button>
+            <Button variant="outline" onClick={() => setEditOpen(true)}><Pencil /> Düzenle</Button>
+            {d.isActive && <Button size="lg" onClick={() => setSellOpen(true)}><ShoppingCart /> Aracıya Satış Yap</Button>}
           </>
         }
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MiniStat label="Aracının ana işletmeye borcu" value={formatMoney(d.balance)} tone={d.balance > 0 ? 'gold' : 'default'} />
-        <MiniStat label="Bu ay satış" value={formatNumber(d.thisMonth.salesCount)} />
+        <MiniStat label="Elindeki ürün" value={` adet`} />
         <MiniStat label="Bu ay ana işletme cirosu" value={formatMoney(d.thisMonth.mainRevenue)} />
         <MiniStat label="Bu ay aracı cirosu" value={formatMoney(d.thisMonth.endTurnover)} />
       </div>
@@ -87,32 +92,21 @@ export default function IntermediaryDetailPage() {
         <Figures title="Tüm zamanlar" f={d.allTime} mainProfit={d.allTimeMainProfit} />
       </div>
 
-      <SectionCard title="Son satış bildirimleri" description="Her bildirim, ana işletmede aracıya karşı bir toptan satış belgesi oluşturur." flush>
-        {d.recentSales.length === 0 ? <EmptyState title="Henüz satış yok" description="Aracı telefondan satış bildirdiğinde burada görünür." /> : (
-          <ul className="divide-y">
-            {d.recentSales.map((s) => (
-              <li key={s.id} className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="font-medium tabular">{s.saleNo}</span>
-                    <span className="text-muted-foreground">{formatDateTime(s.saleDate)}</span>
-                    <Link to={`/sales/${s.mainSaleId}`} className="text-xs underline-offset-4 hover:underline">Ana işletme belgesi {s.mainSaleNo}</Link>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {s.customerName ?? 'Müşteri belirtilmedi'} · {s.lines.map((l) => `${l.productName} × ${formatNumber(l.quantity)}`).join(', ')}
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 gap-x-5 text-right text-sm">
-                  <div><div className="text-xs text-muted-foreground">Ana işletme</div><div className="tabular">{formatMoney(s.purchaseTotal)}</div></div>
-                  <div><div className="text-xs text-muted-foreground">Son müşteri</div><div className="tabular">{formatMoney(s.endTotal)}</div></div>
-                  <div><div className="text-xs text-muted-foreground">Fark</div><div className="tabular">{formatMoney(s.margin)}</div></div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+      <SectionCard title="Aracının elindeki ürünler" description="Aracıya teslim edilen ürünler (emanet kaydı, ayrı depo değildir)." flush>
+        <HoldingsTable holdings={d.holdings} loadHistory={(variantId) => intermediariesApi.stockHistory(id, variantId)} />
       </SectionCard>
 
+      <div className="grid gap-4 xl:grid-cols-2">
+        <SectionCard title="Ana işletmeden aracıya satışlar" description="1. adım · iptal ve iade satış belgesinden yapılır" flush>
+          <PurchasesList purchases={d.recentPurchases} />
+        </SectionCard>
+        <SectionCard title="Aracının kendi müşterilerine satışları" description="2. adım · ana işletmenin cirosuna eklenmez" flush>
+          <EndSalesList sales={d.recentSales} onCancel={async (s, reason) => {
+            await intermediariesApi.cancelEndSale(id, s.id, reason)
+            await qc.invalidateQueries({ queryKey: [keys.intermediaries] })
+          }} />
+        </SectionCard>
+      </div>
       <SectionCard title="Aracının son müşteri tahsilatları" description="Aracının kendi kaydıdır; ana işletme kasasına girmez." flush>
         {d.recentCollections.length === 0 ? <EmptyState title="Kayıt yok" /> : (
           <ul className="divide-y">
@@ -126,6 +120,7 @@ export default function IntermediaryDetailPage() {
         )}
       </SectionCard>
 
+      {sellOpen && <SellToIntermediaryDialog open={sellOpen} onOpenChange={setSellOpen} intermediaryId={d.id} />}
       {editOpen && <IntermediaryFormDialog open={editOpen} onOpenChange={setEditOpen} current={d} />}
       {can(P.PaymentsManage) && (
         <CollectionDialog open={collectOpen} onOpenChange={setCollectOpen} customerId={d.customerId} customerName={d.name} />

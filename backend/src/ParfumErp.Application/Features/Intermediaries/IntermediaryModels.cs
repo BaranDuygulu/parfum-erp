@@ -37,7 +37,10 @@ public sealed record IntermediarySaleLineDto(
     decimal PurchaseUnitPrice,
     decimal EndUnitPrice,
     decimal PurchaseTotal,
-    decimal EndTotal);
+    decimal EndTotal,
+    decimal VatRate = 0,
+    decimal EndVatAmount = 0,
+    string? Barcode = null);
 
 public sealed record IntermediarySaleDto(
     int Id,
@@ -53,7 +56,12 @@ public sealed record IntermediarySaleDto(
     decimal Margin,
     decimal? MainGrandTotal,
     string? Notes,
-    IReadOnlyList<IntermediarySaleLineDto> Lines);
+    IReadOnlyList<IntermediarySaleLineDto> Lines,
+    bool PricesIncludeVat = false,
+    decimal EndVatTotal = 0,
+    decimal EndGrandTotal = 0,
+    DateTime? CancelledAt = null,
+    string? CancelReason = null);
 
 public sealed record IntermediaryCollectionDto(
     int Id,
@@ -144,7 +152,8 @@ public sealed record PortalProductDto(
     decimal ReferencePrice,
     decimal PurchasePrice,
     bool PurchasePriceIncludesVat,
-    decimal Available);
+    decimal Available,
+    decimal VatRate = 0);
 
 public sealed record PortalCustomerDto(int Id, string Name, string? Phone, string? Notes, DateTime CreatedAt);
 
@@ -168,7 +177,9 @@ public sealed record PortalSaleInput(
     int? CustomerId,
     IReadOnlyList<PortalSaleLineInput> Lines,
     string? Notes,
-    PortalCollectionPart? Collection);
+    PortalCollectionPart? Collection,
+    /// <summary>Girilen son müşteri fiyatları KDV dahil mi?</summary>
+    bool PricesIncludeVat = false);
 
 public sealed class PortalSaleInputValidator : AbstractValidator<PortalSaleInput>
 {
@@ -241,7 +252,10 @@ public sealed record IntermediaryHoldingDto(
     decimal Purchased,
     decimal Sold,
     decimal OnHand,
-    decimal AveragePurchasePrice);
+    decimal AveragePurchasePrice,
+    decimal VatRate,
+    /// <summary>Satışa uygun miktar (rezervasyon olmadığı için elindeki miktar; eksiye düşmez).</summary>
+    decimal Available);
 
 /// <summary>Ana işletmenin aracıya yaptığı satış belgesi (özet).</summary>
 public sealed record IntermediaryPurchaseSummaryDto(
@@ -253,3 +267,6 @@ public sealed record IntermediaryPurchaseSummaryDto(
     decimal GrandTotal,
     bool PricesIncludeVat,
     string Status);
+
+/// <summary>İptal gerekçesi.</summary>
+public sealed record CancelEndSaleInput(string Reason);

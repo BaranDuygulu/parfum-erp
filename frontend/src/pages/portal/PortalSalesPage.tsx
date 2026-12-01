@@ -5,9 +5,10 @@ import { ErrorState, EmptyState, PageSkeleton } from '@/components/data/states'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks'
 import { errorMessage } from '@/lib/api'
-import { formatDateTime, formatMoney, formatNumber } from '@/lib/format'
+import { formatDateTime } from '@/lib/format'
 import { queryClient } from '@/lib/query'
 import { keys, portalApi } from '@/services'
+import { EndSalesList } from '../intermediaries/IntermediaryPanels'
 import { discard, useOutbox } from './outbox'
 
 export default function PortalSalesPage() {
@@ -53,24 +54,12 @@ export default function PortalSalesPage() {
 
       {sales.isLoading ? <PageSkeleton /> : sales.isError ? <ErrorState message={errorMessage(sales.error)} onRetry={() => void sales.refetch()} /> :
         (sales.data ?? []).length === 0 ? <EmptyState title="Son 30 günde satış yok" /> : (
-          <ul className="space-y-2">
-            {sales.data!.map((s) => (
-              <li key={s.id} className="rounded-xl border bg-card p-3">
-                <div className="flex items-center justify-between gap-2 text-sm">
-                  <span className="font-medium tabular">{s.saleNo}</span>
-                  <span className="text-muted-foreground">{formatDateTime(s.saleDate)}</span>
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {s.customerName ?? 'Müşteri belirtilmedi'} · {s.lines.map((l) => `${l.productName} × ${formatNumber(l.quantity)}`).join(', ')}
-                </div>
-                <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
-                  <div><div className="text-muted-foreground">Satışım</div><div className="text-sm font-semibold tabular">{formatMoney(s.endTotal)}</div></div>
-                  <div><div className="text-muted-foreground">Alışım</div><div className="text-sm tabular">{formatMoney(s.purchaseTotal)}</div></div>
-                  <div><div className="text-muted-foreground">Farkım</div><div className="text-sm tabular">{formatMoney(s.margin)}</div></div>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <EndSalesList sales={sales.data!} onCancel={async (s, reason) => {
+              await portalApi.cancelSale(s.id, reason)
+              await queryClient.invalidateQueries({ queryKey: [keys.portal] })
+            }} />
+          </div>
         )}
     </div>
   )

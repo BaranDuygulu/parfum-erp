@@ -36,6 +36,14 @@ public sealed class IntermediariesController(IntermediaryService intermediaries)
     public Task<IntermediarySaleDto> RecordEndSale(int id, PortalSaleInput input, CancellationToken ct) =>
         intermediaries.RecordSaleForAsync(id, input, ct);
 
+    [HttpPost("{id:int}/end-sales/{saleId:int}/cancel")]
+    public Task<IntermediarySaleDto> CancelEndSale(int id, int saleId, CancelEndSaleInput input, CancellationToken ct) =>
+        intermediaries.CancelEndSaleForAsync(id, saleId, input.Reason, ct);
+
+    [HttpGet("{id:int}/stock/{variantId:int}/history")]
+    public Task<IReadOnlyList<IntermediaryStockMovementDto>> StockHistory(int id, int variantId, CancellationToken ct) =>
+        intermediaries.StockHistoryAsync(id, variantId, ct);
+
     [HttpPost]
     public Task<IntermediaryDetailDto> Create(IntermediaryInput input, CancellationToken ct) => intermediaries.SaveAsync(null, input, ct);
 
@@ -68,6 +76,16 @@ public sealed class IntermediaryPortalController(IntermediaryPortalService porta
     /// <summary>Satış bildirimi. Aynı clientRequestId ile tekrar gönderim yeni satış oluşturmaz (zayıf bağlantıda güvenli).</summary>
     [HttpPost("sales")]
     public Task<IntermediarySaleDto> CreateSale(PortalSaleInput input, CancellationToken ct) => portal.CreateSaleAsync(input, ct);
+
+    [HttpPost("sales/{id:int}/cancel")]
+    public Task<IntermediarySaleDto> CancelSale(int id, CancelEndSaleInput input, CancellationToken ct) => portal.CancelSaleAsync(id, input.Reason, ct);
+
+    /// <summary>Elimdeki ürünler (yalnız bu aracının kayıtları).</summary>
+    [HttpGet("stock")]
+    public Task<IReadOnlyList<IntermediaryHoldingDto>> Stock(CancellationToken ct) => portal.StockAsync(ct);
+
+    [HttpGet("stock/{variantId:int}/history")]
+    public Task<IReadOnlyList<IntermediaryStockMovementDto>> StockHistory(int variantId, CancellationToken ct) => portal.StockHistoryAsync(variantId, ct);
 
     [HttpGet("collections")]
     public Task<IReadOnlyList<IntermediaryCollectionDto>> Collections(CancellationToken ct) => portal.CollectionsAsync(ct);

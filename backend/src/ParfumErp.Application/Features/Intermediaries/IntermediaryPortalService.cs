@@ -16,7 +16,8 @@ public sealed class IntermediaryPortalService(
     IAppDbContext db,
     ICurrentUser user,
     BusinessClock clock,
-    IntermediaryService core)
+    IntermediaryService core,
+    IntermediaryStockService stock)
 {
     private async Task<Intermediary> CurrentAsync(CancellationToken ct)
     {
@@ -51,7 +52,7 @@ public sealed class IntermediaryPortalService(
         }
 
         return holdings.Take(200).Select(h => new PortalProductDto(h.ProductVariantId, h.ProductName, h.Sku, h.Barcode, h.ImageUrl, h.ReferencePrice,
-            h.AveragePurchasePrice, false, h.OnHand)).ToList();
+            h.AveragePurchasePrice, false, h.Available, h.VatRate)).ToList();
     }
     public async Task<IReadOnlyList<PortalCustomerDto>> CustomersAsync(string? search, CancellationToken ct)
     {
@@ -140,5 +141,26 @@ public sealed class IntermediaryPortalService(
         var (totalFrom, totalTo) = clock.RangeUtc(f, t);
         return new PortalReportDto(f, t, monthly ? "month" : "day", await core.FiguresAsync(me.Id, totalFrom, totalTo, ct),
             await core.BalanceAsync(me.CustomerId, ct), rows);
+    }
+
+    /// <summary>Aracının elindeki ürünler (yalnız kendi kayıtları): alınan, satılan, elindeki ve satışa uygun miktar.</summary>
+    public async Task<IReadOnlyList<IntermediaryHoldingDto>> StockAsync(CancellationToken ct)
+    {
+        var me = await CurrentAsync(ct);
+        return await stock.HoldingsAsync(me.Id, me.CustomerId, ct);
+    }
+
+    public async Task<IReadOnlyList<IntermediaryStockMovementDto>> StockHistoryAsync(int variantId, CancellationToken ct)
+    {
+        var me = await CurrentAsync(ct);
+        return await stock.HistoryAsync(me.Id, me.CustomerId, variantId, ct);
+    }
+
+    /// <summary>Aracı kendi satışını iptal eder (ürünler eline geri döner).</summary>
+    public async Task<IntermediarySaleDto> CancelSaleAsync(int saleId, string reason, CancellationToken ct)
+    {
+        var me = await CurrentAsync(ct);
+        await core.CancelEndSaleAsync(me, saleId, reason, ct);
+        return (await core.SalesAsync(me.Id, null, null, 1000, ct)).First(s => s.Id == saleId);
     }
 }

@@ -128,12 +128,14 @@ public static class ErpHost
         builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
         // --- Giriş denemelerine hız sınırı (kaba kuvvet koruması) ---
+        // Varsayılan: IP başına dakikada 20 giriş denemesi (yalnız otomatik testler daha yüksek değer verir).
+        var authAttemptsPerMinute = Math.Max(1, builder.Configuration.GetValue("Security:AuthAttemptsPerMinute", 20));
         builder.Services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             o.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "anon",
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = authAttemptsPerMinute, Window = TimeSpan.FromMinutes(1) }));
             o.OnRejected = async (ctx, ct) =>
             {
                 ctx.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
