@@ -110,6 +110,10 @@ Maliyet ve kâr sütunları yalnız **maliyet görme** yetkisi olan kullanıcıl
 Hazır roller: Yönetici, Kasiyer, Depo, Üretim, Muhasebe, Aracı Satıcı. Roller **Kullanıcılar › Roller** ekranından düzenlenebilir.
 Kasiyer maliyet ve kâr göremez; satış iptali ve kart iadesi işaretleme yetkisi Yönetici ve Muhasebe'dedir.
 
+> **1.x'ten yükseltenler:** Mevcut rollerinize program kendiliğinden yetki eklemez; yeni yetkiler yalnız **Yönetici** rolüne eklenir.
+> İsterseniz **Kullanıcılar › Roller** ekranından verin: Kasiyer'e "Satışta fiyatı elle değiştirme"; Muhasebe'ye "Satış iptali",
+> "e-Fatura / e-Arşiv hazırlama" ve "Aracı satıcıları yönetme".
+
 ## 10. Sorun giderme
 
 | Belirti | Çözüm |
