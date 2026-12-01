@@ -2,7 +2,7 @@ import {
   ArrowLeftRight, BadgePercent, BarChart3, Boxes, Building2, Calculator, ClipboardList, Coins, Factory, FileClock, FlaskConical, FolderTree,
   HandCoins, History, LayoutDashboard, Layers, ListChecks, type LucideIcon, Package, PackageOpen, Receipt, ReceiptText, RotateCcw, ScanBarcode,
   ScrollText, Settings2, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Tags, TrendingUp, Truck, UserCog, Users, Wallet, Warehouse,
-  AlertTriangle, CalendarClock, Landmark, Beaker, Droplets, DatabaseBackup, Handshake,
+  AlertTriangle, CalendarClock, Landmark, Beaker, Droplets, DatabaseBackup, Handshake, Barcode, FileUp, Printer,
 } from 'lucide-react'
 import { P } from '@/lib/permissions'
 
@@ -63,6 +63,8 @@ export const navDescriptions: Record<string, string> = {
   '/settings/price-lists': 'Toptan fiyat kademelerini ve fiyat listelerini tanımlayın.',
   '/settings/system': 'Firma bilgisi, para birimi, KDV, stok ve POS tercihlerini ayarlayın.',
   '/settings/audit': 'Kullanıcıların önemli değişikliklerini ve önceki/yeni değerleri inceleyin.',
+  '/barcodes/labels': 'Barkod etiketlerini önizleyip etiket yazıcısından basın; ölçü ve kalibrasyonu ayarlayın.',
+  '/barcodes/import': 'Eski barkodlarınızı Excel/CSV dosyasından kontrol ederek ürünlere bağlayın.',
   '/intermediaries': 'Aracı satıcıları, onların satışlarını, ana işletmeye borçlarını ve ciro ayrımını izleyin.',
   '/settings/backups': 'Veritabanını yedekleyin, yedeklerin sağlamlığını test edin, ek kopya konumlarını ve geri yüklemeyi yönetin.',
 }
@@ -100,6 +102,14 @@ export const navSections: NavSection[] = [
       { label: 'Ürünler', to: '/products', icon: Sparkles, permissions: [P.ProductsView], keywords: 'parfüm sku barkod' },
       { label: 'Kategoriler', to: '/catalog/categories', icon: FolderTree, permissions: [P.ProductsView] },
       { label: 'Markalar', to: '/catalog/brands', icon: Tags, permissions: [P.ProductsView] },
+    ],
+  },
+  {
+    title: 'Barkod İşlemleri',
+    icon: Barcode,
+    items: [
+      { label: 'Etiket Yazdırma', to: '/barcodes/labels', icon: Printer, permissions: [P.ProductsView], keywords: 'etiket barkod yazıcı xprinter' },
+      { label: 'Barkod İçe Aktarma', to: '/barcodes/import', icon: FileUp, permissions: [P.ProductsManage], keywords: 'excel csv eski barkod' },
     ],
   },
   {

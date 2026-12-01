@@ -55,6 +55,8 @@ const PriceListDetailPage = lazy(() => import('@/pages/settings/PriceListDetailP
 const SystemSettingsPage = lazy(() => import('@/pages/settings/SystemSettingsPage'))
 const AuditLogPage = lazy(() => import('@/pages/settings/AuditLogPage'))
 const BackupsPage = lazy(() => import('@/pages/settings/BackupsPage'))
+const BarcodeImportPage = lazy(() => import('@/pages/barcodes/BarcodeImportPage'))
+const LabelPrintPage = lazy(() => import('@/pages/barcodes/LabelPrintPage'))
 const IntermediariesPage = lazy(() => import('@/pages/intermediaries/IntermediariesPage'))
 const IntermediaryDetailPage = lazy(() => import('@/pages/intermediaries/IntermediaryDetailPage'))
 const PortalShell = lazy(() => import('@/pages/portal/PortalShell'))
@@ -139,6 +141,8 @@ export const router = createBrowserRouter([
       { path: 'customers/:id', element: guard([P.CustomersView], <CustomerDetailPage />) },
       { path: 'accounts', element: guard([P.AccountsView], <AccountsPage />) },
 
+      { path: 'barcodes/import', element: guard([P.ProductsManage], <BarcodeImportPage />) },
+      { path: 'barcodes/labels', element: guard([P.ProductsView], <LabelPrintPage />) },
       { path: 'intermediaries', element: guard([P.IntermediariesManage], <IntermediariesPage />) },
       { path: 'intermediaries/:id', element: guard([P.IntermediariesManage], <IntermediaryDetailPage />) },
       { path: 'suppliers', element: guard([P.SuppliersView, P.PurchasingView], <SuppliersPage />) },

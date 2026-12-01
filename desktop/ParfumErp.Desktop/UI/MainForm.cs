@@ -149,6 +149,20 @@ internal sealed class MainForm : Form
         settings.AreDefaultContextMenusEnabled = true;
 
         core.DocumentTitleChanged += (_, _) => Text = string.IsNullOrWhiteSpace(core.DocumentTitle) ? AppPaths.DisplayName : core.DocumentTitle;
+
+        // Etiket yazdırma köprüsü: arayüz window.chrome.webview.postMessage ile yazıcı listesi ister / etiket basar.
+        var printBridge = new PrintBridge(this, environment);
+        core.WebMessageReceived += async (_, args) =>
+        {
+            // Yalnız programın kendi sayfasından gelen mesajlar işlenir.
+            if (!args.Source.StartsWith(url, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            var reply = await printBridge.HandleAsync(args.TryGetWebMessageAsString() ?? args.WebMessageAsJson);
+            core.PostWebMessageAsJson(reply.ToJsonString());
+        };
         core.NewWindowRequested += (_, args) =>
         {
             // Uygulama dışı bağlantılar varsayılan tarayıcıda açılır.

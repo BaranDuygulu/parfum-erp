@@ -62,6 +62,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentProvider, DemoPaymentProvider>();
 
         services.AddSingleton<IReportExporter, ReportExporter>();
+        services.AddSingleton<ITabularFileReader, TabularFileReader>();
 
         // Yedekleme: güncelleme öncesi zorunlu yedek, elle yedek/geri yükleme, günlük otomatik yedek + geri yükleme testi.
         services.Configure<BackupOptions>(configuration.GetSection(BackupOptions.Section));

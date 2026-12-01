@@ -1,4 +1,5 @@
 import { api, type QueryParams } from '@/lib/api'
+import type { LabelConfig } from '@/lib/label-printing'
 import type * as T from '@/types'
 
 /**
@@ -44,6 +45,7 @@ export const keys = {
   backups: 'backups',
   intermediaries: 'intermediaries',
   portal: 'portal',
+  labels: 'labels',
 } as const
 
 export const authApi = {
@@ -271,6 +273,19 @@ export const backupsApi = {
   restore: (id: string, confirmation: string) => api.post<T.RestoreResult>(`/backups/${encodeURIComponent(id)}/restore`, { confirmation }),
   updateSettings: (input: T.BackupSettings) => api.put<T.BackupSettings>('/backups/settings', input),
   testFolder: (folder: string) => api.post<T.CopyFolderTestResult>('/backups/settings/test-folder', { folder }),
+}
+
+export const barcodeImportApi = {
+  parse: (file: File) => api.upload<T.ParsedFile>('/barcodes/import/parse', file),
+  validate: (rows: T.ImportRowInput[]) => api.post<T.ImportValidateResult>('/barcodes/import/validate', { rows }),
+  commit: (fileName: string | null, rows: T.ImportRowInput[]) => api.post<T.ImportCommitResult>('/barcodes/import/commit', { fileName, rows }),
+}
+
+export const labelsApi = {
+  config: () => api.get<LabelConfig>('/labels/config'),
+  saveConfig: (config: LabelConfig) => api.put<LabelConfig>('/labels/config', config),
+  log: (log: { templateName: string; printerName: string | null; mode: string; requested: number; sent: number; result: string; detail: string | null }) =>
+    api.post<void>('/labels/print-log', log),
 }
 
 export const intermediariesApi = {

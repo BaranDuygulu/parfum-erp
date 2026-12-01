@@ -135,3 +135,18 @@ export interface RecipeDetail {
   id: number; productVariantId: number; productName: string; variantName: string; sku: string; volumeMl: number; retailPrice: number
   wholesalePrice: number; vatRate: number; name: string; notes: string | null; activeVersionId: number | null; versions: RecipeVersion[]
 }
+
+// ---------------- Barkod içe aktarma ----------------
+
+export type ImportRowStatus = 'Ready' | 'AlreadyLinked' | 'Conflict' | 'NoMatch' | 'Invalid' | 'Duplicate'
+export interface ParsedFile { headers: string[]; rows: string[][]; totalRows: number; warning: string | null }
+export interface ImportRowInput { rowNo: number; barcode: string | null; sku: string | null; productName: string | null; productVariantId: number | null; multiplier: number | null }
+export interface ImportCandidate { productVariantId: number; displayName: string; sku: string; barcode: string | null }
+export interface ImportRowResult {
+  rowNo: number; barcode: string; status: ImportRowStatus; productVariantId: number | null; productName: string | null; matchedBy: string | null
+  message: string | null; warning: string | null; multiplier: number; candidates: ImportCandidate[]
+}
+export interface ImportValidateResult {
+  rows: ImportRowResult[]; ready: number; alreadyLinked: number; conflict: number; noMatch: number; invalid: number; duplicate: number
+}
+export interface ImportCommitResult { added: number; setAsPrimary: number; skipped: number; rows: ImportRowResult[] }
