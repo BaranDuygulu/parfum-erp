@@ -33,6 +33,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 export function RequirePermission({ permissions, children }: { permissions: string[]; children: ReactNode }) {
   const { can } = useAuth()
   if (can(...permissions)) return <>{children}</>
+  // Aracı satıcı hesabı yönetim sayfalarına düşerse (eski bağlantı, başka kullanıcının oturumu) doğrudan kendi portalına gider.
+  if (homePath(can) === '/portal') return <Navigate to="/portal" replace />
   return <Forbidden />
 }
 

@@ -33,6 +33,12 @@ const demoAccounts = [
 /** Programın kendi özellikleri (işletme adına iddia değil). */
 const features = ['Barkodla hızlı satış', 'Stok, cari ve kasa takibi', 'Her gün otomatik yedek']
 
+/** "next" adresi yalnız hesabın kendi alanındaysa kullanılır: aracı → /portal, diğerleri → yönetim ekranları. */
+function target(home: string, next: string | null) {
+  if (!next || (home === '/portal') !== next.startsWith('/portal')) return home
+  return next
+}
+
 export default function LoginPage() {
   usePageTitle('Giriş')
   const { status, login, can } = useAuth()
@@ -44,14 +50,20 @@ export default function LoginPage() {
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { email: '', password: '' } })
 
   if (status === 'loading') return <FullScreenLoader />
-  if (status === 'authenticated') return <Navigate to={params.get('next') ?? homePath(can)} replace />
+  if (status === 'authenticated') {
+    const home = homePath(can)
+    const next = params.get('next')
+    return <Navigate to={target(home, next)} replace />
+  }
 
   const onSubmit = form.handleSubmit(async (values) => {
     setError(null)
     try {
       const user = await login(values.email, values.password)
+      const home = homePath((...p) => p.some((x) => user.permissions.includes(x)))
       const next = params.get('next')
-      navigate(next ?? homePath((...p) => p.some((x) => user.permissions.includes(x))), { replace: true })
+      // Önceki kullanıcıdan kalan "next" adresi başka alana aitse hesabın kendi ana sayfasına gidilir.
+      navigate(target(home, next), { replace: true })
     } catch (e) {
       setError(errorMessage(e))
     }

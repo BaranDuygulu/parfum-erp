@@ -17,6 +17,29 @@ Tarih: 01.12.2026 · Dal: `revizyon/asama-2a-yedekleme` · Temel: v1.0.4 (`1db8f
 | 7/11 | Arka plan sunucusu, uzaktan erişim belgesi, sürümlü kurulum dosyası, kılavuz | ✅ · ⚠️ tünel test edilmedi | `060478f` |
 | — | Teslim raporu, kılavuz güncellemesi | ✅ | son commit (git log) |
 
+## 1a. Ek teslim (02.12.2026): tek depo + aracılı satış modülü
+
+**Menü yeri: Satışlar › Aracılı Satış** (tek yer; eski ayrı "Aracı Satıcılar" menüsü kaldırıldı, eski adres buraya yönlenir).
+Adım adım ekran görüntülü anlatım: [`ARACILI_SATIS_KILAVUZU.md`](ARACILI_SATIS_KILAVUZU.md).
+
+| Konu | Durum |
+|---|---|
+| Tek depo: çoklu depo ve transfer kaldırıldı; eski depolardaki stok merkezi depoya ters kayıtlı hareketlerle taşındı (veri silinmedi) | ✅ `a7f8ab7` |
+| Ekran: Aracılar · Elindeki stok · Satış geçmişi · Raporlar · Cari ve borç sekmeleri; "Aracıya Satış Yap" ve "Yeni aracı" | ✅ |
+| Aracıya Satış Yap: aracı, ürün, merkezi stok, adet, **elle fiyat (boş gelir, maliyetten doldurulmaz)**, KDV dahil/hariç, net/KDV/toplam, açıklama, onay, başarı ekranı | ✅ |
+| 1. adım sonucu: merkezi stok bir kez düşer · aracının elindeki ürün artar · yalnız bu satış ana işletme cirosuna yazılır · cariye borç · geçmişe kayıt | ✅ |
+| Aracı stoğu (emanet kaydı, depo değil): ürün, barkod, eldeki, satılabilir, ortalama alış, hareket geçmişi | ✅ |
+| Aracı portalı: yalnız kendi stoğu, kendi fiyatı, KDV dahil/hariç, kendi geçmişi, günlük/aylık raporu; merkezi stoğa, ana ciroya ve ana cariye dokunmaz | ✅ |
+| Aracı ana işletmenin maliyetini, kasasını, diğer aracıları göremez (sunucu tarafında kayıt düzeyinde filtre) | ✅ testli |
+| Çift satış koruması (istek kimliği), stok yetersizliği, elindekinden fazla satış engeli | ✅ testli |
+| İptal / iade: aracının satışı iptal edilince ürün aracıya döner; aracıya yapılan satış, aracı ürünü zaten sattıysa iptal/iade edilemez | ✅ testli |
+| Otomatik maliyet / kâr marjı hesaplama ya da fiyat önerisi | **Eklenmedi** (istenmedi) |
+
+**Gerçek örnek (önizleme kopya veritabanında, maliyet 250 yalnız test verisi):** ana işletme → aracı 450 + KDV (`TS-2026-00051`),
+aracı → Mehmet Kaya (örnek) 600 + KDV (`ARS-2026-00001`). Sonuç: merkezi stok 5 → 4 (yalnız 1. adımda; 2. adımda stok hareketi yok),
+ana işletme cirosu 450 / brüt kâr 200, aracı cirosu 600 / fiyat farkı 150, aracının borcu 540, aracının elinde 0 adet.
+Veritabanında doğrulandı: aracı satışı ana işletme satışına bağlı değil (`SaleId` boş).
+
 ## 2. Tamamlanan özellikler (bu gece)
 
 - **Faz 5 tamamlandı:** barkod içe aktarma sihirbazı (ya hep ya hiç kayıt, çakışma/tekrar/geçersiz tespiti, 1254 kodlama, Excel bilimsel gösterim reddi), etiket yazdırma.
@@ -32,13 +55,16 @@ Tarih: 01.12.2026 · Dal: `revizyon/asama-2a-yedekleme` · Temel: v1.0.4 (`1db8f
 | Paket | Sonuç |
 |---|---|
 | Backend birim (xUnit) | **87 / 87** geçti |
-| Backend entegrasyon (gerçek HTTP + SQL Server LocalDB) | **118 geçti, 0 başarısız**, 1 atlandı (isteğe bağlı gerçek veritabanı tatbikatı; ayrıca çalıştırıldı, bkz. §6) |
-| Ön yüz birim (Vitest) | **18 / 18** |
+| Backend entegrasyon (gerçek HTTP + SQL Server LocalDB) | **127 geçti, 0 başarısız**, 1 atlandı (isteğe bağlı gerçek veritabanı tatbikatı) — 02.12.2026 son koşu; 12'si aracılı satış testi |
+| Ön yüz birim (Vitest) | **22 / 22** (KDV hesabı, menünün tek ve Satışlar altında olması dahil) |
 | Tarayıcı E2E | **Otomatik E2E paketi yok.** Uçtan uca akışlar API düzeyindeki entegrasyon testleriyle ve önizlemede tarayıcıda elle doğrulandı: POS kartlı satış (onay kutusu), Kart İşlemleri, e-belge taslağı, DMO gösterimi, kurulum sihirbazı, kanal ayrımı raporu |
 | İzole kurulum testi | ✅ (bkz. §11) |
 | v1.0.4 → v2.0.0 yükseltme testi (gerçek demo verisinin kopyası) | ✅ (bkz. §6) |
 
-Bir koşuda `BackupTests.Restore…` testi 100 sn HTTP zaman aşımına takıldı; aynı test sonraki 3 koşuda 3 sn'de geçti. Neden kod değil, bu bilgisayardaki LocalDB / disk anlık yavaşlığıdır (aynı koşuda geri yükleme testi de 1 sn yerine 27 sn sürdü). Not edildi; tekrar ederse test zaman aşımı artırılmalı.
+`BackupTests.Restore…` testi bir kez daha 100 sn HTTP zaman aşımına takıldı. Adım süreleri ölçüldü: 21 MB test veritabanında
+`DBCC CHECKDB` 58 sn sürüyor. Kontrol zayıflatılmadı; yalnız testin HTTP zaman aşımı 5 dk yapıldı. **Not:** büyük veritabanında
+"geri yükleme testi" düğmesi birkaç dakika sürebilir. Testlerde giriş deneme sınırı yapılandırılabilir yapıldı (`Security:AuthAttemptsPerMinute`;
+programda varsayılan 20, testlerde 1000).
 
 ## 4. Build ve lint
 
@@ -104,10 +130,12 @@ Bir koşuda `BackupTests.Restore…` testi 100 sn HTTP zaman aşımına takıld�
 
 ## 10. Kalan eksikler ve kararlar
 
-- **KDV politikası (karar gerekiyor):** Aracıya satış fiyatı **KDV hariç** uygulanır, aracının borcu **KDV dahil** toplamdır
-  (450 → 540). Aracının "fiyat farkı" = son müşteri fiyatı − **net** alış (600 − 450 = 150). Son müşteri fiyatı KDV dahil giriliyorsa
-  gerçek fark daha düşüktür (600/1,2 − 450 = 50 net ya da 600 − 540 = 60 brüt). **Hesap mantığı değiştirilmedi**; hangi tanımın
-  kullanılacağına karar vermeniz gerekiyor.
+- **KDV (aracılı satış):** artık her iki adımda fiyatın KDV dahil mi hariç mi olduğu satış sırasında seçiliyor. Aracının borcu KDV dahil
+  toplamdır (450 + KDV → 540). **Fiyat farkı = aracının KDV hariç satışı − KDV hariç alışı** (600 − 450 = 150); aracı 600'ü KDV dahil
+  girerse net 500 olur ve fark 50 görünür. Farkın KDV dahil tutarlar üzerinden gösterilmesini isterseniz belirtin.
+  Ana işletmenin diğer satışlarındaki KDV hesabı değiştirilmedi.
+- **Aracılı satış sınırları:** satılabilir adet = eldeki adet (rezervasyon yok); aracının kendi satışında kısmi iade yok (yalnız tümüyle
+  iptal); eski tek adımlı akışla oluşmuş aracı kayıtları portaldan iptal edilemez (satış belgesinden yönetilir).
 - Kart POS ve e-fatura **gerçek adaptörleri** sağlayıcı seçilince yazılacak (arayüz ve testler hazır).
 - Kargo entegrasyonu yok (demo kayıt varsayılan kapalı).
 - Uzaktan erişim tüneli kurulmadı ve test edilmedi.

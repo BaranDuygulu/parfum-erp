@@ -54,7 +54,7 @@ export default function PortalSalePage() {
   const add = (p: PortalProduct) => setLines((ls) => {
     const found = ls.find((l) => l.product.productVariantId === p.productVariantId)
     if (p.available <= 0) return ls
-    return found ? ls.map((l) => (l === found ? { ...l, quantity: Math.min(l.quantity + 1, p.available) } : l)) : [...ls, { product: p, quantity: 1, endUnitPrice: p.referencePrice }]
+    return found ? ls.map((l) => (l === found ? { ...l, quantity: Math.min(l.quantity + 1, p.available) } : l)) : [...ls, { product: p, quantity: 1, endUnitPrice: 0 }]
   })
   const update = (id: number, changes: Partial<Line>) => setLines((ls) => ls.map((l) => (l.product.productVariantId === id ? { ...l, ...changes } : l)).filter((l) => l.quantity > 0))
 
@@ -138,8 +138,8 @@ export default function PortalSalePage() {
                 <span className="w-10 text-center text-base tabular">{formatNumber(l.quantity)}</span>
                 <Button size="icon" variant="outline" aria-label="Artır" disabled={l.quantity >= l.product.available}
                   onClick={() => update(l.product.productVariantId, { quantity: l.quantity + 1 })}><Plus /></Button>
-                <NumberInput className="ml-auto h-10 w-36" value={l.endUnitPrice} prefix="₺" min={0}
-                  onChange={(v) => update(l.product.productVariantId, { endUnitPrice: v ?? 0 })} />
+                <NumberInput className="ml-auto h-10 w-36" value={l.endUnitPrice || null} prefix="₺" min={0}
+                  onChange={(v) => update(l.product.productVariantId, { endUnitPrice: v ?? 0 })} placeholder="Fiyat" />
               </div>
               <div className="text-xs text-muted-foreground">
                 Birim fiyatınız ({includesVat ? 'KDV dahil' : 'KDV hariç'}) · elinizde {formatNumber(l.product.available)} adet
@@ -148,8 +148,8 @@ export default function PortalSalePage() {
           ))}
           <div className="space-y-1 border-t pt-2 text-sm">
             <ToggleGroup type="single" variant="outline" value={includesVat ? 'incl' : 'excl'} onValueChange={(v) => v && setIncludesVat(v === 'incl')} className="mb-2 w-full">
-              <ToggleGroupItem value="incl" className="flex-1">Fiyatlar KDV dahil</ToggleGroupItem>
-              <ToggleGroupItem value="excl" className="flex-1">KDV hariç</ToggleGroupItem>
+              <ToggleGroupItem value="incl" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Fiyatlar KDV dahil</ToggleGroupItem>
+              <ToggleGroupItem value="excl" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">KDV hariç</ToggleGroupItem>
             </ToggleGroup>
             <div className="flex justify-between text-muted-foreground"><span>Net tutar</span><span className="tabular">{formatMoney(net)}</span></div>
             <div className="flex justify-between text-muted-foreground"><span>KDV</span><span className="tabular">{formatMoney(vat)}</span></div>

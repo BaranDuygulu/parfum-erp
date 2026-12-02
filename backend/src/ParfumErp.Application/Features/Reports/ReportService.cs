@@ -268,7 +268,7 @@ public sealed class ReportService(IAppDbContext db, ICurrentUser user, BusinessC
             [
                 "Tutarlar KDV hariç net satıştır; iadeler düşülmüştür.",
                 "Aracı üzerinden: müşterisi aracı satıcı carisi olan satışlar. Ana işletmenin cirosu aracıya satış fiyatıdır.",
-                "* Aracının son müşteri cirosu ve fiyat farkı aracıya aittir; ana işletme cirosuna ve kârına eklenmez. Fiyat farkı, aracının son müşteri fiyatı ile ana işletmeden alış fiyatı arasındaki farktır (KDV politikası kesinleşmeden hesap mantığı değiştirilmemiştir).",
+                "* Aracının son müşteri cirosu ve fiyat farkı aracıya aittir; ana işletme cirosuna ve kârına eklenmez. Fiyat farkı = aracının son müşteriye KDV hariç satışı − ana işletmeden KDV hariç alışı.",
             ]);
     }
 

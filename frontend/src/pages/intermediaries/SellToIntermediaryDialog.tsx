@@ -134,8 +134,8 @@ function SellForm({ intermediaryId, onClose }: { intermediaryId?: number; onClos
         </Field>
         <Field label="Fiyatlar" hint="Girdiğiniz birim fiyat KDV dahil mi?">
           <ToggleGroup type="single" variant="outline" value={includesVat ? 'incl' : 'excl'} onValueChange={(v) => v && setIncludesVat(v === 'incl')} className="w-full">
-            <ToggleGroupItem value="excl" className="flex-1">KDV hariç</ToggleGroupItem>
-            <ToggleGroupItem value="incl" className="flex-1">KDV dahil</ToggleGroupItem>
+            <ToggleGroupItem value="excl" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">KDV hariç</ToggleGroupItem>
+            <ToggleGroupItem value="incl" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">KDV dahil</ToggleGroupItem>
           </ToggleGroup>
         </Field>
       </div>

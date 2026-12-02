@@ -29,7 +29,6 @@ function Figures({ title, f, mainProfit }: { title: string; f: IntermediaryFigur
           <DetailList columns={1} items={[
             { label: 'Aracıya satış cirosu (KDV hariç)', value: formatMoney(f.mainRevenue) },
             { label: 'Brüt kâr', value: mainProfit === null ? '—' : formatMoney(mainProfit), hidden: mainProfit === null },
-            { label: 'Satış adedi', value: formatNumber(f.salesCount) },
           ]} />
         </div>
         <div className="space-y-2 rounded-lg border border-dashed p-3">
@@ -38,6 +37,7 @@ function Figures({ title, f, mainProfit }: { title: string; f: IntermediaryFigur
             { label: 'Son müşteriye satış (aracı cirosu)', value: formatMoney(f.endTurnover) },
             { label: 'Aracının fiyat farkı', value: formatMoney(f.intermediaryMargin) },
             { label: 'Aracının son müşteriden tahsilatı', value: formatMoney(f.intermediaryCollections) },
+            { label: 'Aracının satış sayısı', value: formatNumber(f.salesCount) },
           ]} />
         </div>
       </div>
@@ -68,7 +68,7 @@ export default function IntermediaryDetailPage() {
         description={`Cari: ${d.customerCode} · vade ${d.paymentTermDays} gün${d.phone ? ` · ${d.phone}` : ''}`}
         actions={
           <>
-            <Button variant="outline" asChild><Link to={`/customers/${d.customerId}`}><Tags /> Aracı fiyatları / cari</Link></Button>
+            <Button variant="outline" asChild><Link to={`/customers/${d.customerId}`}><Tags /> Cari kart / ekstre</Link></Button>
             {can(P.PaymentsManage) && <Button variant="outline" onClick={() => setCollectOpen(true)}><HandCoins /> Aracıdan tahsilat al</Button>}
             <Button variant="outline" onClick={() => setEditOpen(true)}><Pencil /> Düzenle</Button>
             {d.isActive && <Button size="lg" onClick={() => setSellOpen(true)}><ShoppingCart /> Aracıya Satış Yap</Button>}
@@ -78,7 +78,7 @@ export default function IntermediaryDetailPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MiniStat label="Aracının ana işletmeye borcu" value={formatMoney(d.balance)} tone={d.balance > 0 ? 'gold' : 'default'} />
-        <MiniStat label="Elindeki ürün" value={` adet`} />
+        <MiniStat label="Elindeki ürün" value={`${formatNumber(d.holdings.reduce((s, h) => s + Math.max(0, h.onHand), 0))} adet`} />
         <MiniStat label="Bu ay ana işletme cirosu" value={formatMoney(d.thisMonth.mainRevenue)} />
         <MiniStat label="Bu ay aracı cirosu" value={formatMoney(d.thisMonth.endTurnover)} />
       </div>

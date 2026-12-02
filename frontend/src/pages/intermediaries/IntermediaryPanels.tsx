@@ -28,7 +28,31 @@ export function HoldingsTable({ holdings, loadHistory, showPurchasePrice = true,
   }
   return (
     <>
-      <div className="overflow-x-auto">
+      {/* Telefon: kart görünümü (en önemli bilgi — elindeki miktar — büyük). */}
+      <ul className="divide-y sm:hidden">
+        {visible.map((h) => (
+          <li key={h.productVariantId} className="space-y-2 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-medium">{h.productName}</div>
+                <div className="text-xs text-muted-foreground tabular">{h.barcode ?? h.sku}</div>
+              </div>
+              <div className="text-right">
+                <div className={cn('text-2xl font-semibold tabular', h.onHand <= 0 && 'text-muted-foreground')}>{formatNumber(h.onHand)}</div>
+                <div className="text-xs text-muted-foreground">elinizde</div>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span>Alınan {formatNumber(h.purchased)}</span>
+              <span>Satılan {formatNumber(h.sold)}</span>
+              <span>Satışa uygun {formatNumber(h.available)}</span>
+              {showPurchasePrice && <span>Ort. alış {formatMoney(h.averagePurchasePrice)}</span>}
+            </div>
+            <Button size="sm" variant="outline" className="w-full" onClick={() => setOpen(h)}><History /> Hareket geçmişi</Button>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto sm:block">
         <table className="w-full text-sm">
           <thead className="bg-surface text-left text-xs text-muted-foreground">
             <tr>

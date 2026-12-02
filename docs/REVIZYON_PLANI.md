@@ -16,6 +16,11 @@ Tarih: 30.11.2026 · Temel sürüm: ParfumERP v1.0.4 (`1db8f27`)
 | 10 · Raporlar (kanal ayrımı, aracı, kart) + ilk kurulum sihirbazı | ✅ Tamamlandı | `f86673d` |
 | 7 · Uzaktan erişim (arka plan sunucusu, tünel belgesi) | ✅ Altyapı · ⚠️ gerçek tünelle **test edilmedi** | bkz. git log |
 | 11 · Kurulum dosyası v2.0.0, izole kurulum testi | bkz. teslim raporu | bkz. git log |
+| Ek · Tek depo (çoklu depo ve transfer kaldırıldı) | ✅ Tamamlandı | `a7f8ab7` |
+| Ek · Aracılı satış iki adımlı akış (Satışlar › Aracılı Satış, aracı stoğu, portal stok/satış, iptal korumaları) | ✅ Tamamlandı · ⚠️ gerçek telefonla **test edilmedi** | `9b853d3`, `d43d533`, bkz. git log |
+
+> **Not:** Aşağıdaki 2.1 bölümündeki "aracı bildirince ana işletme satışı oluşur" akışı ilk tasarımdı. Güncel akış iki adımlıdır:
+> önce ana işletme aracıya satar (stok burada düşer), sonra aracı elindeki üründen kendi müşterisine satar. Bkz. [`ARACILI_SATIS_KILAVUZU.md`](ARACILI_SATIS_KILAVUZU.md).
 
 Teslim raporu: [`TESLIM_RAPORU.md`](TESLIM_RAPORU.md) · Kullanım: [`KULLANIM_KILAVUZU.md`](KULLANIM_KILAVUZU.md) · Uzaktan erişim: [`UZAKTAN_ERISIM.md`](UZAKTAN_ERISIM.md)
 

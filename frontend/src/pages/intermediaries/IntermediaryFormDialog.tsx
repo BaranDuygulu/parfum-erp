@@ -51,8 +51,8 @@ export function IntermediaryFormDialog({ open, onOpenChange, current, onSaved }:
         <DialogHeader>
           <DialogTitle>{current ? 'Aracıyı düzenle' : 'Yeni aracı satıcı'}</DialogTitle>
           <DialogDescription>
-            Aracıya yapılan satışlar ana işletmede toptan satış olarak kaydedilir; borcu bu aracının carisinde izlenir. Aracıya özel ürün
-            fiyatlarını müşteri kartındaki "Özel fiyatlar" sekmesinden girin.
+            Aracıya yapılan satışlar ana işletmede toptan satış olarak kaydedilir; borcu bu aracının carisinde izlenir. Satış fiyatını
+            her "Aracıya Satış Yap" işleminde siz girersiniz.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">

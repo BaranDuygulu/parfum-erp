@@ -62,19 +62,20 @@ Excel'de barkod sütunu "Sayı" biçimindeyse `8,69E+12` gibi görünebilir; bu 
 - **Ham TSPL modu:** yalnız TSPL destekleyen yazıcılarda. **Gerçek Xprinter ile doğrulanmadı;** önce tek etiketle deneyin.
 - İlk kullanımda tek etiket basıp ölçüyü ve kaydırmayı ayarlayın.
 
-## 4. Aracı satıcılar
+## 4. Aracılı satış
 
-- **Satış › Aracı Satıcılar:** aracı ekleyin, isterseniz telefondan giriş hesabı açın (ilk girişte şifre değişikliği zorunlu).
-- Aracı **ana işletmenin toptan müşterisidir.** Aracının her satışında:
-  - ana işletmede aracıya karşı toptan satış belgesi oluşur (fiyat: aracıya özel fiyat → liste kademesi → ürün kartı toptan fiyatı),
-  - stok **bir kez** düşer,
-  - tutar aracının carisine borç yazılır (KDV dahil genel toplam).
-- Aracının son müşteriye sattığı fiyat ve aradaki **fiyat farkı aracıya aittir;** ana işletmenin cirosuna ve kârına **eklenmez.**
+Ayrıntılı, ekran görüntülü anlatım: **`docs/ARACILI_SATIS_KILAVUZU.md`**. Özet:
+
+- Menü: **Satışlar › Aracılı Satış.** Aracı ekleyin, isterseniz telefondan giriş hesabı açın (ilk girişte şifre değişikliği zorunlu).
+- **1. adım – Aracıya Satış Yap:** aracı, ürün, adet ve **elle yazılan fiyat** (KDV dahil/hariç seçilir). Merkezi stok **bir kez**
+  düşer, ürün aracının eline geçer, tutar ana işletme cirosuna ve aracının carisine borç olarak yazılır.
+- **2. adım – aracının kendi müşterisine satışı** (aracı portalı): yalnız aracının elindeki ürünler satılır; fiyatı aracı yazar.
+  Merkezi stok, ana işletme cirosu ve carisi **değişmez.** Ciro ve fiyat farkı aracıya aittir.
+- Aracının elindeki stok: **Aracılı Satış › Elindeki stok** ya da aracının sayfası (ayrı depo değil, emanet kaydı).
 - Raporlar: **Doğrudan / aracı satış ayrımı** ve **Aracı satıcı raporu.**
 - Telefondan erişim için `docs/UZAKTAN_ERISIM.md`.
 
-> **KDV notu:** Aracıya satış fiyatı KDV hariç uygulanır, aracının borcu KDV dahil toplamdır. Aracının son müşteri fiyatıyla
-> karşılaştırma KDV politikası kesinleşene kadar mevcut kurala göre yapılır (bkz. teslim raporu).
+> **Fiyat farkı** = aracının KDV hariç satışı − KDV hariç alışı (ör. 600 − 450 = 150). Program maliyet ya da kâr marjı hesaplayıp fiyat önermez.
 
 ## 5. e-Fatura / e-Arşiv
 
