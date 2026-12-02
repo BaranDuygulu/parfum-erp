@@ -170,6 +170,7 @@ internal sealed partial class ServerHost : IAsyncDisposable
         // LocalDB örneği ilk bağlantıda başlatılır; ilk açılış birkaç saniye sürebilir.
         await using var connection = new SqlConnection(master);
         await OpenWithRetryAsync(connection, ct);
+        await LocalDbMemory.ApplyAsync(connection, ct);
 
         await using (var check = connection.CreateCommand())
         {
