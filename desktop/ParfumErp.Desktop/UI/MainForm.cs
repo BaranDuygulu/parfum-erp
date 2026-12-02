@@ -210,6 +210,12 @@ internal sealed class MainForm : Form
                 _web.Visible = true;
                 _splash.Visible = false;
                 _web.Focus();
+                // Arayüz açıldıktan sonra, düşük öncelikle: eski sürümlerin geçici klasörlerini temizle (disk dolmasın).
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(30));
+                    ExtractionCleanup.RemoveStale();
+                });
             }
             else
             {
