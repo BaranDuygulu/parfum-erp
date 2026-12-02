@@ -64,7 +64,8 @@ public sealed class SearchService(IAppDbContext db, ICurrentUser user)
                 Labels.OrderStatus(o.Status))).ToList());
         }
 
-        if (user.HasPermission(Permissions.SalesView))
+        // Satış ve fatura numaraları rakam içerir; rakamsız aramada (isim, ürün adı) satış tablosu taranmaz.
+        if (user.HasPermission(Permissions.SalesView) && term.Any(char.IsDigit))
         {
             var sales = await db.Sales.AsNoTracking()
                 .Where(s => s.SaleNo.Contains(term) || (s.InvoiceNo != null && s.InvoiceNo == term))

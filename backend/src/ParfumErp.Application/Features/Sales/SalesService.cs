@@ -23,8 +23,12 @@ public sealed class SalesService(IAppDbContext db, ICurrentUser user, BusinessCl
             Net = g.Sum(s => s.NetTotal - s.ReturnedNetAmount),
             Profit = g.Sum(s => s.GrossProfit - s.ReturnedNetAmount + s.ReturnedCost),
             Remaining = g.Sum(s => s.GrandTotal - s.PaidAmount),
-            Qty = g.Sum(s => s.Items.Sum(i => i.Quantity - i.ReturnedQuantity)),
         }).FirstOrDefaultAsync(ct);
+        // Adet toplamı ayrı ve birleştirmeli tek sorgu: satış başına alt sorgu 10.000+ satışta listeyi belirgin yavaşlatıyordu.
+        var qty = summary is null || summary.Count == 0
+            ? 0
+            : await db.SaleItems.AsNoTracking().Where(i => q.Select(s => s.Id).Contains(i.SaleId))
+                .SumAsync(i => (decimal?)(i.Quantity - i.ReturnedQuantity), ct) ?? 0;
 
         var ordered = query.SortBy switch
         {
@@ -57,7 +61,7 @@ public sealed class SalesService(IAppDbContext db, ICurrentUser user, BusinessCl
 
         return new SaleListResult(new PagedResult<SaleListItemDto>(items, page.TotalCount, page.Page, page.PageSize),
             new SalesSummaryDto(summary?.Count ?? 0, summary?.Grand ?? 0, summary?.Net ?? 0, user.Cost(summary?.Profit ?? 0),
-                summary?.Remaining ?? 0, summary?.Qty ?? 0));
+                summary?.Remaining ?? 0, qty));
     }
 
     private IQueryable<Sale> Filter(IQueryable<Sale> q, SaleQuery query, DateOnly today)

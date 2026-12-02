@@ -38,6 +38,18 @@ internal sealed class MainForm : Form
         BuildSplash();
         Controls.Add(_web);
         Controls.Add(_splash);
+
+        // Pencere simge durumuna küçültülünce arayüz belleği düşük hedefe çekilir (4 GB bilgisayarda diğer programlara yer açar);
+        // geri açılınca normale döner. Veri ve sayfa durumu korunur.
+        Resize += (_, _) =>
+        {
+            if (_web.CoreWebView2 is { } core)
+            {
+                core.MemoryUsageTargetLevel = WindowState == FormWindowState.Minimized
+                    ? CoreWebView2MemoryUsageTargetLevel.Low
+                    : CoreWebView2MemoryUsageTargetLevel.Normal;
+            }
+        };
     }
 
     private void BuildSplash()

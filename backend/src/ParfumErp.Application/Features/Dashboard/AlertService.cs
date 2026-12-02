@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ParfumErp.Application.Abstractions;
 using ParfumErp.Application.Common;
+using ParfumErp.Application.Features.Inventory;
 using ParfumErp.Application.Features.Settings;
 using ParfumErp.Domain.Calculations;
 using ParfumErp.Domain.Common;
@@ -77,16 +78,12 @@ public sealed class AlertService(IAppDbContext db, ICurrentUser user, BusinessCl
 
     private async Task ProductStockAlertsAsync(List<AlertDto> alerts, int window, int criticalDays, DateTime since, CancellationToken ct)
     {
-        var rows = await db.ProductVariants.AsNoTracking().Where(v => !v.IsDeleted && v.IsActive && !v.Product.IsDeleted && v.Product.IsActive)
-            .Select(v => new
-            {
-                v.Id, Name = v.Product.Name + " " + v.Name, v.MinStock,
-                Stock = db.StockBalances.Where(b => b.ProductVariantId == v.Id).Sum(b => (decimal?)b.Quantity) ?? 0,
-                Sold = -(db.StockMovements.Where(m => m.ProductVariantId == v.Id && m.CreatedAt >= since &&
-                                                      (m.Type == StockMovementType.RetailSale || m.Type == StockMovementType.WholesaleSale))
-                    .Sum(m => (decimal?)m.Quantity) ?? 0),
-            })
+        var variants = await db.ProductVariants.AsNoTracking().Where(v => !v.IsDeleted && v.IsActive && !v.Product.IsDeleted && v.Product.IsActive)
+            .Select(v => new { v.Id, Name = v.Product.Name + " " + v.Name, v.MinStock })
             .ToListAsync(ct);
+        var stock = await StockAggregates.VariantStockAsync(db, ct);
+        var sold = await StockAggregates.VariantSoldSinceAsync(db, since, ct);
+        var rows = variants.Select(v => new { v.Id, v.Name, v.MinStock, Stock = stock.GetValueOrDefault(v.Id), Sold = sold.GetValueOrDefault(v.Id) });
 
         foreach (var r in rows)
         {
@@ -114,15 +111,12 @@ public sealed class AlertService(IAppDbContext db, ICurrentUser user, BusinessCl
 
     private async Task MaterialAlertsAsync(List<AlertDto> alerts, int window, int criticalDays, DateTime since, CancellationToken ct)
     {
-        var rows = await db.Materials.AsNoTracking().Where(m => !m.IsDeleted && m.IsActive)
-            .Select(m => new
-            {
-                m.Id, m.Name, m.Unit, m.MinStock,
-                Stock = db.StockBalances.Where(b => b.MaterialId == m.Id).Sum(b => (decimal?)b.Quantity) ?? 0,
-                Used = -(db.StockMovements.Where(x => x.MaterialId == m.Id && x.CreatedAt >= since && x.Type == StockMovementType.ProductionConsumption)
-                    .Sum(x => (decimal?)x.Quantity) ?? 0),
-            })
+        var materials = await db.Materials.AsNoTracking().Where(m => !m.IsDeleted && m.IsActive)
+            .Select(m => new { m.Id, m.Name, m.Unit, m.MinStock })
             .ToListAsync(ct);
+        var stock = await StockAggregates.MaterialStockAsync(db, ct);
+        var used = await StockAggregates.MaterialUsedSinceAsync(db, since, ct);
+        var rows = materials.Select(m => new { m.Id, m.Name, m.Unit, m.MinStock, Stock = stock.GetValueOrDefault(m.Id), Used = used.GetValueOrDefault(m.Id) });
 
         foreach (var r in rows)
         {

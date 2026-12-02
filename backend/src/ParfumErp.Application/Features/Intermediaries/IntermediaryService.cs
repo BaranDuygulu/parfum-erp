@@ -71,7 +71,7 @@ public sealed class IntermediaryService(
         var (monthFrom, monthTo) = MonthRange();
         var allFrom = DateTime.MinValue;
         var allTo = DateTime.MaxValue;
-        return new IntermediaryDetailDto(i.Id, i.Name, i.Phone, i.Email, i.Notes, i.IsActive, i.CustomerId, i.Customer.Code, i.WarehouseId,
+        return new IntermediaryDetailDto(i.Id, i.Name, i.Phone, i.Email, i.Notes, i.IsActive, i.CustomerId, i.Customer.Code,
             i.Customer.PaymentTermDays, i.Customer.CreditLimit, login?.Email, login?.MustChangePassword ?? false, await BalanceAsync(i.CustomerId, ct),
             await FiguresAsync(i.Id, monthFrom, monthTo, ct), await FiguresAsync(i.Id, allFrom, allTo, ct),
             showCost ? await MainProfitAsync(i.Id, monthFrom, monthTo, ct) : null, showCost ? await MainProfitAsync(i.Id, allFrom, allTo, ct) : null,
@@ -109,7 +109,6 @@ public sealed class IntermediaryService(
             entity.Email = input.Email?.Trim();
             entity.Notes = input.Notes?.Trim();
             entity.IsActive = input.IsActive;
-            entity.WarehouseId = null; // tek merkez depo
             entity.Customer.CompanyName = entity.Name;
             entity.Customer.Phone = entity.Phone;
             entity.Customer.Email = entity.Email;

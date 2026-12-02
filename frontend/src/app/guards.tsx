@@ -1,10 +1,12 @@
 import { Loader2, ShieldAlert } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { homePath } from '@/components/layout/nav'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/auth'
-import ForcePasswordChange from '@/pages/auth/ForcePasswordChange'
+
+// Yalnız ilk girişte gerekir; açılış paketine girmez.
+const ForcePasswordChange = lazy(() => import('@/pages/auth/ForcePasswordChange'))
 
 export function FullScreenLoader({ label = 'Yükleniyor…' }: { label?: string }) {
   return (
@@ -25,7 +27,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     const next = location.pathname + location.search
     return <Navigate to={`/login${next && next !== '/' ? `?next=${encodeURIComponent(next)}` : ''}`} replace />
   }
-  if (user?.mustChangePassword) return <ForcePasswordChange />
+  if (user?.mustChangePassword) return <Suspense fallback={<FullScreenLoader />}><ForcePasswordChange /></Suspense>
   return <>{children}</>
 }
 

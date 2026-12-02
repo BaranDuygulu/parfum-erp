@@ -80,15 +80,14 @@ function DocumentBody({ id, fallback }: { id: number; fallback?: StockDocument }
         <DetailList
           items={[
             {
-              label: d.type === 'Transfer' ? 'Depo (kaynak → hedef)' : 'Depo',
-              value:
-                d.type === 'Transfer' ? (
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
-                    {d.warehouseName} <ArrowRight className="size-3.5 text-muted-foreground" /> {d.targetWarehouseName ?? '—'}
-                  </span>
-                ) : (
-                  d.warehouseName
-                ),
+              // Tek merkez depo: depo yalnız 2.0 öncesi eski transfer belgelerinde (salt okunur arşiv) gösterilir.
+              label: 'Eski transfer (arşiv)',
+              hidden: d.type !== 'Transfer',
+              value: (
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  {d.warehouseName} <ArrowRight className="size-3.5 text-muted-foreground" /> {d.targetWarehouseName ?? '—'}
+                </span>
+              ),
             },
             { label: 'Müşteri', value: d.customerName, hidden: !d.customerName },
             { label: 'Neden', value: d.reason, hidden: !d.reason },

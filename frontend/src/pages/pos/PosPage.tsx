@@ -267,7 +267,7 @@ export default function PosPage() {
   )
 
   return (
-    <div className="flex flex-col gap-4 lg:h-[calc(100svh-7rem)] lg:flex-row">
+    <div className="flex flex-col gap-4 lg:h-[calc(100svh-7rem)] lg:flex-row lg:[@media(max-height:820px)]:h-[calc(100svh-5.5rem)]">
       {/* Sol: arama + ürünler */}
       <section className="flex min-w-0 flex-1 flex-col gap-3 pb-20 lg:min-h-0 lg:pb-0">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -337,7 +337,7 @@ export default function PosPage() {
       <aside className="hidden w-[370px] shrink-0 lg:block xl:w-[400px] 2xl:w-[440px]">{cartPanel}</aside>
 
       {/* Mobil / tablet: alt çubuk + sepet çekmecesi */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 p-3 backdrop-blur safe-bottom md:left-[68px] lg:hidden no-print">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background p-3 safe-bottom md:left-[64px] lg:hidden no-print">
         <div className="flex items-center gap-2">
           <Button variant="outline" size="lg" className="relative min-w-0 flex-1 justify-start" onClick={() => setCartOpen(true)}>
             <ShoppingCart />

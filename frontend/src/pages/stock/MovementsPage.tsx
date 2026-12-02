@@ -22,7 +22,8 @@ import {
   movementSourceLink, movementTypeTones, periodParams, qty, readPeriod, resolvePeriod, sourceTypeLabels, useParamUpdater,
 } from './stock-utils'
 
-const movementTypes = Object.keys(movementTypeLabels) as StockMovementType[]
+// Tek merkez depo: transfer türleri filtrede yok (eski transfer hareketleri listede arşiv etiketiyle görünmeye devam eder).
+const movementTypes = (Object.keys(movementTypeLabels) as StockMovementType[]).filter((t) => t !== 'TransferIn' && t !== 'TransferOut')
 const stop = (e: MouseEvent) => e.stopPropagation()
 
 /**

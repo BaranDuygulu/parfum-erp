@@ -26,8 +26,8 @@ public class Intermediary : BaseEntity, IAuditable
     /// <summary>Aracının giriş yaptığı kullanıcı hesabı ("Aracı Satıcı" rolü).</summary>
     public int? UserId { get; set; }
 
-    /// <summary>Stoğun düşeceği ana işletme deposu (boşsa toptan sevkiyat deposu).</summary>
-    public int? WarehouseId { get; set; }
+    // Tek merkez depo: eski "aracı deposu" alanı (WarehouseId) kaldırıldı; aracıya satış her zaman merkez depodan düşer,
+    // aracının elindeki ürün depo değil emanet kaydıdır (IntermediaryStockService).
 }
 
 /// <summary>Aracının kendi son müşterisi. Ana işletmenin müşteri listesinden ayrıdır.</summary>

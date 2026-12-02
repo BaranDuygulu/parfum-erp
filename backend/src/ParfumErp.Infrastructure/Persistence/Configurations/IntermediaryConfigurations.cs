@@ -18,7 +18,6 @@ internal sealed class IntermediaryConfiguration : IEntityTypeConfiguration<Inter
         b.HasIndex(x => x.CustomerId).IsUnique();
         b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         b.HasIndex(x => x.UserId).IsUnique().HasFilter("[UserId] IS NOT NULL");
-        b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId);
     }
 }
 

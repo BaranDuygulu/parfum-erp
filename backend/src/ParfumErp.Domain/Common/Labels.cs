@@ -71,8 +71,9 @@ public static class Labels
         StockMovementType.Gift => "Hediye",
         StockMovementType.AdjustmentIn => "Sayım fazlası",
         StockMovementType.AdjustmentOut => "Sayım eksiği",
-        StockMovementType.TransferIn => "Transfer girişi",
-        StockMovementType.TransferOut => "Transfer çıkışı",
+        // Tek merkez depo: yalnız 2.0 öncesi geçmiş ve tek depoya geçişteki birleştirme hareketleri (salt okunur arşiv).
+        StockMovementType.TransferIn => "Eski transfer girişi (arşiv)",
+        StockMovementType.TransferOut => "Eski transfer çıkışı (arşiv)",
         _ => type.ToString(),
     };
 

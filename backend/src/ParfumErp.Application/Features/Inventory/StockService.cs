@@ -128,15 +128,30 @@ public sealed class StockService(
             .Select(g => new { g.Key, Qty = g.Sum(i => i.Quantity - i.ShippedQuantity) })
             .ToDictionaryAsync(x => x.Key, x => x.Qty, ct);
 
+        // Bellekte birleştirme sözlüklerle yapılır (ürün başına tüm listeleri taramak 1.000+ üründe belirgin CPU harcıyordu).
+        var variantQty = new Dictionary<int, decimal>();
+        var materialQty = new Dictionary<int, decimal>();
+        foreach (var b in balances)
+        {
+            if (b.ProductVariantId is { } v) variantQty[v] = variantQty.GetValueOrDefault(v) + b.Quantity;
+            else if (b.MaterialId is { } m) materialQty[m] = materialQty.GetValueOrDefault(m) + b.Quantity;
+        }
+
+        var variantLots = lotValues.Where(l => l.ProductVariantId != null).GroupBy(l => l.ProductVariantId!.Value).ToDictionary(g => g.Key, g => g.First());
+        var materialLots = lotValues.Where(l => l.ProductVariantId == null && l.MaterialId != null).GroupBy(l => l.MaterialId!.Value)
+            .ToDictionary(g => g.Key, g => g.First());
+        var variantUsage = usage.Where(u => u.ProductVariantId != null).GroupBy(u => u.ProductVariantId!.Value).ToDictionary(g => g.Key, g => g.First().Qty);
+        var materialUsage = usage.Where(u => u.ProductVariantId == null && u.MaterialId != null).GroupBy(u => u.MaterialId!.Value)
+            .ToDictionary(g => g.Key, g => g.First().Qty);
+
         var showCost = user.CanSeeCosts();
-        var result = new List<StockItemDto>();
+        var result = new List<StockItemDto>(variants.Count + materials.Count);
         foreach (var item in variants.Concat(materials.Select(m => m with { Group = Labels.MaterialType(materialTypes[m.Id]) })))
         {
             var isVariant = item.Kind == "product";
-            var rows = balances.Where(b => isVariant ? b.ProductVariantId == item.Id : b.MaterialId == item.Id).ToList();
-            var qty = rows.Sum(r => r.Quantity);
-            var lot = lotValues.FirstOrDefault(l => isVariant ? l.ProductVariantId == item.Id : l.MaterialId == item.Id);
-            var used = usage.FirstOrDefault(u => isVariant ? u.ProductVariantId == item.Id : u.MaterialId == item.Id)?.Qty ?? 0;
+            var qty = isVariant ? variantQty.GetValueOrDefault(item.Id) : materialQty.GetValueOrDefault(item.Id);
+            var lot = isVariant ? variantLots.GetValueOrDefault(item.Id) : materialLots.GetValueOrDefault(item.Id);
+            var used = isVariant ? variantUsage.GetValueOrDefault(item.Id) : materialUsage.GetValueOrDefault(item.Id);
             var avg = StockForecast.AverageDaily(used, window);
             result.Add(new StockItemDto(item.Kind, item.Id, item.ProductId, item.Code, item.Name, item.Group, item.Unit, qty, item.MinStock,
                 StockStatus.Of(qty, item.MinStock),

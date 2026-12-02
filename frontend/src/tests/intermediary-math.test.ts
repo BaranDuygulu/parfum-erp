@@ -18,11 +18,11 @@ describe('aracılı satış ekran hesapları', () => {
 })
 
 describe('menü', () => {
-  it('Aracılı Satış yalnız Satışlar altında ve tek kez bulunur', () => {
-    const all = navSections.flatMap((s) => s.items.map((i) => ({ section: s.title, ...i })))
-    const matches = all.filter((i) => i.to === '/sales/intermediary' || i.to === '/intermediaries')
+  it('Aracılı Satış yalnız Satış kategorisinde ve tek kez bulunur', () => {
+    const all = navSections.flatMap((s) => s.items.flatMap((i) => i.pages.map((p) => ({ section: s.title, item: i.label, ...p }))))
+    const matches = all.filter((p) => p.to === '/sales/intermediary' || p.to === '/intermediaries')
     expect(matches).toHaveLength(1)
-    expect(matches[0].section).toBe('Satışlar')
-    expect(matches[0].label).toBe('Aracılı Satış')
+    expect(matches[0].section).toBe('Satış')
+    expect(matches[0].item).toBe('Aracılı Satış')
   })
 })

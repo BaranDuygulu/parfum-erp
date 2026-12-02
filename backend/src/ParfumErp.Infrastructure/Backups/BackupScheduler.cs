@@ -7,14 +7,15 @@ using ParfumErp.Domain.Common;
 namespace ParfumErp.Infrastructure.Backups;
 
 /// <summary>
-/// Günlük otomatik yedek. Sunucu açıldıktan 2 dakika sonra ve ardından 15 dakikada bir, son otomatik yedeğin üzerinden
+/// Günlük otomatik yedek. Sunucu açıldıktan 5 dakika sonra (açılıştaki yoğunlukla çakışmasın; düşük donanımda yedek + doğrulama
+/// disk ve işlemciyi birkaç dakika meşgul eder) ve ardından 15 dakikada bir, son otomatik yedeğin üzerinden
 /// <see cref="BackupOptions.AutomaticIntervalHours"/> geçip geçmediğine bakar. Masaüstü uygulamasında sunucu yalnız program
 /// açıkken çalıştığı için yedek "günün ilk açılışında" alınmış olur. Her otomatik yedek ardından geri yükleme testinden geçirilir.
 /// </summary>
 public sealed class BackupScheduler(IDatabaseBackupService backups, IOptions<BackupOptions> options, ILogger<BackupScheduler> logger)
     : BackgroundService
 {
-    private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(15);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

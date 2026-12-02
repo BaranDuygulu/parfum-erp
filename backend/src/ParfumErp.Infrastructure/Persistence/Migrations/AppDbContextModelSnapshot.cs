@@ -960,9 +960,6 @@ namespace ParfumErp.Infrastructure.Persistence.Migrations
                     b.Property<int?>("UserId")
                         .HasColumnType("int");
 
-                    b.Property<int?>("WarehouseId")
-                        .HasColumnType("int");
-
                     b.HasKey("Id");
 
                     b.HasIndex("CustomerId")
@@ -971,8 +968,6 @@ namespace ParfumErp.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId")
                         .IsUnique()
                         .HasFilter("[UserId] IS NOT NULL");
-
-                    b.HasIndex("WarehouseId");
 
                     b.ToTable("Intermediaries");
                 });
@@ -3999,10 +3994,6 @@ namespace ParfumErp.Infrastructure.Persistence.Migrations
                     b.HasOne("ParfumErp.Domain.Identity.User", null)
                         .WithMany()
                         .HasForeignKey("UserId");
-
-                    b.HasOne("ParfumErp.Domain.Inventory.Warehouse", null)
-                        .WithMany()
-                        .HasForeignKey("WarehouseId");
 
                     b.Navigation("Customer");
                 });

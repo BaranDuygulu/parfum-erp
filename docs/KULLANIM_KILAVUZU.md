@@ -20,6 +20,25 @@ Bu kılavuz programın günlük kullanımını anlatır. Teknik ayrıntılar iç
 
 Program güncellemelerinde veritabanı değişmeden önce **otomatik yedek** alınır; yedek alınamazsa güncelleme yapılmaz ve verileriniz olduğu gibi kalır.
 
+### Menü (sol taraf)
+
+| Kategori | Öğeler |
+|---|---|
+| (üst) | Ana Sayfa · Satış Yap (POS, **F1**) · Raporlar |
+| **Satış** | Satış Geçmişi · Toptan Siparişler · Aracılı Satış · İadeler |
+| **Ürün ve Stok** | Ürünler · Barkod ve Etiket · Stok · Satın Alma (+ ayardan açılırsa Üretim ve Reçeteler, Hammadde ve Ambalaj) |
+| **Cari ve Finans** | Müşteriler · Tedarikçiler · Cari Hesaplar · Kasa, Tahsilat, Ödeme |
+| **Yönetim** | Kullanıcılar ve Yetkiler · Ayarlar (Şirket ve Sistem, Fiyat Listeleri, Yedekleme, Denetim Kaydı) |
+
+- Bir öğenin birden çok ekranı varsa (ör. **Stok**: Stok Durumu, Hareketler, Kritik Stok, Lot / SKT, Sayım / Fire / Numune) bu ekranlar
+  sayfanın üstünde **sekme** olarak görünür.
+- Kategori başlığına tıklayınca kategori kapanır / açılır (açık sayfanın kategorisi hep açıktır). Program bunu hatırlar.
+- Üst çubuktaki **menü simgesi** (aramanın solunda) menüyü yalnız simgelere daraltır; simgenin üzerine gelince adı ve alt ekranları görünür.
+  1024 piksel genişliğindeki ekranlarda menü varsayılan olarak daraltılmış açılır.
+- Yetkiniz olmayan ekranlar menüde görünmez. Bir ekranı yıldızla **Favoriler**e ekleyebilirsiniz.
+- Tek merkez depo kullanılır: hiçbir ekranda depo seçilmez, depolar arası transfer yoktur. 2.0 öncesi eski transfer kayıtları
+  **Stok › Hareketler** ve **Sayım / Fire / Numune** listesinde "(arşiv)" etiketiyle salt okunur görünür.
+
 ## 2. Hızlı satış (POS)
 
 - **F1** her ekrandan POS'u açar.
@@ -34,7 +53,7 @@ Program güncellemelerinde veritabanı değişmeden önce **otomatik yedek** al�
 2. Slip "onaylandı" çıktıktan sonra programda **"Kart çekimi banka POS cihazında onaylandı"** kutusunu işaretleyin.
 3. İsterseniz slip / provizyon numarasını yazın.
 
-Kutu işaretlenmeden kartlı satış **tamamlanmaz.** Kayıtlar **Kasa ve Finans › Kart İşlemleri** ekranında listelenir; gün sonunda banka POS raporuyla karşılaştırın.
+Kutu işaretlenmeden kartlı satış **tamamlanmaz.** Kayıtlar **Kasa, Tahsilat, Ödeme › Kart İşlemleri** ekranında listelenir; gün sonunda banka POS raporuyla karşılaştırın.
 
 ### Satış iptali ve iade
 
@@ -45,7 +64,7 @@ Kutu işaretlenmeden kartlı satış **tamamlanmaz.** Kayıtlar **Kasa ve Finans
 
 ## 3. Barkod işlemleri
 
-### Eski barkodları içe aktarma (Barkod İşlemleri › Barkod İçe Aktar)
+### Eski barkodları içe aktarma (Barkod ve Etiket › Barkod İçe Aktarma)
 
 1. Excel (.xlsx) ya da CSV dosyasını seçin. Türkçe karakterler ve baştaki sıfırlar korunur.
 2. Sütunları eşleştirin: Barkod, Stok kodu (SKU) ve/veya Ürün adı.
@@ -55,7 +74,7 @@ Kutu işaretlenmeden kartlı satış **tamamlanmaz.** Kayıtlar **Kasa ve Finans
 
 Excel'de barkod sütunu "Sayı" biçimindeyse `8,69E+12` gibi görünebilir; bu satırlar reddedilir. Sütunu **Metin** biçimine çevirip yeniden kaydedin.
 
-### Etiket yazdırma (Barkod İşlemleri › Etiket Yazdır)
+### Etiket yazdırma (Barkod ve Etiket › Etiket Yazdırma)
 
 - Şablonlar: 40×30, 50×30, 58×40 mm (ölçü ve kaydırma ayarlanabilir).
 - **Sürücü ile yazdırma** (önerilen): Windows yazıcı sürücüsü kullanılır; her etiket ayrı sayfa olarak gönderilir.
@@ -66,7 +85,7 @@ Excel'de barkod sütunu "Sayı" biçimindeyse `8,69E+12` gibi görünebilir; bu 
 
 Ayrıntılı, ekran görüntülü anlatım: **`docs/ARACILI_SATIS_KILAVUZU.md`**. Özet:
 
-- Menü: **Satışlar › Aracılı Satış.** Aracı ekleyin, isterseniz telefondan giriş hesabı açın (ilk girişte şifre değişikliği zorunlu).
+- Menü: **Satış › Aracılı Satış.** Aracı ekleyin, isterseniz telefondan giriş hesabı açın (ilk girişte şifre değişikliği zorunlu).
 - **1. adım – Aracıya Satış Yap:** aracı, ürün, adet ve **elle yazılan fiyat** (KDV dahil/hariç seçilir). Merkezi stok **bir kez**
   düşer, ürün aracının eline geçer, tutar ana işletme cirosuna ve aracının carisine borç olarak yazılır.
 - **2. adım – aracının kendi müşterisine satışı** (aracı portalı): yalnız aracının elindeki ürünler satılır; fiyatı aracı yazar.
@@ -85,7 +104,7 @@ Ayrıntılı, ekran görüntülü anlatım: **`docs/ARACILI_SATIS_KILAVUZU.md`**
 - **Entegratör yapılandırılmadığı için "Gönder" kapalıdır.** Resmî fatura kesilmez, GİB'e hiçbir şey gönderilmez.
   Entegratör seçildiğinde adaptör eklenip aynı ekrandan gönderilecektir.
 - Eski sürümün ürettiği `DMO…` numaraları resmî fatura değildir; ekranda üstü çizili gösterilir (veri değiştirilmez).
-- Tüm belgeler: **Satışlar › e-Fatura / e-Arşiv.**
+- Tüm belgeler: **Satış Geçmişi › e-Fatura / e-Arşiv.**
 
 ## 6. Stok, satın alma, cari ve kasa
 
@@ -108,11 +127,11 @@ Maliyet ve kâr sütunları yalnız **maliyet görme** yetkisi olan kullanıcıl
 
 ## 9. Kullanıcılar ve yetkiler
 
-Hazır roller: Yönetici, Kasiyer, Depo, Üretim, Muhasebe, Aracı Satıcı. Roller **Kullanıcılar › Roller** ekranından düzenlenebilir.
+Hazır roller: Yönetici, Kasiyer, Depo, Üretim, Muhasebe, Aracı Satıcı. Roller **Kullanıcılar ve Yetkiler › Roller ve Yetkiler** ekranından düzenlenebilir.
 Kasiyer maliyet ve kâr göremez; satış iptali ve kart iadesi işaretleme yetkisi Yönetici ve Muhasebe'dedir.
 
 > **1.x'ten yükseltenler:** Mevcut rollerinize program kendiliğinden yetki eklemez; yeni yetkiler yalnız **Yönetici** rolüne eklenir.
-> İsterseniz **Kullanıcılar › Roller** ekranından verin: Kasiyer'e "Satışta fiyatı elle değiştirme"; Muhasebe'ye "Satış iptali",
+> İsterseniz **Kullanıcılar ve Yetkiler › Roller ve Yetkiler** ekranından verin: Kasiyer'e "Satışta fiyatı elle değiştirme"; Muhasebe'ye "Satış iptali",
 > "e-Fatura / e-Arşiv hazırlama" ve "Aracı satıcıları yönetme".
 
 ## 10. Sorun giderme

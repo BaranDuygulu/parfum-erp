@@ -185,7 +185,18 @@ public static class ErpHost
         if (serveSpa)
         {
             app.UseDefaultFiles();
-            app.UseStaticFiles();
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                // /assets altındaki dosya adları içerik özetini taşır (Vite): kalıcı önbelleğe alınır, her açılışta yeniden indirilmez ve
+                // tarayıcının derlenmiş kod önbelleği kullanılabilir. index.html her seferinde doğrulanır (yeni sürüm hemen gelir).
+                OnPrepareResponse = ctx =>
+                {
+                    var path = ctx.Context.Request.Path;
+                    ctx.Context.Response.Headers.CacheControl = path.StartsWithSegments("/assets")
+                        ? "public, max-age=31536000, immutable"
+                        : "no-cache";
+                },
+            });
         }
 
         app.UseCors();
@@ -205,7 +216,10 @@ public static class ErpHost
             // Bilinmeyen API adresi ön yüz sayfası değil 404 döndürsün.
             app.Map("/api/{**rest}", () => Results.Problem("İstenen adres bulunamadı.", statusCode: StatusCodes.Status404NotFound))
                 .AllowAnonymous();
-            app.MapFallbackToFile("index.html").AllowAnonymous();
+            app.MapFallbackToFile("index.html", new StaticFileOptions
+            {
+                OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache",
+            }).AllowAnonymous();
         }
 
         return app;

@@ -19,7 +19,7 @@ Tarih: 01.12.2026 · Dal: `revizyon/asama-2a-yedekleme` · Temel: v1.0.4 (`1db8f
 
 ## 1a. Ek teslim (02.12.2026): tek depo + aracılı satış modülü
 
-**Menü yeri: Satışlar › Aracılı Satış** (tek yer; eski ayrı "Aracı Satıcılar" menüsü kaldırıldı, eski adres buraya yönlenir).
+**Menü yeri: Satış › Aracılı Satış** (02.12.2026 menü yenilemesiyle kategori adı "Satış" oldu; tek yer; eski ayrı "Aracı Satıcılar" menüsü kaldırıldı, eski adres buraya yönlenir).
 Adım adım ekran görüntülü anlatım: [`ARACILI_SATIS_KILAVUZU.md`](ARACILI_SATIS_KILAVUZU.md).
 
 | Konu | Durum |

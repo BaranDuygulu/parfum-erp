@@ -1,14 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  Bell, BookOpen, ChevronDown, ChevronsLeft, ChevronsRight, KeyRound, LogOut, Menu, Monitor, Moon, Plus, Search, Sun, LayoutGrid, Star,
+  Bell, BookOpen, ChevronDown, KeyRound, LogOut, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sun, LayoutGrid, Star,
 } from 'lucide-react'
 import { useTheme, type Theme } from '@/lib/theme'
-import { Suspense, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { PageSkeleton } from '@/components/data/states'
-import { CommandPalette, type PaletteScope } from '@/components/layout/CommandPalette'
-import { allNavItems, visibleSections, type NavItem } from '@/components/layout/nav'
-import { PageGuideDialog } from '@/components/layout/PageGuideDialog'
+import type { PaletteScope } from '@/components/layout/CommandPalette'
+import { allNavItems, isItemActive, isPageActive, visibleSections, type NavEntry, type NavItem } from '@/components/layout/nav'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -27,6 +26,10 @@ import { cn } from '@/lib/utils'
 import { dashboardApi, keys, settingsApi } from '@/services'
 import type { AlertSeverity } from '@/types'
 
+// Arama ve sayfa rehberi ilk açılışta yüklenmez; ilk kullanıldıklarında indirilir (açılış paketini küçültür).
+const CommandPalette = lazy(() => import('@/components/layout/CommandPalette').then((m) => ({ default: m.CommandPalette })))
+const PageGuideDialog = lazy(() => import('@/components/layout/PageGuideDialog').then((m) => ({ default: m.PageGuideDialog })))
+
 /** Altaylı Parfüme amblemi + yazı. Program işletmenin kendi programıdır; marka sabittir (fiş/rapor başlığı Ayarlar'daki firma adını kullanır). */
 export function BrandMark({ collapsed }: { collapsed?: boolean }) {
   return (
@@ -42,115 +45,169 @@ export function BrandMark({ collapsed }: { collapsed?: boolean }) {
   )
 }
 
-function isItemActive(item: NavItem, pathname: string) {
-  return item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(item.to + '/')
+/** Kullanıcının kapattığı menü kategorileri (bilgisayar başına hatırlanır). */
+function useCollapsedSections() {
+  return useLocalStorage<string[]>('perp.navClosedSections.v2', [])
 }
+
+function useVisibleSections() {
+  const { can } = useAuth()
+  const { data: settings } = useQuery({ queryKey: [keys.publicSettings], queryFn: settingsApi.public, staleTime: 5 * 60_000 })
+  return visibleSections(can, settings?.showAdvancedModules ?? false)
+}
+
+/** Menü satırı yüksekliği: alçak ekranlarda (≤ 800 px) otomatik sıkışık. */
+const rowHeight = 'h-9 [@media(max-height:820px)]:h-[30px]'
 
 function SidebarNav({ collapsed, onNavigate, favorites, onToggleFavorite }: { collapsed?: boolean; onNavigate?: () => void; favorites: string[]; onToggleFavorite: (to: string) => void }) {
   const { can } = useAuth()
   const { pathname } = useLocation()
-  const { data: settings } = useQuery({ queryKey: [keys.publicSettings], queryFn: settingsApi.public, staleTime: 5 * 60_000 })
-  const sections = visibleSections(can, settings?.showAdvancedModules ?? false)
-  const [toggled, setToggled] = useState<Record<string, boolean>>({})
-  const favoriteItems = favorites.map((to) => allNavItems.find((item) => item.to === to)).filter((item): item is NavItem => !!item && (!item.permissions || can(...item.permissions)))
+  const sections = useVisibleSections()
+  const [closed, setClosed] = useCollapsedSections()
+  const favoriteItems = favorites
+    .map((to) => allNavItems.find((item) => item.to === to))
+    .filter((item): item is NavEntry => !!item && (!item.permissions || can(...item.permissions)))
   return (
-    <nav className="space-y-4 px-3 py-4" aria-label="Ana menü">
-      {favoriteItems.length > 0 && <div>
-        {!collapsed && <div className="mb-1.5 flex items-center gap-1 px-2.5 text-[10.5px] font-semibold tracking-[0.14em] text-sidebar-muted uppercase"><Star className="size-3 fill-current text-gold" /> Favoriler</div>}
-        {collapsed && <div className="mx-auto mb-2 h-px w-6 bg-sidebar-border" />}
-        <ul className="space-y-0.5">{favoriteItems.map((item) => <li key={item.to}><SidebarLink item={item} collapsed={collapsed} onNavigate={onNavigate} favorite onToggleFavorite={onToggleFavorite} /></li>)}</ul>
-      </div>}
-      <ul className="space-y-0.5">
-        {sections.map((section, index) => {
-          // Tek öğeli grup (ya da yetki nedeniyle tek öğe kalan grup) doğrudan bağlantıdır.
-          if (!section.title || section.items.length === 1) {
-            const item = section.items.length === 1 && section.title ? { ...section.items[0], label: section.title, icon: section.icon ?? section.items[0].icon } : section.items[0]
-            return (
-              <li key={section.title ?? item.to} className={cn(section.advanced && 'mt-3 border-t border-sidebar-border pt-3')}>
-                <SidebarLink item={item} collapsed={collapsed} onNavigate={onNavigate} favorite={favorites.includes(item.to)} onToggleFavorite={onToggleFavorite} />
+    <nav className="space-y-3 px-2.5 py-3 [@media(max-height:820px)]:space-y-1.5 [@media(max-height:820px)]:py-1.5" aria-label="Ana menü">
+      {favoriteItems.length > 0 && (
+        <div>
+          {collapsed ? <div className="mx-auto mb-1.5 h-px w-6 bg-sidebar-border" /> : (
+            <div className="mb-1 flex items-center gap-1 px-2.5 text-[10.5px] font-semibold tracking-[0.14em] text-sidebar-muted uppercase">
+              <Star className="size-3 fill-current text-gold" /> Favoriler
+            </div>
+          )}
+          <ul className="space-y-0.5 [@media(max-height:820px)]:space-y-0">
+            {favoriteItems.map((entry) => (
+              <li key={entry.to}>
+                <SidebarLink to={entry.to} label={entry.fullLabel} icon={entry.icon} active={pathname === entry.to} collapsed={collapsed} onNavigate={onNavigate}
+                  favorite onToggleFavorite={() => onToggleFavorite(entry.to)} />
               </li>
-            )
-          }
-
-          const Icon = section.icon ?? section.items[0].icon
-          const active = section.items.some((item) => isItemActive(item, pathname))
-          const open = toggled[section.title] ?? active
-          if (collapsed) {
-            return (
-              <li key={section.title ?? index}>
-                <SidebarLink item={{ ...section.items[0], label: section.title, icon: Icon, end: false }} collapsed onNavigate={onNavigate} favorite={false} onToggleFavorite={onToggleFavorite} groupActive={active} />
-              </li>
-            )
-          }
-
-          return (
-            <li key={section.title} className={cn(section.advanced && 'mt-3 border-t border-sidebar-border pt-3')}>
+            ))}
+          </ul>
+        </div>
+      )}
+      {sections.map((section, index) => {
+        const sectionActive = section.items.some((item) => isItemActive(item, pathname))
+        const open = !section.title || sectionActive || !closed.includes(section.title)
+        return (
+          <div key={section.title ?? index}>
+            {section.title && (collapsed ? <div className="mx-auto mb-1.5 h-px w-6 bg-sidebar-border" /> : (
               <button
                 type="button"
                 aria-expanded={open}
-                onClick={() => setToggled((all) => ({ ...all, [section.title!]: !open }))}
+                disabled={sectionActive}
+                title={sectionActive ? 'Açık sayfa bu kategoride' : open ? 'Kategoriyi kapat' : 'Kategoriyi aç'}
+                onClick={() => setClosed((all) => (all.includes(section.title!) ? all.filter((t) => t !== section.title) : [...all, section.title!]))}
+                className="group mb-0.5 flex h-6 w-full items-center gap-1 [@media(max-height:820px)]:h-5 rounded px-2.5 text-[10.5px] font-semibold tracking-[0.14em] text-sidebar-muted uppercase hover:text-sidebar-foreground disabled:cursor-default disabled:hover:text-sidebar-muted"
+              >
+                <span className={cn('truncate', sectionActive && 'text-sidebar-primary/90')}>{section.title}</span>
+                {!sectionActive && <ChevronDown className={cn('ml-auto size-3.5 opacity-60 group-hover:opacity-100', !open && '-rotate-90')} />}
+              </button>
+            ))}
+            {(open || collapsed) && (
+              <ul className="space-y-0.5 [@media(max-height:820px)]:space-y-0">
+                {section.items.map((item) => {
+                  const first = item.pages[0]
+                  return (
+                    <li key={item.label}>
+                      <SidebarLink to={first.to} label={item.label} icon={item.icon} shortcut={item.shortcut} active={isItemActive(item, pathname)}
+                        hint={item.pages.length > 1 ? item.pages.map((p) => p.label).join(' · ') : undefined}
+                        collapsed={collapsed} onNavigate={onNavigate} favorite={favorites.includes(first.to)} onToggleFavorite={() => onToggleFavorite(first.to)} />
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        )
+      })}
+    </nav>
+  )
+}
+
+function SidebarLink({ to, label, icon: Icon, shortcut, hint, active, collapsed, onNavigate, favorite, onToggleFavorite }: {
+  to: string; label: string; icon: NavItem['icon']; shortcut?: string; hint?: string; active: boolean; collapsed?: boolean; onNavigate?: () => void
+  favorite: boolean; onToggleFavorite: () => void
+}) {
+  const link = (
+    <Link
+      to={to}
+      onClick={onNavigate}
+      aria-current={active ? 'page' : undefined}
+      aria-label={collapsed ? label : undefined}
+      className={cn(
+        'group relative flex items-center gap-3 rounded-lg px-2.5 text-[0.88rem] text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+        rowHeight,
+        collapsed ? 'justify-center px-0' : 'pr-7',
+        active && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
+      )}
+    >
+      {active && <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-full bg-sidebar-primary" />}
+      <Icon className={cn('size-[1.1rem] shrink-0', active ? 'text-sidebar-primary' : 'text-sidebar-muted group-hover:text-sidebar-foreground')} />
+      {!collapsed && <span className="truncate">{label}</span>}
+      {!collapsed && shortcut && <kbd className="ml-auto rounded border border-sidebar-border px-1 text-[10px] text-sidebar-muted">{shortcut}</kbd>}
+    </Link>
+  )
+  if (collapsed) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        <TooltipContent side="right" className="max-w-64 flex-col items-start gap-0.5">
+          <div className="font-medium">{label}{shortcut ? ` (${shortcut})` : ''}</div>
+          {hint && <div className="mt-0.5 text-xs opacity-80">{hint}</div>}
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
+  return (
+    <div className="group relative" title={hint}>
+      {link}
+      <button
+        type="button"
+        aria-label={favorite ? `${label} favorilerden çıkar` : `${label} favorilere ekle`}
+        title={favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+        onClick={(event) => { event.preventDefault(); event.stopPropagation(); onToggleFavorite() }}
+        className={cn('absolute top-1/2 right-1 z-10 -translate-y-1/2 rounded p-1 text-sidebar-muted hover:bg-sidebar-accent hover:text-gold focus-visible:opacity-100',
+          onNavigate || favorite ? 'opacity-100' : 'opacity-0 group-hover:opacity-100')}
+      >
+        <Star className={cn('size-3.5', favorite && 'fill-current text-gold')} />
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Etkin menü öğesinin ekranları (ör. Stok → Durum, Hareketler, Kritik, Lot, Sayım). Yalnız liste ekranlarında, en az iki ekran varsa görünür.
+ * Böylece menü kısa kalır ve ilgili ekranlar arasında tek tıkla geçilir.
+ */
+function SectionTabs() {
+  const { pathname } = useLocation()
+  const sections = useVisibleSections()
+  const item = sections.flatMap((s) => s.items).find((i) => i.pages.length > 1 && i.pages.some((p) => p.to === pathname))
+  if (!item) return null
+  return (
+    <nav aria-label={`${item.label} ekranları`} className="-mt-2 mb-5 overflow-x-auto overflow-y-hidden border-b no-print [@media(max-height:820px)]:mb-4">
+      <ul className="flex min-w-max gap-1">
+        {item.pages.map((p) => {
+          const active = isPageActive(p, pathname)
+          return (
+            <li key={p.to}>
+              <Link
+                to={p.to}
+                aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'group flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-[0.9rem] text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                  active && 'text-sidebar-accent-foreground',
+                  'relative flex h-10 items-center px-3 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground',
+                  active && 'font-medium text-foreground after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-gold',
                 )}
               >
-                <Icon className={cn('size-[1.1rem] shrink-0', active ? 'text-sidebar-primary' : 'text-sidebar-muted group-hover:text-sidebar-foreground')} />
-                <span className="truncate">{section.title}</span>
-                <ChevronDown className={cn('ml-auto size-4 text-sidebar-muted transition-transform', open && 'rotate-180')} />
-              </button>
-              {open && (
-                <ul className="mt-0.5 ml-[1.15rem] space-y-0.5 border-l border-sidebar-border pl-2">
-                  {section.items.map((item) => (
-                    <li key={item.to}>
-                      <SidebarLink item={item} nested onNavigate={onNavigate} favorite={favorites.includes(item.to)} onToggleFavorite={onToggleFavorite} />
-                    </li>
-                  ))}
-                </ul>
-              )}
+                {p.label}
+              </Link>
             </li>
           )
         })}
       </ul>
     </nav>
   )
-}
-
-function SidebarLink({ item, collapsed, nested, groupActive, onNavigate, favorite, onToggleFavorite }: {
-  item: NavItem; collapsed?: boolean; nested?: boolean; groupActive?: boolean; onNavigate?: () => void; favorite: boolean; onToggleFavorite: (to: string) => void
-}) {
-  const link = (
-    <NavLink
-      to={item.to}
-      end={item.end}
-      onClick={onNavigate}
-      className={({ isActive }) =>
-        cn(
-          'group relative flex items-center gap-3 rounded-lg px-2.5 pr-7 text-sidebar-foreground/80 transition-colors',
-          nested ? 'h-9 text-[0.85rem]' : 'h-10 text-[0.9rem]',
-          'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-          collapsed && 'justify-center px-0',
-          (isActive || groupActive) && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
-        )
-      }
-    >
-      {({ isActive }) => (
-        <>
-          {(isActive || groupActive) && <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-full bg-sidebar-primary" />}
-          {!nested && <item.icon className={cn('size-[1.1rem] shrink-0', isActive || groupActive ? 'text-sidebar-primary' : 'text-sidebar-muted group-hover:text-sidebar-foreground')} />}
-          {!collapsed && <span className="truncate">{item.label}</span>}
-          {!collapsed && item.shortcut && (
-            <kbd className="ml-auto rounded border border-sidebar-border px-1 text-[10px] text-sidebar-muted">{item.shortcut}</kbd>
-          )}
-        </>
-      )}
-    </NavLink>
-  )
-  const star = <button type="button" aria-label={favorite ? `${item.label} favorilerden çıkar` : `${item.label} favorilere ekle`} title={favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onToggleFavorite(item.to) }} className={cn('absolute right-1 top-1/2 z-10 -translate-y-1/2 rounded p-1 text-sidebar-muted hover:bg-sidebar-accent hover:text-gold focus-visible:opacity-100', onNavigate ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}>
-    <Star className={cn('size-3.5', favorite && 'fill-current text-gold')} />
-  </button>
-  const row = <div className="group relative">{link}{star}</div>
-  if (!collapsed) return row
-  return <Tooltip><TooltipTrigger asChild>{row}</TooltipTrigger><TooltipContent side="right">{item.label}</TooltipContent></Tooltip>
 }
 
 const severityDot: Record<AlertSeverity, string> = {
@@ -241,7 +298,7 @@ function QuickCreate() {
     { label: 'Üretim emri', to: '/production/orders?new=1', perm: [P.ProductionManage] },
     { label: 'Tahsilat', to: '/finance/collections?new=1', perm: [P.PaymentsManage] },
     { label: 'Satın alma / mal kabul', to: '/purchasing?new=1', perm: [P.PurchasingManage] },
-    { label: 'Fire / transfer kaydı', to: '/stock/documents?new=1', perm: [P.StockManage] },
+    { label: 'Sayım / fire kaydı', to: '/stock/documents?new=1', perm: [P.StockManage] },
     { label: 'Yeni parfüm', to: '/products/new', perm: [P.ProductsManage] },
   ].filter((a) => can(...a.perm))
   if (actions.length === 0) return null
@@ -301,6 +358,7 @@ function UserMenu() {
 }
 
 const mobilePreferred = ['/dashboard', '/pos', '/orders', '/stock', '/sales/retail', '/production/orders', '/customers/wholesale']
+const mobileLabels: Record<string, string> = { '/pos': 'Satış Yap', '/sales/retail': 'Satışlar', '/customers/wholesale': 'Bayiler' }
 
 function MobileBottomNav({ onMenu }: { onMenu: () => void }) {
   const { can } = useAuth()
@@ -309,7 +367,7 @@ function MobileBottomNav({ onMenu }: { onMenu: () => void }) {
     .filter((i) => !i.permissions || can(...i.permissions))
     .slice(0, 4)
   return (
-    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur md:hidden no-print" aria-label="Alt menü">
+    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-card md:hidden no-print" aria-label="Alt menü">
       <ul className="grid grid-cols-5">
         {items.map((item) => (
           <li key={item.to}>
@@ -321,7 +379,7 @@ function MobileBottomNav({ onMenu }: { onMenu: () => void }) {
               {({ isActive }) => (
                 <>
                   <item.icon className={cn('size-5', isActive && 'text-gold')} />
-                  <span className="max-w-full truncate px-1">{item.label === 'Perakende Satışlar' ? 'Satışlar' : item.label}</span>
+                  <span className="max-w-full truncate px-1">{mobileLabels[item.to] ?? item.label}</span>
                 </>
               )}
             </NavLink>
@@ -343,18 +401,29 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
   const { can, user } = useAuth()
-  const isDesktop = useMediaQuery('(min-width: 1280px)')
+  const isWide = useMediaQuery('(min-width: 1280px)')
+  const isLaptop = useMediaQuery('(min-width: 1024px)')
   const isTablet = useMediaQuery('(min-width: 768px)')
-  const [collapsedPref, setCollapsedPref] = useLocalStorage('perp.sidebarCollapsed', false)
+  // Geniş ekranda varsayılan açık, 1024–1279 px (eski dizüstü / 1024×768) ekranda varsayılan daraltılmış; ikisi ayrı hatırlanır.
+  const [collapsedWide, setCollapsedWide] = useLocalStorage('perp.sidebarCollapsed', false)
+  const [collapsedLaptop, setCollapsedLaptop] = useLocalStorage('perp.sidebarCollapsed.laptop', true)
   const isPos = location.pathname.startsWith('/pos')
-  // POS ekranında ürün ızgarası ve sepet için yer açmak adına menü daraltılır.
-  const collapsed = isTablet && (!isDesktop || collapsedPref || isPos)
+  const canToggle = isLaptop && !isPos
+  const collapsedPref = isWide ? collapsedWide : collapsedLaptop
+  const setCollapsedPref = isWide ? setCollapsedWide : setCollapsedLaptop
+  // POS ekranında ürün ızgarası ve sepet için yer açmak adına menü daraltılır; tablette hep daraltılmıştır.
+  const collapsed = isTablet && (!isLaptop || collapsedPref || isPos)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [favoritesByUser, setFavoritesByUser] = useLocalStorage<Record<string, string[]>>('perp.favoriteNavItems.v1', {})
   const favoriteKey = user ? String(user.id) : 'guest'
   const favorites = favoritesByUser[favoriteKey] ?? []
   const [guideOpen, setGuideOpen] = useState(false)
   const [palette, setPalette] = useState<{ open: boolean; scope: PaletteScope }>({ open: false, scope: 'all' })
+  // Bir kez açıldıktan sonra bileşen yerinde kalır (kapanış animasyonu ve arama önbelleği korunur).
+  const [paletteUsed, setPaletteUsed] = useState(false)
+  const [guideUsed, setGuideUsed] = useState(false)
+  if (palette.open && !paletteUsed) setPaletteUsed(true)
+  if (guideOpen && !guideUsed) setGuideUsed(true)
   // Yeni kurulumda yönetici önce ilk kurulum sihirbazına yönlendirilir (diğer kullanıcılar etkilenmez).
   const { data: publicSettings } = useQuery({ queryKey: [keys.publicSettings], queryFn: settingsApi.public, staleTime: 5 * 60_000 })
   const needsSetup = publicSettings?.setupCompleted === false && can(P.SettingsManage)
@@ -377,26 +446,17 @@ export function AppShell({ children }: { children?: ReactNode }) {
       {/* Masaüstü / tablet kenar çubuğu */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-30 hidden flex-col bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex no-print',
-          collapsed ? 'w-[68px]' : 'w-64',
+          'fixed inset-y-0 left-0 z-30 hidden flex-col bg-sidebar text-sidebar-foreground md:flex no-print',
+          collapsed ? 'w-[64px]' : 'w-60',
         )}
       >
-        <div className={cn('flex h-16 items-center border-b border-sidebar-border', collapsed ? 'justify-center' : 'px-4')}>
+        <div className={cn('flex h-16 shrink-0 items-center border-b border-sidebar-border [@media(max-height:820px)]:h-12', collapsed ? 'justify-center' : 'px-4')}>
           <Link to="/" aria-label="Ana sayfa"><BrandMark collapsed={collapsed} /></Link>
         </div>
         {/* min-h-0: esnek sütunda kaydırma alanı içerik boyuna uzamasın, taşan menü kaydırılabilsin */}
         <ScrollArea className="min-h-0 flex-1">
           <SidebarNav collapsed={collapsed} favorites={favorites} onToggleFavorite={toggleFavorite} />
         </ScrollArea>
-        {isDesktop && !isPos && (
-          <button
-            type="button"
-            onClick={() => setCollapsedPref(!collapsedPref)}
-            className="flex h-11 items-center justify-center gap-2 border-t border-sidebar-border text-xs text-sidebar-muted hover:text-sidebar-foreground"
-          >
-            {collapsed ? <ChevronsRight className="size-4" /> : <><ChevronsLeft className="size-4" /> Menüyü daralt</>}
-          </button>
-        )}
       </aside>
 
       {/* Mobil çekmece menü */}
@@ -412,11 +472,25 @@ export function AppShell({ children }: { children?: ReactNode }) {
         </SheetContent>
       </Sheet>
 
-      <div className={cn('flex min-h-svh flex-col transition-[padding] duration-200', collapsed ? 'md:pl-[68px]' : 'md:pl-64')}>
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur sm:px-6 no-print">
+      <div className={cn('flex min-h-svh flex-col', collapsed ? 'md:pl-[64px]' : 'md:pl-60')}>
+        {/* Düz zemin: yarı saydam + bulanıklık efekti eski ekran kartlarında her kaydırmada yeniden çizim maliyeti getiriyordu. */}
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-background px-4 sm:px-6 no-print [@media(max-height:820px)]:h-14">
           <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMobileOpen(true)} aria-label="Menüyü aç">
             <Menu />
           </Button>
+          {/* Menüyü daralt / genişlet: kenar çubuğunun altında değil burada (alçak ekranda menüye yer kalsın). */}
+          {canToggle && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="-ml-2 shrink-0"
+              onClick={() => setCollapsedPref(!collapsedPref)}
+              aria-label={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt'}
+              title={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt (yalnız simgeler)'}
+            >
+              {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+            </Button>
+          )}
           <button
             type="button"
             onClick={() => setPalette({ open: true, scope: 'all' })}
@@ -434,14 +508,19 @@ export function AppShell({ children }: { children?: ReactNode }) {
           </div>
         </header>
 
-        <main className={cn('flex-1 px-4 py-6 sm:px-6 lg:px-8', isPos ? 'pb-6' : 'pb-24 md:pb-8')}>
+        <main className={cn('min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 [@media(max-height:820px)]:py-4', isPos ? 'pb-6' : 'pb-24 md:pb-8')}>
+          <SectionTabs />
           <Suspense fallback={<PageSkeleton />}>{children ?? <Outlet />}</Suspense>
         </main>
       </div>
 
       {!isPos && <MobileBottomNav onMenu={() => setMobileOpen(true)} />}
-      <CommandPalette open={palette.open} scope={palette.scope} onOpenChange={(open) => setPalette((p) => ({ ...p, open }))} />
-      <PageGuideDialog open={guideOpen} onOpenChange={setGuideOpen} />
+      <Suspense fallback={null}>
+        {(palette.open || paletteUsed) && (
+          <CommandPalette open={palette.open} scope={palette.scope} onOpenChange={(open) => setPalette((p) => ({ ...p, open }))} />
+        )}
+        {(guideOpen || guideUsed) && <PageGuideDialog open={guideOpen} onOpenChange={setGuideOpen} />}
+      </Suspense>
     </div>
   )
 }

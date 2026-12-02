@@ -1,6 +1,6 @@
 # Aracılı Satış — Kullanım Kılavuzu
 
-**Menü yeri:** sol menü › **Satışlar › Aracılı Satış** (adres: `/sales/intermediary`). Başka menüde kopyası yoktur.
+**Menü yeri:** sol menü › **Satış › Aracılı Satış** (adres: `/sales/intermediary`). Başka menüde kopyası yoktur.
 
 ![Menü](ekran-goruntuleri/aracili-satis/01-menu-satislar-aracili-satis.jpg)
 
@@ -28,7 +28,7 @@ Aracının elindeki ürünler ayrı bir depo değildir; aracıya teslim edilen �
 
 ## 1. Aracıya satış yapmak (ana işletme)
 
-1. **Satışlar › Aracılı Satış** › sağ üstte **Aracıya Satış Yap** (ya da aracının sayfasındaki aynı düğme).
+1. **Satış › Aracılı Satış** › sağ üstte **Aracıya Satış Yap** (ya da aracının sayfasındaki aynı düğme).
 2. Aracıyı seçin, ürünü arayın (ad, kod ya da barkod). Her ürünün yanında **merkezi stok** görünür.
 3. Adet ve **birim fiyatı** yazın. Fiyat alanı **boş gelir**; maliyetten ya da listeden otomatik doldurulmaz.
 4. **KDV hariç / KDV dahil** seçin. Net tutar, KDV ve genel toplam anında hesaplanır.

@@ -26,12 +26,13 @@ export const documentTypeTones: Record<StockDocumentType, Tone> = {
   Opening: 'success', Transfer: 'info', Adjustment: 'warning', Waste: 'danger', Sample: 'muted', Gift: 'gold',
 }
 
-/** Belge türlerinin ekranda gösterilme sırası. */
-export const documentTypeOrder: StockDocumentType[] = ['Opening', 'Transfer', 'Adjustment', 'Waste', 'Sample', 'Gift']
-/** Yeni belge türleri. Tek depo: depolar arası transfer yok (eski transfer belgeleri yalnız listede/geçmişte görünür). */
-export const creatableDocumentTypes: StockDocumentType[] = ['Opening', 'Adjustment', 'Waste', 'Sample', 'Gift']
+/** Tek merkez depo: oluşturulabilen belge türleri (depolar arası transfer yok). */
+export type CreatableDocumentType = Exclude<StockDocumentType, 'Transfer'>
+/** Belge türlerinin ekranda (ve filtrede) gösterilme sırası. 2.0 öncesi eski transfer belgeleri listede salt okunur görünür, filtrede yer almaz. */
+export const documentTypeOrder: CreatableDocumentType[] = ['Opening', 'Adjustment', 'Waste', 'Sample', 'Gift']
+export const creatableDocumentTypes: CreatableDocumentType[] = documentTypeOrder
 
-export const isDocumentType = (value: string | undefined): value is StockDocumentType =>
+export const isDocumentType = (value: string | undefined): value is CreatableDocumentType =>
   !!value && (documentTypeOrder as string[]).includes(value)
 
 /** Hareketin kaynağı (backend SourceType değerleri: Sale, ProductionOrder, PurchaseReceipt, Return, StockDocument). */

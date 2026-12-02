@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { ArrowRight, ClipboardCheck, FileStack, Plus } from 'lucide-react'
+import { ClipboardCheck, FileStack, Plus } from 'lucide-react'
 import { StatusBadge } from '@/components/data/badges'
 import { DataTable, type DataColumn } from '@/components/data/DataTable'
 import { FilterBar, PageHeader, SearchInput } from '@/components/data/layout-blocks'
@@ -20,7 +20,7 @@ import { StockDocumentSheet } from './components/StockDocumentSheet'
 import { documentTypeOrder, documentTypeTones, isDocumentType, periodParams, readPeriod, resolvePeriod, useParamUpdater } from './stock-utils'
 
 /**
- * Stok belgeleri: açılış, transfer, sayım/düzeltme, fire, numune, hediye.
+ * Stok belgeleri (tek merkez depo): açılış, sayım/düzeltme, fire, numune, hediye. 2.0 öncesi eski transfer belgeleri salt okunur listelenir.
  * URL: ?doc=<id> detay panelini açar; ?new=1 | ?new=<Tür> | ?new=count yeni belge penceresini açar.
  */
 export default function StockDocumentsPage() {
@@ -51,20 +51,6 @@ export default function StockDocumentsPage() {
       cell: (d) => <StatusBadge tone={documentTypeTones[d.type]}>{stockDocumentTypeLabels[d.type]}</StatusBadge>,
     },
     { key: 'date', header: 'Tarih', hideBelow: 'md', cell: (d) => <span className="whitespace-nowrap tabular">{formatDateTime(d.documentDate)}</span> },
-    {
-      key: 'warehouse',
-      // Tek depo: yalnız 2.0 öncesi depolar arası transfer belgelerinde kaynak → hedef gösterilir (geçmiş kayıt).
-      header: 'Eski transfer',
-      hideBelow: 'lg',
-      cell: (d) =>
-        d.type === 'Transfer' ? (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            {d.warehouseName} <ArrowRight className="size-3 text-muted-foreground" /> {d.targetWarehouseName ?? '—'}
-          </span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
-    },
     { key: 'customer', header: 'Müşteri', hideBelow: 'xl', cell: (d) => d.customerName ?? <span className="text-muted-foreground">—</span> },
     {
       key: 'reason',
@@ -97,7 +83,7 @@ export default function StockDocumentsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Stok belgeleri"
-        description="Satış, üretim ve satın alma dışındaki tüm stok değişiklikleri: açılış stoğu, depolar arası transfer, sayım düzeltmesi, fire, numune ve hediye."
+        description="Satış, üretim ve satın alma dışındaki stok değişiklikleri (merkez depo): açılış stoğu, sayım düzeltmesi, fire, numune ve hediye."
         actions={
           canManage && (
             <>
@@ -146,7 +132,7 @@ export default function StockDocumentsPage() {
             title: filtered ? 'Filtreye uyan belge bulunamadı.' : 'Henüz stok belgesi yok.',
             description: filtered
               ? 'Arama, tür ya da tarih filtresini değiştirip tekrar deneyin.'
-              : 'Fire, numune, hediye, sayım düzeltmesi, transfer ve açılış stoğu buradan kaydedilir.',
+              : 'Fire, numune, hediye, sayım düzeltmesi ve açılış stoğu buradan kaydedilir.',
             action:
               canManage && !filtered ? (
                 <Button size="sm" onClick={() => setParams({ new: '1' }, { resetPage: false })}>
@@ -194,10 +180,6 @@ function DocumentMobileCard({ doc, showCost }: { doc: StockDocument; showCost: b
         <div className="min-w-0">
           <dt className="text-muted-foreground">Tarih</dt>
           <dd className="tabular">{formatDateTime(doc.documentDate)}</dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-muted-foreground">Depo</dt>
-          <dd className="truncate">{doc.type === 'Transfer' ? `${doc.warehouseName} → ${doc.targetWarehouseName ?? '—'}` : doc.warehouseName}</dd>
         </div>
         {doc.reason && (
           <div className="col-span-2 min-w-0">

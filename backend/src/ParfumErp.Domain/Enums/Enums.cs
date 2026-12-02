@@ -89,7 +89,7 @@ public enum StockDocumentType
     Sample,       // Numune
     Gift,         // Hediye / ücretsiz ürün
     Adjustment,   // Sayım / düzeltme (+/-)
-    Transfer,     // Depolar arası transfer
+    Transfer,     // Eski depolar arası transfer: yalnız 2.0 öncesi kayıtlar (salt okunur arşiv); yeni belge oluşturulamaz
     Opening,      // Açılış stoğu
 }
 

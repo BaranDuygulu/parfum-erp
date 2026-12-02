@@ -129,7 +129,7 @@ export default function LotsPage() {
         <Info className="text-info" />
         <AlertDescription className="text-foreground/80">
           Satış ve üretimde stok, SKT’si en yakın lottan başlanarak düşülür (FEFO). SKT’si geçmiş lotlar satışta, üretimde, numune ve hediye
-          çıkışında <span className="font-medium text-foreground">kullanılmaz</span>; yalnızca fire, sayım düzeltmesi ya da transferle hareket
+          çıkışında <span className="font-medium text-foreground">kullanılmaz</span>; yalnızca fire ya da sayım düzeltmesiyle hareket
           ettirilebilir.{canManage && ' Süresi dolan lotları satırdaki “Fire olarak düş” ile stoktan çıkarabilirsiniz.'}
         </AlertDescription>
       </Alert>

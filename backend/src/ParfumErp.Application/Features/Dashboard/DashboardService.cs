@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ParfumErp.Application.Abstractions;
 using ParfumErp.Application.Common;
+using ParfumErp.Application.Features.Inventory;
 using ParfumErp.Application.Features.Settings;
 using ParfumErp.Domain.Calculations;
 using ParfumErp.Domain.Enums;
@@ -177,14 +178,18 @@ public sealed class DashboardService(IAppDbContext db, ICurrentUser user, Busine
                 Grand = g.Sum(s => s.GrandTotal - s.ReturnedAmount),
                 Profit = g.Sum(s => s.GrossProfit - s.ReturnedNetAmount + s.ReturnedCost),
                 Count = g.Count(),
-                Units = g.Sum(s => s.Items.Sum(i => i.Quantity - i.ReturnedQuantity)),
             })
             .ToListAsync(ct);
+        // Adet: satış başına alt sorgu yerine tek birleştirmeli toplam.
+        var inRange = db.Sales.AsNoTracking().Where(InRange(range)).Select(s => s.Id);
+        var units = sales.Count == 0
+            ? 0
+            : await db.SaleItems.AsNoTracking().Where(i => inRange.Contains(i.SaleId)).SumAsync(i => (decimal?)(i.Quantity - i.ReturnedQuantity), ct) ?? 0;
 
         var retail = sales.FirstOrDefault(s => s.Channel == SaleChannel.Retail);
         var wholesale = sales.FirstOrDefault(s => s.Channel == SaleChannel.Wholesale);
         return new PeriodTotals((retail?.Grand ?? 0) + (wholesale?.Grand ?? 0), sales.Sum(s => s.Profit), sales.Sum(s => s.Count),
-            sales.Sum(s => s.Units), wholesale?.Grand ?? 0, retail?.Grand ?? 0, retail?.Count ?? 0);
+            units, wholesale?.Grand ?? 0, retail?.Grand ?? 0, retail?.Count ?? 0);
     }
 
     private async Task<IReadOnlyList<TrendPointDto>> TrendAsync(DateRange range, string granularity, bool showCost, CancellationToken ct)
@@ -285,32 +290,31 @@ public sealed class DashboardService(IAppDbContext db, ICurrentUser user, Busine
     {
         var window = await settings.GetIntAsync(SettingKeys.ForecastWindowDays, 30, ct);
         var since = clock.UtcNow.AddDays(-window);
-        var variants = await db.ProductVariants.AsNoTracking().Where(v => !v.IsDeleted && v.IsActive && v.MinStock > 0)
-            .Select(v => new
-            {
-                v.Id, v.ProductId, Name = v.Product.Name + " " + v.Name, v.MinStock,
-                Stock = db.StockBalances.Where(b => b.ProductVariantId == v.Id).Sum(b => (decimal?)b.Quantity) ?? 0,
-                Sold = -(db.StockMovements.Where(m => m.ProductVariantId == v.Id && m.CreatedAt >= since &&
-                                                      (m.Type == StockMovementType.RetailSale || m.Type == StockMovementType.WholesaleSale))
-                    .Sum(m => (decimal?)m.Quantity) ?? 0),
-            })
-            .ToListAsync(ct);
-        var materials = await db.Materials.AsNoTracking().Where(m => !m.IsDeleted && m.IsActive && m.MinStock > 0)
-            .Select(m => new
-            {
-                m.Id, m.Name, m.MinStock, m.Unit,
-                Stock = db.StockBalances.Where(b => b.MaterialId == m.Id).Sum(b => (decimal?)b.Quantity) ?? 0,
-                Used = -(db.StockMovements.Where(x => x.MaterialId == m.Id && x.CreatedAt >= since && x.Type == StockMovementType.ProductionConsumption)
-                    .Sum(x => (decimal?)x.Quantity) ?? 0),
-            })
-            .ToListAsync(ct);
+        // Önce minimumun altındakiler bulunur; satış/tüketim hızı yalnız onlar için hesaplanır (tek gruplanmış sorgu).
+        var variantStock = await StockAggregates.VariantStockAsync(db, ct);
+        var variants = (await db.ProductVariants.AsNoTracking().Where(v => !v.IsDeleted && v.IsActive && v.MinStock > 0)
+                .Select(v => new { v.Id, v.ProductId, Name = v.Product.Name + " " + v.Name, v.MinStock })
+                .ToListAsync(ct))
+            .Select(v => new { v.Id, v.ProductId, v.Name, v.MinStock, Stock = variantStock.GetValueOrDefault(v.Id) })
+            .Where(v => v.Stock < v.MinStock)
+            .ToList();
+        var sold = variants.Count == 0 ? new Dictionary<int, decimal>() : await StockAggregates.VariantSoldSinceAsync(db, since, ct);
 
-        return variants.Where(v => v.Stock < v.MinStock)
+        var materialStock = await StockAggregates.MaterialStockAsync(db, ct);
+        var materials = (await db.Materials.AsNoTracking().Where(m => !m.IsDeleted && m.IsActive && m.MinStock > 0)
+                .Select(m => new { m.Id, m.Name, m.MinStock, m.Unit })
+                .ToListAsync(ct))
+            .Select(m => new { m.Id, m.Name, m.MinStock, m.Unit, Stock = materialStock.GetValueOrDefault(m.Id) })
+            .Where(m => m.Stock < m.MinStock)
+            .ToList();
+        var used = materials.Count == 0 ? new Dictionary<int, decimal>() : await StockAggregates.MaterialUsedSinceAsync(db, since, ct);
+
+        return variants
             .Select(v => new CriticalStockRowDto("product", v.Id, v.ProductId, v.Name, v.Stock, v.MinStock, "adet",
-                StockForecast.DaysOfCover(v.Stock, StockForecast.AverageDaily(v.Sold, window))))
-            .Concat(materials.Where(m => m.Stock < m.MinStock)
+                StockForecast.DaysOfCover(v.Stock, StockForecast.AverageDaily(sold.GetValueOrDefault(v.Id), window))))
+            .Concat(materials
                 .Select(m => new CriticalStockRowDto("material", m.Id, null, m.Name, m.Stock, m.MinStock, Domain.Common.Labels.Unit(m.Unit),
-                    StockForecast.DaysOfCover(m.Stock, StockForecast.AverageDaily(m.Used, window)))))
+                    StockForecast.DaysOfCover(m.Stock, StockForecast.AverageDaily(used.GetValueOrDefault(m.Id), window)))))
             .OrderBy(r => r.MinStock == 0 ? 1 : r.Quantity / r.MinStock)
             .ToList();
     }

@@ -338,7 +338,7 @@ function SettingsForm({ initial }: { initial: SystemSettings }) {
 
       {isDirty && (
         <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.5rem)] z-20 mt-4 md:bottom-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-lift backdrop-blur">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-lift">
             <span className="text-sm font-medium">Kaydedilmemiş değişiklikler var.</span>
             <div className="flex gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => form.reset()} disabled={isSubmitting}>

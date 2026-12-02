@@ -217,7 +217,7 @@ function BatchView({ detail }: { detail: BatchDetail }) {
         <KpiCard
           label="Stokta kalan"
           value={`${formatNumber(b.remainingInStock)} adet`}
-          hint={detail.stockByWarehouse.length > 0 ? `${detail.stockByWarehouse.length} depoda` : 'tükendi'}
+          hint={remainingTotal > 0 ? 'merkez depoda' : 'tükendi'}
           icon={Warehouse}
         />
         <KpiCard

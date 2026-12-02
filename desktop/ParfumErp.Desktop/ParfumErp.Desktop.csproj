@@ -38,7 +38,18 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
     <SatelliteResourceLanguages>tr;en</SatelliteResourceLanguages>
+    <!-- Düşük donanım: uygulama kodu önceden derlenir (açılışta JIT süresi azalır; dosya biraz büyür). -->
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
+
+  <!-- Bellek: masaüstü süreci iş istasyonu GC'si kullanır; arka plan (eşzamanlı) GC iş parçacığı kapatılır, yığın daha sıkı tutulur. -->
+  <PropertyGroup>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

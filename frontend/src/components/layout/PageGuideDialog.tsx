@@ -23,22 +23,22 @@ export function PageGuideDialog({ open, onOpenChange }: { open: boolean; onOpenC
               <section key={section.title ?? i}>
                 <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{section.title ?? 'Genel'}</h3>
                 <div className="grid gap-1 sm:grid-cols-2">
-                  {section.items.map((item) => (
+                  {section.items.flatMap((item) => item.pages.map((page) => (
                     <Button
-                      key={item.to}
+                      key={page.to}
                       type="button"
                       variant="ghost"
                       className="h-auto min-h-16 justify-start gap-3 whitespace-normal px-3 py-2 text-left"
-                      onClick={() => { onOpenChange(false); navigate(item.to) }}
+                      onClick={() => { onOpenChange(false); navigate(page.to) }}
                     >
                       <item.icon className="size-4 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium">{item.label}</span>
-                        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{navDescriptions[item.to] ?? 'Bu bölümde ilgili kayıtları görüntüleyip yönetebilirsiniz.'}</span>
+                        <span className="block text-sm font-medium">{item.pages.length > 1 && page.label !== item.label ? `${item.label} › ${page.label}` : page.label}</span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{navDescriptions[page.to] ?? 'Bu bölümde ilgili kayıtları görüntüleyip yönetebilirsiniz.'}</span>
                       </span>
                       <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
                     </Button>
-                  ))}
+                  )))}
                 </div>
               </section>
             ))}

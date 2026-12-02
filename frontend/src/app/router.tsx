@@ -3,7 +3,8 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import { FullScreenLoader, HomeRedirect, RequireAuth, RequirePermission } from '@/app/guards'
 import { AppShell } from '@/components/layout/AppShell'
 import { P } from '@/lib/permissions'
-import LoginPage from '@/pages/auth/LoginPage'
+// Giriş ekranı da ayrı yüklenir: oturumu açık kullanıcının açılışında form ve doğrulama kütüphaneleri indirilmez.
+const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
 
 // Sayfalar ihtiyaç anında yüklenir (ilk açılış hızlı olsun).
 const DashboardPage = lazy(() => import('@/pages/dashboard/DashboardPage'))
@@ -74,7 +75,7 @@ const SetupWizardPage = lazy(() => import('@/pages/setup/SetupWizardPage'))
 const guard = (permissions: string[], element: ReactNode) => <RequirePermission permissions={permissions}>{element}</RequirePermission>
 
 export const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
+  { path: '/login', element: <Suspense fallback={<FullScreenLoader />}><LoginPage /></Suspense> },
   // İlk kurulum sihirbazı (yönetici): menüsüz tam ekran.
   {
     path: '/setup',

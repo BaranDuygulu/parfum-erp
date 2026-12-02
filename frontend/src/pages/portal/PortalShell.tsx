@@ -49,7 +49,7 @@ export default function PortalShell() {
         <Suspense fallback={<PageSkeleton />}><Outlet /></Suspense>
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur safe-bottom" aria-label="Aracı menüsü">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t bg-background safe-bottom" aria-label="Aracı menüsü">
         <ul className="mx-auto grid max-w-2xl grid-cols-6">
           {tabs.map((t) => (
             <li key={t.to}>

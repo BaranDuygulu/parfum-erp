@@ -59,11 +59,12 @@ export const purchaseStatusLabels: Record<PurchaseOrderStatus, [string, Tone]> =
 export const movementTypeLabels: Record<StockMovementType, string> = {
   Opening: 'Açılış', Purchase: 'Satın alma', ProductionOutput: 'Üretim girişi', ProductionConsumption: 'Üretim tüketimi',
   RetailSale: 'Perakende satış', WholesaleSale: 'Toptan satış', SaleReturn: 'Satış iadesi', Waste: 'Fire', Sample: 'Numune', Gift: 'Hediye',
-  AdjustmentIn: 'Sayım fazlası', AdjustmentOut: 'Sayım eksiği', TransferIn: 'Transfer girişi', TransferOut: 'Transfer çıkışı',
+  // TransferIn/Out: yalnız 2.0 öncesi geçmiş kayıtlar ve tek depoya geçişteki birleştirme hareketleri (yeni transfer yapılamaz).
+  AdjustmentIn: 'Sayım fazlası', AdjustmentOut: 'Sayım eksiği', TransferIn: 'Eski transfer girişi (arşiv)', TransferOut: 'Eski transfer çıkışı (arşiv)',
 }
 
 export const stockDocumentTypeLabels: Record<StockDocumentType, string> = {
-  Waste: 'Fire', Sample: 'Numune', Gift: 'Hediye / ücretsiz ürün', Adjustment: 'Sayım düzeltme', Transfer: 'Depolar arası transfer',
+  Waste: 'Fire', Sample: 'Numune', Gift: 'Hediye / ücretsiz ürün', Adjustment: 'Sayım düzeltme', Transfer: 'Eski depo transferi (arşiv)',
   Opening: 'Açılış stoğu',
 }
 

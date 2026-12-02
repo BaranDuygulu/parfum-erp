@@ -46,7 +46,7 @@ export function CommandPalette({ open, onOpenChange, scope }: { open: boolean; o
   const groups = (data ?? []).filter((g) => scope === 'all' || g.type === scope)
   const pages = scope === 'all'
     ? allNavItems.filter((i) => (!i.permissions || can(...i.permissions)) &&
-        (!debounced || `${i.label} ${i.keywords ?? ''}`.toLocaleLowerCase('tr-TR').includes(debounced.toLocaleLowerCase('tr-TR'))))
+        (!debounced || `${i.fullLabel} ${i.keywords ?? ''}`.toLocaleLowerCase('tr-TR').includes(debounced.toLocaleLowerCase('tr-TR'))))
     : []
 
   const go = (url: string) => {
@@ -94,7 +94,7 @@ export function CommandPalette({ open, onOpenChange, scope }: { open: boolean; o
               {pages.slice(0, debounced ? 8 : 12).map((item) => (
                 <CommandItem key={item.to} value={`page-${item.to}`} onSelect={() => go(item.to)}>
                   <item.icon className="text-muted-foreground" />
-                  {item.label}
+                  {item.fullLabel}
                   {item.shortcut && <CommandShortcut>{item.shortcut}</CommandShortcut>}
                 </CommandItem>
               ))}

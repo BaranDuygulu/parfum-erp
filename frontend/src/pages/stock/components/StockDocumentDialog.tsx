@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
-  AlertTriangle, ArrowLeftRight, ClipboardCheck, Flame, Gift, Info, ListPlus, Loader2, PackagePlus, Plus, RefreshCw, TestTube2, Trash2,
+  AlertTriangle, ClipboardCheck, Flame, Gift, Info, ListPlus, Loader2, PackagePlus, Plus, RefreshCw, TestTube2, Trash2,
 } from 'lucide-react'
 import { useMemo, useRef, useState, type ComponentType } from 'react'
 import { toast } from 'sonner'
@@ -23,7 +23,7 @@ import { invalidateBusinessData } from '@/lib/query'
 import { cn } from '@/lib/utils'
 import { keys, stockApi } from '@/services'
 import type { Lot, StockDocument, StockDocumentInput, StockDocumentLineInput, StockDocumentType, StockItem, StockKind, UnitOfMeasure } from '@/types'
-import { creatableDocumentTypes, qty, roundQty, stockItemKey, useStockMap } from '../stock-utils'
+import { creatableDocumentTypes, qty, roundQty, stockItemKey, useStockMap, type CreatableDocumentType } from '../stock-utils'
 import { KindTag } from './StockBits'
 
 // ---------------- Dış arayüz ----------------
@@ -39,7 +39,7 @@ export interface DraftLineInit {
 }
 
 export interface StockDocumentDraft {
-  type?: StockDocumentType
+  type?: CreatableDocumentType
   /** Sayım düzeltmesinde "sayılan miktarı gir" modu (varsayılan açık). */
   countMode?: boolean
   reason?: string
@@ -77,18 +77,17 @@ export function StockDocumentDialog({ open, onOpenChange, initial, onCreated }: 
 
 // ---------------- Tanımlar ----------------
 
-const typeMeta: Record<StockDocumentType, { description: string; icon: ComponentType<{ className?: string }> }> = {
+// Tek merkez depo: depolar arası transfer belgesi oluşturulamaz (yalnız 2.0 öncesi eski transfer belgeleri geçmişte okunur).
+const typeMeta: Record<CreatableDocumentType, { description: string; icon: ComponentType<{ className?: string }> }> = {
   Opening: { description: 'İlk kez ya da faturasız giren stok', icon: PackagePlus },
-  Transfer: { description: 'Stoğu başka depoya taşı', icon: ArrowLeftRight },
   Adjustment: { description: 'Sayım farkı ya da hatalı kayıt', icon: ClipboardCheck },
   Waste: { description: 'Kırık, bozuk, SKT’si geçen', icon: Flame },
   Sample: { description: 'Tester / numune çıkışı', icon: TestTube2 },
   Gift: { description: 'Ücretsiz verilen ürün', icon: Gift },
 }
 
-const reasonPresets: Record<StockDocumentType, string[]> = {
+const reasonPresets: Record<CreatableDocumentType, string[]> = {
   Opening: ['Açılış stoğu', 'Faturasız giriş'],
-  Transfer: ['Mağaza ikmali', 'Depo düzenlemesi'],
   Adjustment: ['Dönem sonu sayımı', 'Sayım farkı', 'Hatalı kayıt düzeltmesi'],
   Waste: ['Kırık / hasarlı', 'SKT geçti', 'Tester (açılmış ürün)', 'Nem / depolama hasarı'],
   Sample: ['Mağaza tester', 'Müşteri numunesi'],
@@ -98,7 +97,7 @@ const reasonPresets: Record<StockDocumentType, string[]> = {
 type AdjustMode = 'count' | 'direct'
 type Direction = 'in' | 'out'
 /** Satırın gösterim biçimi. */
-type LineMode = 'count' | 'entry' | 'adjust' | 'exit' | 'transfer'
+type LineMode = 'count' | 'entry' | 'adjust' | 'exit'
 
 interface DraftLine {
   key: string
@@ -148,7 +147,6 @@ const expiredAllowed = (type: StockDocumentType) => type === 'Waste' || type ===
 function lineModeOf(type: StockDocumentType | null, adjustMode: AdjustMode): LineMode {
   if (type === 'Adjustment') return adjustMode === 'count' ? 'count' : 'adjust'
   if (type === 'Opening') return 'entry'
-  if (type === 'Transfer') return 'transfer'
   return 'exit'
 }
 
@@ -160,7 +158,7 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
   const { can } = useAuth()
   const canCost = can(P.CostsView)
 
-  const [type, setType] = useState<StockDocumentType | null>(initial?.type ?? null)
+  const [type, setType] = useState<CreatableDocumentType | null>(initial?.type ?? null)
   const [adjustMode, setAdjustMode] = useState<AdjustMode>(initial?.countMode === false ? 'direct' : 'count')
   const [customer, setCustomer] = useState<{ id: number; label: string } | null>(null)
   const [reason, setReason] = useState(initial?.reason ?? '')
@@ -461,7 +459,7 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
                 ))}
               </div>
             </Field>
-            <Field label="Not" className={cn(type !== 'Transfer' && type !== 'Sample' && type !== 'Gift' && 'sm:col-span-2')}>
+            <Field label="Not" className={cn(type !== 'Sample' && type !== 'Gift' && 'sm:col-span-2')}>
               <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={2} placeholder="İsteğe bağlı açıklama" className="min-h-9" />
             </Field>
           </section>
@@ -474,13 +472,11 @@ function StockDocumentForm({ initial, onCancel, onCreated }: {
                 <p className="text-xs text-muted-foreground">
                   {mode === 'count'
                     ? 'Sayılan miktarı girin; fark otomatik hesaplanır. Boş bıraktığınız ve farkı olmayan satırlar kaydedilmez.'
-                    : mode === 'transfer'
-                      ? 'Lotlar SKT sırasına göre otomatik seçilir; lot numarası, SKT ve maliyet hedef depoya aynen taşınır.'
-                      : mode === 'exit'
-                        ? 'Lot seçmezseniz çıkış SKT’si en yakın lottan başlar (FEFO).'
-                        : mode === 'entry'
-                          ? 'Her satır yeni bir lot olarak stoğa girer.'
-                          : 'Fazla: stoğa ekler. Eksik: stoktan düşer (lot seçilmezse FEFO).'}
+                    : mode === 'exit'
+                      ? 'Lot seçmezseniz çıkış SKT’si en yakın lottan başlar (FEFO).'
+                      : mode === 'entry'
+                        ? 'Her satır yeni bir lot olarak stoğa girer.'
+                        : 'Fazla: stoğa ekler. Eksik: stoktan düşer (lot seçilmezse FEFO).'}
                 </p>
               </div>
               {mode === 'count' && (
@@ -721,7 +717,7 @@ function EditLine({ index, line, type, mode, item, canCost, error, onChange, onR
 }) {
   const unit = unitLabels[line.unit]
   const decimals = line.unit === 'Piece' ? 0 : 3
-  const isOut = mode === 'exit' || mode === 'transfer' || (mode === 'adjust' && line.direction === 'out')
+  const isOut = mode === 'exit' || (mode === 'adjust' && line.direction === 'out')
   const wantsLots = !!line.itemId && (mode === 'exit' || mode === 'adjust')
   const lots = useQuery({
     queryKey: [keys.stock, 'lots', 'line', line.kind, line.itemId],

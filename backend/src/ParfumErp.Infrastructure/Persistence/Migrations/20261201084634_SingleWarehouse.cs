@@ -104,7 +104,9 @@ namespace ParfumErp.Infrastructure.Persistence.Migrations
                     WHERE WarehouseId <> @central AND Status IN ('Draft', 'Ordered', 'PartiallyReceived');
                     UPDATE ProductionOrders SET SourceWarehouseId = @central, TargetWarehouseId = @central
                     WHERE (SourceWarehouseId <> @central OR TargetWarehouseId <> @central) AND Status IN ('Planned', 'InProgress');
-                    UPDATE Intermediaries SET WarehouseId = NULL WHERE WarehouseId IS NOT NULL;
+                    -- Kolon sonraki RemoveIntermediaryWarehouse migration'ında kaldırılır; birleştirme yeniden çalıştırılırsa hata vermesin.
+                    IF COL_LENGTH('Intermediaries', 'WarehouseId') IS NOT NULL
+                        EXEC(N'UPDATE Intermediaries SET WarehouseId = NULL WHERE WarehouseId IS NOT NULL');
                     UPDATE Settings SET [Value] = CAST(@central AS nvarchar(20)), UpdatedAt = @now
                     WHERE [Key] IN ('pos.warehouseId', 'wholesale.warehouseId', 'production.sourceWarehouseId',
                                     'production.targetWarehouseId', 'purchasing.warehouseId');

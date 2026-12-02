@@ -117,6 +117,17 @@ public sealed class SingleWarehouseTests(ErpFactory factory)
     }
 
     [Fact]
+    public async Task Unused_intermediary_warehouse_column_is_removed_and_transfer_archive_is_kept()
+    {
+        await factory.AdminAsync();
+        // Kullanılmayan "aracı deposu" alanı kaldırıldı; eski transfer kayıtları için gereken alanlar (arşiv) duruyor.
+        const string exists = "SELECT CASE WHEN COL_LENGTH(@t, @c) IS NULL THEN 0 ELSE 1 END";
+        Assert.Equal(0, await ScalarAsync<int>(exists, ("@t", "Intermediaries"), ("@c", "WarehouseId")));
+        Assert.Equal(1, await ScalarAsync<int>(exists, ("@t", "StockDocuments"), ("@c", "TargetWarehouseId")));
+        Assert.Equal(1, await ScalarAsync<int>(exists, ("@t", "StockMovements"), ("@c", "WarehouseId")));
+    }
+
+    [Fact]
     public async Task Legacy_multi_warehouse_stock_is_merged_into_the_central_warehouse_without_losing_anything()
     {
         var admin = await factory.AdminAsync();
