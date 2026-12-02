@@ -86,6 +86,10 @@ programda varsayılan 20, testlerde 1000).
 - **Yükseltme testi (bu yedeğin kopyası üzerinde):** v2.0.0 kurulum dosyası 4 migration'ı görüp **önce yedek aldı ve doğruladı**, sonra uyguladı.
   53 eski tablonun 49'unda satır sayısı birebir aynı; değişen 4 tablo beklenen eklemeler (yeni rol/yetkiler, 2 yeni ayar, 1 denetim kaydı).
   725 satış, 22 ürün korundu; `setup.completed=true` (yükseltilen kurulumda sihirbaz çıkmaz).
+- **02.12.2026 yükseltme testi (aynı v1.0.4 yedeğinin yeni kopyası, güncel kod):** 7 migration'dan önce yedek alındı ve doğrulandı, sonra uygulandı.
+  Eski 54 tablonun 48'inde satır sayısı birebir aynı; değişenler beklenen eklemeler (migration geçmişi 1→8, yeni rol 5→6, yetkiler 94→100,
+  ayarlar 34→36, 1 denetim kaydı) ve tek depo birleştirmesinin 66 çıkış + 66 giriş stok hareketi (toplam 497 adet, net sıfır). Tek aktif depo kaldı;
+  eski depolar ve kayıtları silinmedi (pasif). Kopya veritabanı test sonrası silindi.
 - **Yedek → geri yükleme testi → geri yükleme tatbikatı (yükseltilmiş kopya):** 61 tablo, 14.164 satır; yedek doğrulandı;
   geri yükleme testi 11/11 tutarlılık kontrolü, 0 ihlal; geri yükleme sonrası tüm tabloların satır sayısı ve içerik özeti aynı.
 - Test için oluşturulan kopya veritabanları (`ParfumErp_Onizleme`, `ParfumErp_KurulumTesti`, `ParfumErp_YukseltmeTesti`) silindi; gerçek veritabanına dokunulmadı.
@@ -148,7 +152,11 @@ programda varsayılan 20, testlerde 1000).
 ## 11. Kurulum dosyası
 
 - **Yol:** `artifacts\AltayliParfume-Kurulum-v2.0.0.exe` (aynı dosya: `artifacts\ParfumERP-Kurulum.exe`)
-- **Sürüm:** 2.0.0 · Boyut ~75,5 MB · SHA-256: `artifacts\AltayliParfume-Kurulum-v2.0.0.exe.sha256`
+- **Sürüm:** 2.0.0 · Boyut ~75,6 MB · SHA-256: `artifacts\AltayliParfume-Kurulum-v2.0.0.exe.sha256`
+- **02.12.2026 yeniden üretim (aracılı satış dahil):** ürün sürümü `2.0.0+b2d7636…`, SHA-256
+  `86E308882642F818F738F9E6BFCD44A56B194C25D1271E9A3C27672E91B6EC4B` (önceki dosya `5DE76FF0…` idi; eski sürüm değildir).
+  Paketteki ön yüz dosyası "Aracılı Satış" ekranını içeriyor. Yeni dosyayla izole kurulum testi **tekrarlanmadı**; v1.0.4 verisinden
+  yükseltme testi yeni sunucu koduyla yapıldı (§6).
 - **İzole kurulum testi** (ayrı kurulum klasörü, ayrı veri kökü, ayrı veritabanı; kısayol ve kayıt defteri girişi yok):
   sessiz kurulum çıkış kodu 0; sunucu açıldı (`/health` ok); ön yüz sunuldu; varsayılan yönetici ilk girişte şifre değiştirmeye zorlandı;
   firma adı "Altaylı Parfüme", vergi no boş (uydurma bilgi yok); sihirbaz bayrağı açık; ürün 0 (demo veri yok); kart terminali "Manual,
