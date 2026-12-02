@@ -17,6 +17,13 @@ Tarih: 01.12.2026 · Dal: `revizyon/asama-2a-yedekleme` · Temel: v1.0.4 (`1db8f
 | 7/11 | Arka plan sunucusu, uzaktan erişim belgesi, sürümlü kurulum dosyası, kılavuz | ✅ · ⚠️ tünel test edilmedi | `060478f` |
 | — | Teslim raporu, kılavuz güncellemesi | ✅ | son commit (git log) |
 
+## 1b. Ek teslim (02.12.2026 akşam): yeni menü + düşük donanım optimizasyonu + depo transferi temizliği
+
+Ayrıntılar, ölçümler ve eski/yeni menü görüntüleri: [`MENU_VE_PERFORMANS_RAPORU.md`](MENU_VE_PERFORMANS_RAPORU.md).
+Güncel kurulum dosyası: `artifacts\AltayliParfume-Kurulum-v2.0.0.exe`, ürün sürümü `2.0.0+d966230`, SHA-256
+`C92DE9F1090FBF82CC3B87E0007E6DB6024F26037B644A9E7202B6225EFB2398` (aşağıdaki §11'deki eski hash'lerin yerini alır).
+4 GB / 8 GB RAM, HDD ve yavaş işlemcide **gerçek test yapılmadı** (rapordaki tahminler ayrı gösterilmiştir).
+
 ## 1a. Ek teslim (02.12.2026): tek depo + aracılı satış modülü
 
 **Menü yeri: Satış › Aracılı Satış** (02.12.2026 menü yenilemesiyle kategori adı "Satış" oldu; tek yer; eski ayrı "Aracı Satıcılar" menüsü kaldırıldı, eski adres buraya yönlenir).
