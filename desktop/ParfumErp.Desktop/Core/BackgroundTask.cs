@@ -1,48 +1,54 @@
-using System.Diagnostics;
+using Microsoft.Win32;
 
 namespace ParfumErp.Desktop.Core;
 
 /// <summary>
-/// Arka plan sunucusu: Windows oturumu açılınca <c>ParfumERP.exe --app --headless</c> çalıştıran, yalnız mevcut kullanıcıya ait
-/// zamanlanmış görev. Böylece program penceresi kapalıyken de sunucu (127.0.0.1:port) çalışır ve bir tünel (Tailscale / Cloudflare)
-/// aracı portalını telefona açabilir. Görev yönetici yetkisi istemez; <c>--unregister-background</c> ile kaldırılır.
+/// Arka plan sunucusu: Windows oturumu açılınca <c>ParfumERP.exe --app --headless</c> çalışır. Böylece program penceresi kapalıyken de
+/// sunucu (127.0.0.1:port) çalışır ve bir tünel (Tailscale / Cloudflare) aracı portalını telefona açabilir.
+/// Yalnız mevcut kullanıcının "oturum açılışında çalıştır" kaydı (HKCU\...\Run) kullanılır: yönetici yetkisi istemez
+/// (Görev Zamanlayıcı'nın "oturum açılışında" görevi yönetici yetkisi istiyordu). <c>--unregister-background</c> ile kaldırılır.
 /// </summary>
 internal static class BackgroundTask
 {
-    public const string TaskName = @"AltayliParfume\Sunucu";
+    public const string RunValueName = "AltayliParfume-Sunucu";
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     public static int Run(bool register)
     {
         var config = AppConfig.Load();
         if (register && config is null)
         {
-            Log.Error("Program kurulu değil; arka plan görevi oluşturulmadı.");
+            Log.Error("Program kurulu değil; arka plan sunucusu kaydı oluşturulmadı.");
             return 1;
         }
 
         var exe = config is { InstallDir.Length: > 0 } ? Path.Combine(config.InstallDir, Path.GetFileName(AppPaths.CurrentExe)) : AppPaths.CurrentExe;
-        var arguments = register
-            ? $"/Create /F /SC ONLOGON /RL LIMITED /TN \"{TaskName}\" /TR \"\\\"{exe}\\\" --app --headless\""
-            : $"/Delete /F /TN \"{TaskName}\"";
-        var start = new ProcessStartInfo("schtasks.exe", arguments)
+        try
         {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-        using var process = Process.Start(start)!;
-        var output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        if (process.ExitCode == 0)
-        {
-            Log.Info(register
-                ? $"Arka plan sunucusu görevi oluşturuldu ({TaskName}). Bir sonraki oturum açılışında başlar; hemen başlatmak için: \"{exe}\" --app --headless"
-                : $"Arka plan sunucusu görevi kaldırıldı ({TaskName}).");
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true);
+            if (register)
+            {
+                key.SetValue(RunValueName, $"\"{exe}\" --app --headless", RegistryValueKind.String);
+                Log.Info($"Arka plan sunucusu kaydı oluşturuldu (oturum açılışında başlar). Hemen başlatmak için: \"{exe}\" --app --headless");
+            }
+            else
+            {
+                key.DeleteValue(RunValueName, throwOnMissingValue: false);
+                Log.Info("Arka plan sunucusu kaydı kaldırıldı.");
+            }
+
             return 0;
         }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            Log.Error("Arka plan sunucusu kaydı yapılamadı: " + ex.Message);
+            return 1;
+        }
+    }
 
-        Log.Error($"schtasks başarısız (kod {process.ExitCode}): {output.Trim()}");
-        return process.ExitCode;
+    public static bool IsRegistered()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+        return key?.GetValue(RunValueName) is string;
     }
 }

@@ -421,6 +421,7 @@ internal static class Uninstaller
         WindowsIntegration.StopRunningCopies(installDir);
         WindowsIntegration.RemoveShortcuts();
         WindowsIntegration.UnregisterUninstall();
+        BackgroundTask.Run(register: false); // oturum açılışında arka plan sunucusu kaydı (varsa)
 
         if (deleteData && config is not null)
         {

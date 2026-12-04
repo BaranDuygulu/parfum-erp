@@ -14,7 +14,10 @@ Windows kullanıcısıyla** şu komutu bir kez çalıştırın (yönetici yetkis
 & "$env:LOCALAPPDATA\Programs\ParfumERP\ParfumERP.exe" --register-background
 ```
 
-- Oturum açılışında `ParfumERP.exe --app --headless` başlayan bir zamanlanmış görev (`AltayliParfume\Sunucu`) oluşur.
+- Windows oturumu açılınca `ParfumERP.exe --app --headless` başlatan, yalnız bu kullanıcıya ait bir "oturum açılışında çalıştır" kaydı
+  (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` › `AltayliParfume-Sunucu`) oluşur. Yönetici yetkisi gerekmez.
+  (Görev Zamanlayıcı yöntemi standart kullanıcıda "Erişim engellendi" verdiği için değiştirildi.) Ayarlar › Uygulamalar › Başlangıç
+  ekranında "ParfumERP" olarak görünür; program kaldırılınca kayıt da silinir.
 - Program penceresi açıldığında arka plandaki sunucuyu bulur ve ona bağlanır; ikinci bir sunucu başlatmaz.
 - Kaldırmak için: `ParfumERP.exe --unregister-background`
 - Kurulum klasörünüz farklıysa yolu ona göre değiştirin (Ayarlar › Hakkında / kısayolun "Dosya konumunu aç" seçeneği).
