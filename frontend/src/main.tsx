@@ -9,7 +9,11 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider } from '@/lib/auth'
 import { queryClient } from '@/lib/query'
 import { ThemeProvider } from '@/lib/theme'
+import { captureInstallPrompt } from '@/lib/pwa-install'
 import './index.css'
+
+// Chrome'un "uygulamayı yükle" olayı sayfa açılır açılmaz gelir; "Telefona yükle" sayfası için şimdiden yakalanır.
+captureInstallPrompt()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

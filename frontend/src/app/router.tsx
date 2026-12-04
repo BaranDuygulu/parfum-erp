@@ -71,11 +71,15 @@ const PortalReportPage = lazy(() => import('@/pages/portal/PortalReportPage'))
 const ProfilePage = lazy(() => import('@/pages/auth/ProfilePage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const SetupWizardPage = lazy(() => import('@/pages/setup/SetupWizardPage'))
+const InstallAppPage = lazy(() => import('@/pages/install/InstallAppPage'))
 
 const guard = (permissions: string[], element: ReactNode) => <RequirePermission permissions={permissions}>{element}</RequirePermission>
 
 export const router = createBrowserRouter([
   { path: '/login', element: <Suspense fallback={<FullScreenLoader />}><LoginPage /></Suspense> },
+  // Telefona yükleme rehberi: oturum gerekmez (aracı, giriş yapmadan önce bu sayfayı açar).
+  { path: '/telefona-yukle', element: <Suspense fallback={<FullScreenLoader />}><InstallAppPage /></Suspense> },
+  { path: '/yukle', element: <Navigate to="/telefona-yukle" replace /> },
   // İlk kurulum sihirbazı (yönetici): menüsüz tam ekran.
   {
     // Temiz kurulumun ilk açılışında oturum yoktur: sayfa kurulum anahtarını ve yetkiyi kendisi denetler

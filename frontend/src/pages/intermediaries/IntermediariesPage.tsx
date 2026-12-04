@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, BarChart3, Handshake, Plus, ShoppingCart, Wallet } from 'lucide-react'
+import { ArrowRight, BarChart3, Handshake, Plus, ShoppingCart, Smartphone, Wallet } from 'lucide-react'
+import { PhoneInstallShareDialog } from '@/pages/install/PhoneInstallShareDialog'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { StatusBadge } from '@/components/data/badges'
@@ -36,6 +37,7 @@ export default function IntermediariesPage() {
   const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'aracilar'
   const [createOpen, setCreateOpen] = useState(false)
   const [sellOpen, setSellOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
   const list = useQuery({ queryKey: [keys.intermediaries], queryFn: intermediariesApi.list })
   const split = useQuery({ queryKey: [keys.intermediaries, 'split'], queryFn: () => intermediariesApi.channelSplit() })
   const items = list.data ?? []
@@ -49,6 +51,7 @@ export default function IntermediariesPage() {
         description="Önce aracıya satış yapın (fiyatı siz girersiniz, stok merkez depodan bir kez düşer). Aracı elindeki üründen kendi müşterisine satar; bu satış ana işletmenin cirosuna eklenmez."
         actions={
           <>
+            <Button variant="outline" size="lg" onClick={() => setShareOpen(true)}><Smartphone /> Telefona yükleme bağlantısı</Button>
             <Button variant="outline" size="lg" onClick={() => setCreateOpen(true)}><Plus /> Yeni aracı</Button>
             <Button size="lg" onClick={() => setSellOpen(true)} disabled={items.filter((i) => i.isActive).length === 0}>
               <ShoppingCart /> Aracıya Satış Yap
@@ -103,6 +106,7 @@ export default function IntermediariesPage() {
       </Tabs>
 
       <IntermediaryFormDialog open={createOpen} onOpenChange={setCreateOpen} onSaved={(d) => navigate(`/sales/intermediary/${d.id}`)} />
+      {shareOpen && <PhoneInstallShareDialog open={shareOpen} onOpenChange={setShareOpen} />}
       {sellOpen && <SellToIntermediaryDialog open={sellOpen} onOpenChange={setSellOpen} intermediaryId={selectedId ?? undefined} />}
     </div>
   )

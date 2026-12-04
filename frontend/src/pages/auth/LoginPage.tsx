@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { Eye, EyeOff, Loader2, LockKeyhole } from 'lucide-react'
+import { Eye, EyeOff, Loader2, LockKeyhole, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { FullScreenLoader } from '@/app/guards'
 import { Field } from '@/components/forms/fields'
@@ -128,6 +128,10 @@ export default function LoginPage() {
               Giriş yap
             </Button>
           </form>
+
+          <Link to="/telefona-yukle" className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+            <Smartphone className="size-4" /> Telefona uygulama olarak yükle
+          </Link>
 
           {installMode?.demoMode && <div className="space-y-2.5">
             <div className="text-xs font-medium text-muted-foreground">Demo hesapları (tıklayınca doldurulur)</div>

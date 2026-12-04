@@ -3,6 +3,7 @@
   "short_name": "Altaylı",
   "description": "Altaylı Parfüme aracı satıcı portalı: satış, müşteri ve rapor",
   "lang": "tr",
+  "id": "/portal",
   "start_url": "/portal",
   "scope": "/",
   "display": "standalone",
