@@ -86,6 +86,7 @@ internal sealed partial class ServerHost : IAsyncDisposable
             ["Seed:DemoData"] = config.DemoData.ToString(),
             ["Security:ForcePasswordChangeForSeedUsers"] = config.ForcePasswordChange.ToString(),
             ["Security:InitialAdminPassword"] = config.InitialAdminPassword,
+            ["Security:SetupToken"] = config.SetupToken,
             ["Storage:UploadsPath"] = AppPaths.UploadsDir,
             // Yedekleme: güncelleme öncesi zorunlu yedek, günlük otomatik yedek, elle yedek ve geri yükleme.
             ["Backup:Directory"] = string.IsNullOrWhiteSpace(config.BackupDirectory) ? AppPaths.BackupsDir : config.BackupDirectory,

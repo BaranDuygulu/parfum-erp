@@ -103,6 +103,14 @@ public sealed class DatabaseInitializer(
             return null;
         }
 
+        // Hiç migration uygulanmamış veritabanı = yeni kurulumun az önce oluşturduğu boş veritabanı (masaüstü kurulumu dosyayı önceden
+        // açar). Korunacak veri yoktur: bu bir güncelleme değil, şemanın sıfırdan oluşturulmasıdır; "güncelleme öncesi yedek" alınmaz.
+        if (!(await db.Database.GetAppliedMigrationsAsync(ct)).Any())
+        {
+            logger.LogInformation("Yeni ve boş veritabanı: şema sıfırdan oluşturuluyor (güncelleme / yedek senaryosu çalışmaz).");
+            return null;
+        }
+
         logger.LogInformation("{Count} veritabanı güncellemesi bekliyor ({Migrations}); önce yedek alınıyor...", pending.Count, string.Join(", ", pending));
         return await BackupOrBlockAsync(BackupKind.PreMigration, "Güncelleme öncesi: " + string.Join(", ", pending), ct);
     }
@@ -191,6 +199,13 @@ public sealed class DatabaseInitializer(
 
     private async Task SeedUsersAsync(CancellationToken ct)
     {
+        // Kurulum hesapları yalnız kullanıcı tablosu tamamen boşken (yeni veritabanı) oluşturulur. E-postaya göre bakılsaydı, yönetici
+        // kullanıcı adını değiştirdikten sonraki her açılışta "admin@example.com" bilinen demo şifresiyle yeniden oluşurdu (güvenlik açığı).
+        if (await db.Users.AnyAsync(ct))
+        {
+            return;
+        }
+
         var forceChange = configuration.GetValue("Security:ForcePasswordChangeForSeedUsers", environment.IsProduction());
         var roles = await db.Roles.ToDictionaryAsync(r => r.Name, ct);
 

@@ -151,7 +151,7 @@ internal sealed class MainForm : Form
         if (Prerequisites.WebView2Version() is null)
         {
             // WebView2 yoksa (nadir): uygulama varsayılan tarayıcıda açılır, bu pencere sunucuyu çalışır tutar.
-            WindowsIntegration.OpenInShell(url);
+            WindowsIntegration.OpenInShell(url + StartPath());
             _progress.Visible = false;
             _status.Text = $"{AppPaths.DisplayName} tarayıcınızda açıldı ({url}).\nBu pencereyi kapatınca uygulama durur.";
             WindowState = FormWindowState.Normal;
@@ -224,8 +224,15 @@ internal sealed class MainForm : Form
         };
 
         Log.Info($"WebView2 {Prerequisites.WebView2Version()} ile açılıyor: {url}");
-        core.Navigate(url + "/");
+        core.Navigate(url + StartPath());
     }
+
+    /// <summary>
+    /// Açılış adresi. Temiz kurulumda kurulum anahtarı varsa ilk kurulum sihirbazı açılır (anahtar adres parçasında: sunucuya ve
+    /// günlüklere gitmez). Kurulum tamamlandıysa sihirbaz kendiliğinden ana sayfaya / giriş ekranına geçer.
+    /// </summary>
+    private string StartPath() =>
+        string.IsNullOrEmpty(_config.SetupToken) ? "/" : "/setup#kurulum=" + Uri.EscapeDataString(_config.SetupToken);
 
     private void ShowProgress(ServerProgress p)
     {

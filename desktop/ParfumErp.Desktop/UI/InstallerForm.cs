@@ -16,6 +16,9 @@ internal sealed class InstallerForm : Form
     private readonly Button _browse = Theme.SecondaryButton("Değiştir…");
     private readonly CheckBox _demo = new() { AutoSize = true, Checked = false, Font = Theme.Body, Text = "Demo verileri ekle — yalnızca tanıtım/test için; müşteri kurulumu için kapalı bırakın" };
     private readonly CheckBox _desktop = new() { AutoSize = true, Checked = true, Font = Theme.Body, Text = "Masaüstüne kısayol ekle" };
+    private readonly RadioButton _modeUpdate = new() { AutoSize = true, Checked = true, Font = Theme.Body, Text = "Güncelle — mevcut veritabanı, kullanıcılar ve ayarlar korunur" };
+    private readonly RadioButton _modeFresh = new() { AutoSize = true, Font = Theme.Body, Text = "Temiz kurulum — yeni ve boş veritabanı (eski veriler aktarılmaz)" };
+    private readonly Label _dbInfo = new() { AutoSize = true, Font = Theme.Small, ForeColor = Theme.Ink, MaximumSize = new Size(600, 0), Margin = new Padding(0, 4, 0, 12) };
     private readonly ProgressBar _progress = new() { Height = 8, Style = ProgressBarStyle.Continuous, Dock = DockStyle.Fill };
     private readonly Label _status = new() { AutoSize = true, Font = Theme.Body, ForeColor = Theme.Muted, MaximumSize = new Size(600, 0) };
     private readonly LinkLabel _logLink = new() { AutoSize = true, Font = Theme.Small, Text = "Kurulum günlüğünü aç", Visible = false, LinkColor = Theme.GoldDark };
@@ -56,6 +59,9 @@ internal sealed class InstallerForm : Form
         _browse.Enabled = !updating;
         _browse.Click += (_, _) => BrowseFolder();
         _install.Click += async (_, _) => await InstallAsync();
+        _modeUpdate.CheckedChanged += (_, _) => UpdateModeTexts();
+        _modeFresh.CheckedChanged += (_, _) => UpdateModeTexts();
+        UpdateModeTexts();
         _close.Click += (_, _) => Close();
         _logLink.LinkClicked += (_, _) => WindowsIntegration.OpenInShell(Log.CurrentFile);
         _spin.Tick += (_, _) => AnimateSpinner();
@@ -130,11 +136,20 @@ internal sealed class InstallerForm : Form
         location.Controls.Add(_browse, 1, 0);
         body.Controls.Add(location);
 
-        if (!updating)
+        if (updating)
         {
-            _demo.Margin = new Padding(0, 4, 0, 2);
-            body.Controls.Add(_demo);
+            body.Controls.Add(new Label { Text = "Kurulum türü", AutoSize = true, Font = Theme.Strong, Margin = new Padding(0, 4, 0, 2) });
+            _modeUpdate.Margin = new Padding(0, 2, 0, 0);
+            _modeFresh.Margin = new Padding(0, 2, 0, 0);
+            body.Controls.Add(_modeUpdate);
+            body.Controls.Add(_modeFresh);
         }
+
+        // Hangi veritabanının kullanılacağı her durumda açıkça yazılır.
+        body.Controls.Add(_dbInfo);
+
+        _demo.Margin = new Padding(0, 4, 0, 2);
+        body.Controls.Add(_demo);
 
         _desktop.Margin = new Padding(0, 2, 0, 14);
         body.Controls.Add(_desktop);
@@ -182,6 +197,38 @@ internal sealed class InstallerForm : Form
         return body;
     }
 
+    private bool Updating => _existing is not null && !string.IsNullOrEmpty(_existing.InstallDir);
+    private bool Fresh => Updating && _modeFresh.Checked;
+
+    private void UpdateModeTexts()
+    {
+        var newDb = $"{AppConfig.LocalDbServer} › {AppConfig.FreshDatabaseName} (bu ad kullanılıyorsa sonuna sayı eklenir), dosyası: {AppPaths.DatabaseDir}";
+        if (!Updating)
+        {
+            _dbInfo.Text = "Kullanılacak veritabanı: YENİ ve BOŞ — " + newDb;
+        }
+        else if (Fresh)
+        {
+            _dbInfo.ForeColor = Theme.Danger;
+            _dbInfo.Text =
+                "Kullanılacak veritabanı: YENİ ve BOŞ — " + newDb + "\n" +
+                $"Eski veritabanı '{_existing!.DatabaseName}' önce yedeklenip doğrulanır, LocalDB'den ayrılır ve eski veri klasörüyle birlikte " +
+                $"{Installer.ArchiveRoot} altına taşınır. SİLİNMEZ, yeni programa AKTARILMAZ. Yönetici hesabını ilk açılışta siz oluşturursunuz.";
+        }
+        else
+        {
+            _dbInfo.ForeColor = Theme.Ink;
+            _dbInfo.Text = $"Kullanılacak veritabanı: MEVCUT — {AppConfig.LocalDbServer} › {_existing!.DatabaseName} (verileriniz korunur; güncellemeden önce otomatik yedek alınır).";
+        }
+
+        _demo.Visible = !Updating || Fresh;
+        if (Updating)
+        {
+            _install.Text = Fresh ? "Temiz kur ve Başlat" : "Güncelle ve Başlat";
+            Text = $"{AppPaths.DisplayName} — " + (Fresh ? "Temiz kurulum" : "Güncelleme");
+        }
+    }
+
     private void BrowseFolder()
     {
         using var dialog = new FolderBrowserDialog { Description = "Programın kurulacağı klasörü seçin", UseDescriptionForTitle = true };
@@ -194,6 +241,21 @@ internal sealed class InstallerForm : Form
 
     private async Task InstallAsync()
     {
+        if (Fresh)
+        {
+            var answer = MessageBox.Show(this,
+                "TEMİZ KURULUM\n\n" +
+                $"• Eski veritabanı '{_existing!.DatabaseName}' ve eski veri klasörü yedeklenip arşivlenecek:\n  {Installer.ArchiveRoot}\n" +
+                "• Hiçbir veri silinmeyecek; ama eski kayıtlar (ürün, stok, müşteri, satış, cari, finans, kullanıcılar, ayarlar) yeni programda GÖRÜNMEYECEK.\n" +
+                $"• Yeni program yeni ve boş bir veritabanıyla ({AppConfig.FreshDatabaseName}) başlayacak; yönetici hesabını ilk açılışta oluşturacaksınız.\n\n" +
+                "Devam edilsin mi?",
+                "Temiz kurulum onayı", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes)
+            {
+                return;
+            }
+        }
+
         _busy = true;
         _cts = new CancellationTokenSource();
         SetInputsEnabled(false);
@@ -206,9 +268,11 @@ internal sealed class InstallerForm : Form
             SetStep(i, StepState.Pending, "");
         }
 
-        var firstRunPassword = _demo.Checked ? null : AppConfig.NewTemporaryPassword();
-        var options = new InstallOptions(_dir.Text, DemoData: _demo.Checked, InitialAdminPassword: firstRunPassword, DesktopShortcut: _desktop.Checked,
-            StartMenuShortcut: _defaults.Shortcuts, RegisterUninstall: _defaults.Register, ConnectionOverride: _defaults.ConnectionOverride);
+        var demo = _demo.Visible && _demo.Checked;
+        var firstRunPassword = demo ? null : AppConfig.NewTemporaryPassword();
+        var options = new InstallOptions(_dir.Text, DemoData: demo, InitialAdminPassword: firstRunPassword, DesktopShortcut: _desktop.Checked,
+            StartMenuShortcut: _defaults.Shortcuts, RegisterUninstall: _defaults.Register, ConnectionOverride: _defaults.ConnectionOverride,
+            FreshInstall: Fresh);
         var installer = new Installer(options, new Progress<StepUpdate>(OnStep));
         _spin.Start();
         try
@@ -217,11 +281,20 @@ internal sealed class InstallerForm : Form
             await Task.Run(() => installer.RunAsync(_cts.Token));
             _progress.Value = 100;
             _status.ForeColor = Theme.Success;
-            _status.Text = options.DemoData && _existing is null
+            _status.Text = options.DemoData && (_existing is null || options.FreshInstall)
                 ? "Kurulum tamamlandı. Program açılıyor… Giriş ekranındaki \"Yönetici\" düğmesiyle demo hesabına girebilirsiniz."
                 : "Kurulum tamamlandı. Program açılıyor…";
             _busy = false;
-            if (_existing is null && !options.DemoData && firstRunPassword is not null)
+            if (installer.UsesSetupWizardAdmin || options.FreshInstall)
+            {
+                MessageBox.Show(this,
+                    "Kurulum tamamlandı.\n\n" +
+                    $"Kullanılan veritabanı: {installer.DatabaseSummary}\n" +
+                    (installer.ArchiveFolder is { } archive ? $"Eski kurulumun yedeği ve arşivi: {archive}\n" : "") +
+                    (installer.UsesSetupWizardAdmin ? "\nProgram açılınca ilk kurulum sihirbazı gelecek: yönetici kullanıcı adı ve şifrenizi orada oluşturun." : ""),
+                    "Kurulum özeti", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else if (_existing is null && !options.DemoData && firstRunPassword is not null)
             {
                 MessageBox.Show(this,
                     $"İlk yönetici hesabı hazır.\n\nE-posta: admin@example.com\nGeçici şifre: {firstRunPassword}\n\nİlk girişte yeni bir şifre belirlemeniz istenecek. Bu geçici şifre tekrar gösterilmeyecek.",
@@ -306,6 +379,8 @@ internal sealed class InstallerForm : Form
 
         _browse.Enabled = enabled && _existing is null;
         _demo.Enabled = enabled;
+        _modeUpdate.Enabled = enabled;
+        _modeFresh.Enabled = enabled;
         _desktop.Enabled = enabled;
         _close.Enabled = true;
     }

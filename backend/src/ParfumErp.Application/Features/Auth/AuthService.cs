@@ -59,6 +59,24 @@ public sealed class ChangePasswordRequestValidator : AbstractValidator<ChangePas
     }
 }
 
+/// <summary>
+/// Temiz kurulumun ilk açılışı: kullanıcı yönetici hesabını (ad, kullanıcı adı = e-posta, şifre) sihirbazda kendisi oluşturur.
+/// <paramref name="Token"/>, kurulum programının ürettiği ve yalnız kurulumun açtığı pencereye verdiği tek kullanımlık kurulum anahtarıdır.
+/// </summary>
+public sealed record FirstAdminRequest(string Token, string FullName, string Email, string Password);
+
+public sealed class FirstAdminRequestValidator : AbstractValidator<FirstAdminRequest>
+{
+    public FirstAdminRequestValidator()
+    {
+        RuleFor(x => x.Token).NotEmpty().WithMessage("Kurulum anahtarı bulunamadı. Programı masaüstü kısayolundan açın.");
+        RuleFor(x => x.FullName).NotEmpty().WithMessage("Ad soyad zorunludur.").MaximumLength(150);
+        RuleFor(x => x.Email).NotEmpty().WithMessage("Kullanıcı adı (e-posta) zorunludur.")
+            .EmailAddress().WithMessage("Kullanıcı adı geçerli bir e-posta adresi olmalı.").MaximumLength(200);
+        RuleFor(x => x.Password).SetValidator(new PasswordPolicyValidator());
+    }
+}
+
 /// <summary>Şifre politikası: en az 8 karakter, en az bir harf ve bir rakam.</summary>
 public sealed class PasswordPolicyValidator : AbstractValidator<string>
 {
@@ -227,6 +245,67 @@ public sealed class AuthService(
         var session = await IssueSessionAsync(user, ip, ct);
         await db.SaveChangesAsync(ct);
         return session;
+    }
+
+    /// <summary>
+    /// İlk yönetici kullanılabilir mi: kurulum tamamlanmamış, kurulum anahtarı yapılandırılmış ve kurulumun oluşturduğu yer tutucu
+    /// yönetici hesabı henüz sahiplenilmemiş (başka gerçek kullanıcı yok).
+    /// </summary>
+    public async Task<bool> FirstAdminAvailableAsync(string? configuredToken, CancellationToken ct) =>
+        configuredToken is { Length: >= 32 } && await PlaceholderAdminAsync(ct) is not null;
+
+    /// <summary>Yer tutucu yönetici hesabını kullanıcının girdiği ad, kullanıcı adı ve şifreyle sahiplenir ve oturum açar. Tek seferliktir.</summary>
+    public async Task<AuthSession> ClaimFirstAdminAsync(FirstAdminRequest request, string? configuredToken, string? ip, CancellationToken ct)
+    {
+        if (configuredToken is not { Length: >= 32 } ||
+            !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(request.Token), Encoding.UTF8.GetBytes(configuredToken)))
+        {
+            throw new ForbiddenException("Kurulum anahtarı geçersiz. Programı masaüstü kısayolundan açın.");
+        }
+
+        var admin = await PlaceholderAdminAsync(ct)
+                    ?? throw new BusinessRuleException("Yönetici hesabı zaten oluşturulmuş. Giriş ekranından giriş yapın.", "first_admin_done");
+
+        var email = request.Email.Trim().ToLowerInvariant();
+        if (await db.Users.AnyAsync(u => u.Id != admin.Id && u.Email == email, ct))
+        {
+            throw new BusinessRuleException("Bu kullanıcı adı başka bir hesapta kullanılıyor.", "email_taken");
+        }
+
+        admin.Email = email;
+        admin.FullName = request.FullName.Trim();
+        admin.PasswordHash = hasher.Hash(request.Password);
+        admin.MustChangePassword = false;
+        admin.IsSeedUser = false;
+        admin.PasswordChangedAt = clock.UtcNow;
+        admin.LastLoginAt = clock.UtcNow;
+        await db.RefreshTokens.Where(t => t.UserId == admin.Id && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, clock.UtcNow), ct);
+        LogAuth(admin, AuditAction.PasswordChange, $"İlk kurulum: yönetici hesabı oluşturuldu ({admin.FullName}, {admin.Email}).", ip);
+
+        var session = await IssueSessionAsync(admin, ip, ct);
+        await db.SaveChangesAsync(ct);
+        return session;
+    }
+
+    private async Task<User?> PlaceholderAdminAsync(CancellationToken ct)
+    {
+        var completed = await db.Settings.AsNoTracking().Where(s => s.Key == Settings.SettingKeys.SetupCompleted).Select(s => s.Value).FirstOrDefaultAsync(ct);
+        if (string.Equals(completed, "true", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        // Yalnız kurulumun oluşturduğu tek hesap varken: sahiplenilmemiş (seed + şifre değişikliği zorunlu) yönetici.
+        if (await db.Users.CountAsync(u => !u.IsDeleted, ct) != 1)
+        {
+            return null;
+        }
+
+        return await db.Users
+            .Include(u => u.UserRoles).ThenInclude(ur => ur.Role).ThenInclude(r => r.Permissions)
+            .FirstOrDefaultAsync(u => !u.IsDeleted && u.IsSeedUser && u.MustChangePassword &&
+                                      u.UserRoles.Any(ur => ur.Role.Name == SystemRoles.Admin), ct);
     }
 
     private async Task<AuthSession> IssueSessionAsync(User user, string? ip, CancellationToken ct)

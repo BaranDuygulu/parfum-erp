@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using ParfumErp.Application.Abstractions;
 using ParfumErp.Application.Common;
+using ParfumErp.Domain.Common;
 using ParfumErp.Domain.Identity;
 using ParfumErp.Domain.Platform;
 
@@ -34,7 +35,22 @@ public sealed class SetupCompanyInputValidator : AbstractValidator<SetupCompanyI
     }
 }
 
-public sealed record SetupStatusDto(bool Completed, SetupCompanyInput Company, bool AdminMustChangePassword);
+/// <summary>Merkez depo başlangıç ayarı (tek depo: yalnız ad ve adres; depo seçimi/transfer yoktur).</summary>
+public sealed record SetupWarehouseInput(string Name, string? Address);
+
+public sealed class SetupWarehouseInputValidator : AbstractValidator<SetupWarehouseInput>
+{
+    public SetupWarehouseInputValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Depo adı zorunludur.").MaximumLength(100);
+        RuleFor(x => x.Address).MaximumLength(500);
+    }
+}
+
+public sealed record SetupWarehouseDto(int Id, string Code, string Name, string? Address);
+
+public sealed record SetupStatusDto(bool Completed, SetupCompanyInput Company, bool AdminMustChangePassword, SetupWarehouseDto? Warehouse,
+    string AdminName, string AdminEmail);
 
 /// <summary>
 /// İlk kurulum sihirbazı: firma bilgileri → (yönetici şifresi ilk girişte zorunlu değişir) → yedek kopya klasörü → etiket yazıcısı → bitir.
@@ -46,9 +62,30 @@ public sealed class SetupService(IAppDbContext db, ICurrentUser user, BusinessCl
     {
         user.Require(Permissions.SettingsManage);
         var completed = await reader.GetBoolAsync(SettingKeys.SetupCompleted, true, ct);
-        var mustChange = await db.Users.AsNoTracking().Where(u => u.Id == user.UserId).Select(u => u.MustChangePassword).FirstOrDefaultAsync(ct);
-        return new SetupStatusDto(completed, await CompanyAsync(ct), mustChange);
+        var me = await db.Users.AsNoTracking().Where(u => u.Id == user.UserId)
+            .Select(u => new { u.MustChangePassword, u.FullName, u.Email }).FirstOrDefaultAsync(ct);
+        return new SetupStatusDto(completed, await CompanyAsync(ct), me?.MustChangePassword ?? false, await CentralWarehouseAsync(ct),
+            me?.FullName ?? "", me?.Email ?? "");
     }
+
+    /// <summary>Merkez depo adını / adresini kaydeder (tek depo).</summary>
+    public async Task<SetupStatusDto> SaveWarehouseAsync(SetupWarehouseInput input, CancellationToken ct)
+    {
+        user.Require(Permissions.SettingsManage);
+        var central = await CentralQuery().FirstOrDefaultAsync(ct)
+                      ?? throw new BusinessRuleException("Merkez depo bulunamadı.", "no_warehouse");
+        central.Name = input.Name.Trim();
+        central.Address = Clean(input.Address);
+        audit.Record($"İlk kurulum: merkez depo ayarlandı ({central.Name}).", nameof(Domain.Inventory.Warehouse));
+        await db.SaveChangesAsync(ct);
+        return await StatusAsync(ct);
+    }
+
+    private IQueryable<Domain.Inventory.Warehouse> CentralQuery() =>
+        db.Warehouses.Where(w => !w.IsDeleted && w.IsActive).OrderBy(w => w.Type == Domain.Enums.WarehouseType.Main ? 0 : 1).ThenBy(w => w.Id);
+
+    private async Task<SetupWarehouseDto?> CentralWarehouseAsync(CancellationToken ct) =>
+        await CentralQuery().AsNoTracking().Select(w => new SetupWarehouseDto(w.Id, w.Code, w.Name, w.Address)).FirstOrDefaultAsync(ct);
 
     public async Task<SetupStatusDto> SaveCompanyAsync(SetupCompanyInput input, CancellationToken ct)
     {

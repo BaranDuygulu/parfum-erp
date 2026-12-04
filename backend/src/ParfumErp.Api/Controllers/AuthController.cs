@@ -25,6 +25,23 @@ public sealed class AuthController(AuthService auth, IConfiguration configuratio
         return session.Result;
     }
 
+    /// <summary>Temiz kurulumun ilk açılışında yönetici hesabı sihirbazdan oluşturulabilir mi (anahtarı açıklamaz).</summary>
+    [HttpGet("first-run")]
+    [AllowAnonymous]
+    public async Task<ActionResult<object>> FirstRun(CancellationToken ct) =>
+        new { available = await auth.FirstAdminAvailableAsync(configuration["Security:SetupToken"], ct) };
+
+    /// <summary>İlk yönetici hesabını oluşturur (tek seferlik, kurulum anahtarı gerekir) ve oturum açar.</summary>
+    [HttpPost("first-admin")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult<AuthResult>> FirstAdmin(FirstAdminRequest request, CancellationToken ct)
+    {
+        var session = await auth.ClaimFirstAdminAsync(request, configuration["Security:SetupToken"], Ip, ct);
+        SetRefreshCookie(session);
+        return session.Result;
+    }
+
     [HttpPost("refresh")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]

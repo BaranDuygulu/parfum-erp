@@ -162,6 +162,11 @@ export const salesApi = {
 export const setupApi = {
   status: () => api.get<T.SetupStatus>('/setup'),
   saveCompany: (input: T.SetupCompany) => api.put<T.SetupStatus>('/setup/company', input),
+  saveWarehouse: (input: { name: string; address: string | null }) => api.put<T.SetupStatus>('/setup/warehouse', input),
+  /** Temiz kurulum: yönetici hesabı sihirbazdan oluşturulabilir mi (oturum gerekmez). */
+  firstRun: () => api.get<{ available: boolean }>('/auth/first-run'),
+  /** Temiz kurulum: ilk yönetici hesabını kurulum anahtarıyla oluşturur (tek seferlik). */
+  firstAdmin: (input: { token: string; fullName: string; email: string; password: string }) => api.auth<T.AuthResult>('/auth/first-admin', input),
   complete: () => api.post<T.SetupStatus>('/setup/complete'),
 }
 

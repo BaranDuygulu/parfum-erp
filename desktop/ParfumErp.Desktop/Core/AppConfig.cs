@@ -8,8 +8,19 @@ namespace ParfumErp.Desktop.Core;
 /// <summary>Kurulumda oluşturulan kalıcı ayarlar (%LOCALAPPDATA%\ParfumERP\config.json). Yeniden kurulumda korunur.</summary>
 internal sealed class AppConfig
 {
+    /// <summary>Eski (1.x – 2.0 ilk) kurulumların veritabanı adı; eski config dosyaları okunurken varsayılan.</summary>
     public const string DefaultDatabaseName = "ParfumErp";
+    /// <summary>Yeni / temiz kurulumların veritabanı adı (eski "ParfumErp" ile karışmasın diye farklı).</summary>
+    public const string FreshDatabaseName = "AltayliParfume";
     public const string LocalDbServer = @"(localdb)\MSSQLLocalDB";
+
+    /// <summary>
+    /// Temiz kurulumun tek kullanımlık kurulum anahtarı: ilk açılışta sihirbazda yönetici hesabını oluşturmak için kullanılır,
+    /// yönetici oluşturulunca etkisizdir (sunucu yalnız sahiplenilmemiş yer tutucu yönetici varken kabul eder).
+    /// </summary>
+    public string? SetupToken { get; set; }
+
+    public static string NewSetupToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
 
     public string InstallDir { get; set; } = "";
     public string ConnectionString { get; set; } = "";

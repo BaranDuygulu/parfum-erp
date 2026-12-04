@@ -17,6 +17,9 @@ public sealed class SetupController(SetupService setup) : ControllerBase
     [HttpPut("company")]
     public Task<SetupStatusDto> Company(SetupCompanyInput input, CancellationToken ct) => setup.SaveCompanyAsync(input, ct);
 
+    [HttpPut("warehouse")]
+    public Task<SetupStatusDto> Warehouse(SetupWarehouseInput input, CancellationToken ct) => setup.SaveWarehouseAsync(input, ct);
+
     [HttpPost("complete")]
     public Task<SetupStatusDto> Complete(CancellationToken ct) => setup.CompleteAsync(ct);
 }

@@ -1,35 +1,91 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, Check, CheckCircle2, DatabaseBackup, FolderPlus, Loader2, Printer, ShieldCheck, Trash2 } from 'lucide-react'
+import {
+  Building2, Check, CheckCircle2, DatabaseBackup, Eye, EyeOff, FolderPlus, Loader2, Phone, Printer, ShieldCheck, Trash2, UserCog, Warehouse,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Navigate, useNavigate } from 'react-router'
 import { toast } from 'sonner'
+import { FullScreenLoader } from '@/app/guards'
 import { Field } from '@/components/forms/fields'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks'
 import { errorMessage } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
 import { isDesktopApp } from '@/lib/desktop-bridge'
 import { listPrinters } from '@/lib/label-printing'
+import { P } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { backupsApi, keys, labelsApi, setupApi } from '@/services'
-import type { SetupCompany } from '@/types'
+import type { SetupCompany, SetupStatus } from '@/types'
 
 const steps = [
-  { title: 'İşletme bilgileri', icon: Building2 },
-  { title: 'Yedek kopyası', icon: DatabaseBackup },
-  { title: 'Etiket yazıcısı', icon: Printer },
-  { title: 'Bitir', icon: CheckCircle2 },
+  { title: 'Şirket bilgileri', icon: Building2 },
+  { title: 'Yönetici hesabı', icon: UserCog },
+  { title: 'İletişim bilgileri', icon: Phone },
+  { title: 'Merkez Depo', icon: Warehouse },
+  { title: 'Yazıcı', icon: Printer },
+  { title: 'Yedekleme klasörü', icon: DatabaseBackup },
+  { title: 'Tamamla', icon: CheckCircle2 },
 ] as const
 
+const TOKEN_KEY = 'perp.setupToken'
+const emptyCompany: SetupCompany = {
+  companyName: '', companyLegalName: null, companyTaxNumber: null, companyTaxOffice: null, companyAddress: null, companyPhone: null,
+  companyEmail: null, posReceiptFooter: null,
+}
+
+/** Masaüstü uygulaması temiz kurulumdan sonraki ilk açılışta /setup#kurulum=<anahtar> adresini açar; anahtar oturum boyunca saklanır. */
+function readSetupToken(): string | null {
+  const match = /kurulum=([^&]+)/.exec(window.location.hash)
+  try {
+    if (match) {
+      sessionStorage.setItem(TOKEN_KEY, decodeURIComponent(match[1]))
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+    return sessionStorage.getItem(TOKEN_KEY)
+  } catch {
+    return match ? decodeURIComponent(match[1]) : null
+  }
+}
+
 /**
- * /setup — ilk kurulum sihirbazı (yönetici). Firma bilgileri boş bırakılabilir; program örnek ya da uydurma bilgi doldurmaz.
- * Yedek klasörü ve yazıcı adımları ilgili ekranların API'lerini kullanır; her adım atlanabilir ve sonradan Ayarlar'dan değiştirilebilir.
+ * /setup — ilk kurulum sihirbazı (7 adım). Temiz kurulumun ilk açılışında oturum yoktur: şirket bilgileri ve yönetici hesabı
+ * (kurulum anahtarıyla, tek seferlik) burada oluşturulur; sonraki adımlar yeni yöneticinin oturumuyla kaydedilir.
+ * Firma alanları boş bırakılabilir; program örnek ya da uydurma bilgi doldurmaz. Her ayar sonradan Ayarlar'dan değiştirilebilir.
  */
 export default function SetupWizardPage() {
   usePageTitle('İlk kurulum')
+  const { status: authStatus, can } = useAuth()
+  const [token] = useState(readSetupToken)
+  const firstRun = useQuery({ queryKey: ['first-run'], queryFn: setupApi.firstRun, enabled: authStatus === 'anonymous', retry: false })
+
+  if (authStatus === 'loading' || (authStatus === 'anonymous' && firstRun.isLoading)) return <FullScreenLoader label="Kurulum hazırlanıyor…" />
+  if (authStatus === 'anonymous') {
+    // Anahtarsız ya da yönetici zaten oluşturulmuşsa normal giriş ekranı.
+    if (!token || !firstRun.data?.available) return <Navigate to="/login" replace />
+    return <Wizard firstRunToken={token} />
+  }
+  if (!can(P.SettingsManage)) return <Navigate to="/" replace />
+  return <Wizard firstRunToken={null} />
+}
+
+function Wizard({ firstRunToken }: { firstRunToken: string | null }) {
+  const { status: authStatus } = useAuth()
+  const anonymous = authStatus !== 'authenticated'
   const [step, setStep] = useState(0)
-  const status = useQuery({ queryKey: ['setup'], queryFn: setupApi.status })
+  const [company, setCompany] = useState<SetupCompany>(emptyCompany)
+  const status = useQuery({ queryKey: ['setup'], queryFn: setupApi.status, enabled: !anonymous })
+  // Masaüstü her açılışta anahtarla /setup açabilir: kurulum bittiyse doğrudan programa geçilir.
+  if (!anonymous && status.data?.completed && firstRunToken === null && readSetupToken()) {
+    try { sessionStorage.removeItem(TOKEN_KEY) } catch { /* yok */ }
+    return <Navigate to="/" replace />
+  }
+
+  const data = status.data
+  const ready = anonymous || !!data
+  const go = (i: number) => setStep(i)
 
   return (
     <div className="min-h-svh bg-background">
@@ -38,39 +94,49 @@ export default function SetupWizardPage() {
           <img src="/brand/altayli-amblem.png" alt="" className="size-12 rounded-xl" />
           <div>
             <h1 className="font-brand text-2xl font-semibold tracking-wide text-brand-gradient">Altaylı Parfüme · İlk kurulum</h1>
-            <p className="text-sm text-muted-foreground">Birkaç adımda programı işletmenize göre hazırlayın. Her ayarı sonradan değiştirebilirsiniz.</p>
+            <p className="text-sm text-muted-foreground">Yeni ve boş bir işletme kaydı hazırlanıyor. Her ayarı sonradan Ayarlar bölümünden değiştirebilirsiniz.</p>
           </div>
         </div>
 
-        <ol className="grid grid-cols-4 gap-2">
-          {steps.map((s, i) => (
-            <li key={s.title}>
-              <button
-                type="button"
-                onClick={() => setStep(i)}
-                className={cn(
-                  'flex w-full flex-col items-center gap-1.5 rounded-lg border px-2 py-2.5 text-xs font-medium transition-colors',
-                  i === step ? 'border-gold/50 bg-gold-soft text-gold' : i < step ? 'text-foreground' : 'text-muted-foreground',
-                )}
-              >
-                {i < step ? <Check className="size-4 text-success" /> : <s.icon className="size-4" />}
-                <span className="text-center">{s.title}</span>
-              </button>
-            </li>
-          ))}
+        <ol className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+          {steps.map((s, i) => {
+            const locked = anonymous ? i > 1 : false
+            return (
+              <li key={s.title}>
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() => go(i)}
+                  className={cn(
+                    'flex w-full flex-col items-center gap-1.5 rounded-lg border px-1.5 py-2.5 text-[11px] font-medium disabled:opacity-40',
+                    i === step ? 'border-gold/50 bg-gold-soft text-gold' : i < step ? 'text-foreground' : 'text-muted-foreground',
+                  )}
+                >
+                  {i < step ? <Check className="size-4 text-success" /> : <s.icon className="size-4" />}
+                  <span className="text-center leading-tight">{i + 1}. {s.title}</span>
+                </button>
+              </li>
+            )
+          })}
         </ol>
 
         <div className="rounded-2xl border bg-card p-5 sm:p-6">
-          {status.isLoading || !status.data ? (
+          {!ready ? (
             <div className="flex justify-center py-10"><Loader2 className="animate-spin text-muted-foreground" /></div>
           ) : step === 0 ? (
-            <CompanyStep initial={status.data.company} mustChangePassword={status.data.adminMustChangePassword} onNext={() => setStep(1)} />
+            <CompanyStep anonymous={anonymous} status={data} draft={company} onDraft={setCompany} onNext={() => go(1)} />
           ) : step === 1 ? (
-            <BackupStep onBack={() => setStep(0)} onNext={() => setStep(2)} />
-          ) : step === 2 ? (
-            <PrinterStep onBack={() => setStep(1)} onNext={() => setStep(3)} />
+            <AdminStep token={firstRunToken} status={data} company={company} onBack={() => go(0)} onNext={() => go(2)} />
+          ) : step === 2 && data ? (
+            <ContactStep status={data} onBack={() => go(1)} onNext={() => go(3)} />
+          ) : step === 3 && data ? (
+            <WarehouseStep status={data} onBack={() => go(2)} onNext={() => go(4)} />
+          ) : step === 4 ? (
+            <PrinterStep onBack={() => go(3)} onNext={() => go(5)} />
+          ) : step === 5 ? (
+            <BackupStep onBack={() => go(4)} onNext={() => go(6)} />
           ) : (
-            <FinishStep onBack={() => setStep(2)} />
+            <FinishStep onBack={() => go(5)} />
           )}
         </div>
       </div>
@@ -86,49 +152,241 @@ function StepFooter({ onBack, nextLabel = 'Devam', pending, disabled, onSkip }: 
       {onBack ? <Button type="button" variant="ghost" onClick={onBack}>Geri</Button> : <span />}
       <div className="flex gap-2">
         {onSkip && <Button type="button" variant="outline" onClick={onSkip}>Bu adımı atla</Button>}
-        <Button type="submit" disabled={pending || disabled}>{pending && <Loader2 className="animate-spin" />}{nextLabel}</Button>
+        <Button type="submit" size="lg" disabled={pending || disabled}>{pending && <Loader2 className="animate-spin" />}{nextLabel}</Button>
       </div>
     </div>
   )
 }
 
-function CompanyStep({ initial, mustChangePassword, onNext }: { initial: SetupCompany; mustChangePassword: boolean; onNext: () => void }) {
+function useSaveCompany(onSaved: () => void) {
   const qc = useQueryClient()
-  const [form, setForm] = useState<SetupCompany>(initial)
-  const set = (k: keyof SetupCompany) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }))
-  const save = useMutation({
-    mutationFn: () => setupApi.saveCompany(form),
+  return useMutation({
+    mutationFn: (input: SetupCompany) => setupApi.saveCompany(input),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: [keys.publicSettings] })
       void qc.invalidateQueries({ queryKey: ['setup'] })
-      onNext()
+      onSaved()
     },
   })
+}
+
+const text = (v: string) => (v.trim() ? v : null)
+
+/** 1. Şirket bilgileri. İlk açılışta (oturum yok) yalnız bellekte tutulur; yönetici oluşturulunca kaydedilir. */
+function CompanyStep({ anonymous, status, draft, onDraft, onNext }: {
+  anonymous: boolean; status?: SetupStatus; draft: SetupCompany; onDraft: (c: SetupCompany) => void; onNext: () => void
+}) {
+  const [form, setForm] = useState<SetupCompany>(status?.company ?? draft)
+  const set = (k: keyof SetupCompany) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const save = useSaveCompany(onNext)
+  const taxOk = !form.companyTaxNumber?.trim() || /^\d{10,11}$/.test(form.companyTaxNumber.trim())
   return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+    <form className="space-y-4" onSubmit={(e) => {
+      e.preventDefault()
+      const input = { ...form, companyLegalName: text(form.companyLegalName ?? ''), companyTaxNumber: text(form.companyTaxNumber ?? ''), companyTaxOffice: text(form.companyTaxOffice ?? '') }
+      if (anonymous) { onDraft(input); onNext() } else save.mutate(input)
+    }}>
       <div>
-        <h2 className="text-lg font-semibold">İşletme bilgileri</h2>
-        <p className="text-sm text-muted-foreground">Fişte ve e-faturada kullanılır. Bilmediğiniz alanları boş bırakın; sonradan Ayarlar › Firma bölümünden doldurabilirsiniz.</p>
+        <h2 className="text-lg font-semibold">1. Şirket bilgileri</h2>
+        <p className="text-sm text-muted-foreground">Fişte, faturada ve raporlarda kullanılır. Bilmediğiniz alanları boş bırakın; program örnek bilgi doldurmaz.</p>
       </div>
-      {mustChangePassword && (
-        <Alert><ShieldCheck /><AlertDescription>Güvenlik için yönetici şifrenizi değiştirmeniz istenecek.</AlertDescription></Alert>
-      )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="İşletme adı (fişte görünen)"><Input value={form.companyName} onChange={set('companyName')} maxLength={200} required /></Field>
-        <Field label="Ticari unvan"><Input value={form.companyLegalName ?? ''} onChange={set('companyLegalName')} maxLength={300} /></Field>
-        <Field label="Vergi no / TC kimlik no"><Input value={form.companyTaxNumber ?? ''} onChange={set('companyTaxNumber')} inputMode="numeric" maxLength={11} /></Field>
+        <div className="sm:col-span-2"><Field label="İşletme adı (fişte görünen) *"><Input value={form.companyName} onChange={set('companyName')} maxLength={200} required autoFocus /></Field></div>
+        <div className="sm:col-span-2"><Field label="Ticari unvan"><Input value={form.companyLegalName ?? ''} onChange={set('companyLegalName')} maxLength={300} /></Field></div>
+        <Field label="Vergi no / TC kimlik no" error={taxOk ? undefined : 'Vergi no 10, TC kimlik no 11 haneli olmalı.'}>
+          <Input value={form.companyTaxNumber ?? ''} onChange={set('companyTaxNumber')} inputMode="numeric" maxLength={11} />
+        </Field>
         <Field label="Vergi dairesi"><Input value={form.companyTaxOffice ?? ''} onChange={set('companyTaxOffice')} maxLength={100} /></Field>
-        <Field label="Telefon"><Input value={form.companyPhone ?? ''} onChange={set('companyPhone')} maxLength={40} /></Field>
-        <Field label="E-posta"><Input type="email" value={form.companyEmail ?? ''} onChange={set('companyEmail')} maxLength={200} /></Field>
-        <div className="sm:col-span-2"><Field label="Adres"><Input value={form.companyAddress ?? ''} onChange={set('companyAddress')} maxLength={500} /></Field></div>
-        <div className="sm:col-span-2"><Field label="Fiş alt yazısı"><Input value={form.posReceiptFooter ?? ''} onChange={set('posReceiptFooter')} maxLength={300} /></Field></div>
       </div>
       {save.error != null && <p className="text-sm text-danger">{errorMessage(save.error)}</p>}
-      <StepFooter pending={save.isPending} disabled={!form.companyName.trim()} nextLabel="Kaydet ve devam" />
+      <StepFooter pending={save.isPending} disabled={!form.companyName.trim() || !taxOk} nextLabel={anonymous ? 'Devam' : 'Kaydet ve devam'} />
     </form>
   )
 }
 
+/** 2. Yönetici hesabı: ilk açılışta kullanıcı adı (e-posta) ve şifre burada belirlenir. */
+function AdminStep({ token, status, company, onBack, onNext }: {
+  token: string | null; status?: SetupStatus; company: SetupCompany; onBack: () => void; onNext: () => void
+}) {
+  const { login, status: authStatus } = useAuth()
+  const qc = useQueryClient()
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const [show, setShow] = useState(false)
+  const claim = useMutation({
+    mutationFn: async () => {
+      await setupApi.firstAdmin({ token: token!, fullName: fullName.trim(), email: email.trim(), password })
+      await login(email.trim(), password)
+      // 1. adımda girilen şirket bilgileri yeni yöneticinin oturumuyla kaydedilir.
+      if (company.companyName.trim()) await setupApi.saveCompany(company)
+    },
+    onSuccess: async () => {
+      try { sessionStorage.removeItem(TOKEN_KEY) } catch { /* yok */ }
+      // Sonraki adımlar güncel (az önce kaydedilen şirket adını içeren) bilgilerle açılsın.
+      await qc.invalidateQueries({ queryKey: ['setup'] })
+      await qc.fetchQuery({ queryKey: ['setup'], queryFn: setupApi.status })
+      void qc.invalidateQueries({ queryKey: [keys.publicSettings] })
+      toast.success('Yönetici hesabı oluşturuldu')
+      onNext()
+    },
+  })
+
+  if (authStatus === 'authenticated' && status) {
+    return (
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); onNext() }}>
+        <div>
+          <h2 className="text-lg font-semibold">2. Yönetici hesabı</h2>
+          <p className="text-sm text-muted-foreground">Bu bilgisayardaki yönetici hesabı hazır.</p>
+        </div>
+        <Alert><ShieldCheck /><AlertDescription><b>{status.adminName}</b> · kullanıcı adı: <b>{status.adminEmail}</b>. Şifreyi sağ üstteki kullanıcı menüsünden değiştirebilirsiniz.</AlertDescription></Alert>
+        <StepFooter onBack={onBack} />
+      </form>
+    )
+  }
+
+  const problems = [
+    !fullName.trim() && 'Ad soyad girin.',
+    !/^\S+@\S+\.\S+$/.test(email.trim()) && 'Kullanıcı adı olarak geçerli bir e-posta adresi girin.',
+    (password.length < 8 || !/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(password) || !/\d/.test(password)) && 'Şifre en az 8 karakter olmalı, harf ve rakam içermeli.',
+    password !== repeat && 'Şifreler aynı değil.',
+  ].filter(Boolean) as string[]
+  const touched = !!(fullName || email || password || repeat)
+
+  return (
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (problems.length === 0) claim.mutate() }}>
+      <div>
+        <h2 className="text-lg font-semibold">2. Yönetici hesabı oluşturun</h2>
+        <p className="text-sm text-muted-foreground">
+          Programa bu kullanıcı adı ve şifreyle gireceksiniz. Hazır bir demo hesabı yoktur. Şifreyi güvenli bir yere not edin.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Ad soyad *"><Input value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={150} autoFocus /></Field>
+        <Field label="Kullanıcı adı (e-posta) *"><Input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} placeholder="ornek@firma.com" /></Field>
+        <Field label="Şifre *" hint="En az 8 karakter, harf ve rakam">
+          <div className="relative">
+            <Input type={show ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="pr-10" />
+            <button type="button" onClick={() => setShow((s) => !s)} className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground" aria-label={show ? 'Şifreyi gizle' : 'Şifreyi göster'}>
+              {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
+        </Field>
+        <Field label="Şifre (tekrar) *"><Input type={show ? 'text' : 'password'} autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} /></Field>
+      </div>
+      {touched && problems.length > 0 && <ul className="list-disc space-y-0.5 pl-5 text-sm text-muted-foreground">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+      {claim.error != null && <p className="text-sm text-danger">{errorMessage(claim.error)}</p>}
+      <StepFooter onBack={onBack} pending={claim.isPending} disabled={problems.length > 0} nextLabel="Hesabı oluştur ve devam" />
+    </form>
+  )
+}
+
+/** 3. Şirket iletişim bilgileri. */
+function ContactStep({ status, onBack, onNext }: { status: SetupStatus; onBack: () => void; onNext: () => void }) {
+  const [form, setForm] = useState<SetupCompany>(status.company)
+  const set = (k: keyof SetupCompany) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const save = useSaveCompany(onNext)
+  return (
+    <form className="space-y-4" onSubmit={async (e) => {
+      e.preventDefault()
+      // Yalnız bu adımın alanları değişir; şirket adı / unvan / vergi bilgisi sunucudaki güncel değerden alınır (1. adım ezilmez).
+      const latest = (await setupApi.status()).company
+      save.mutate({
+        ...latest, companyPhone: text(form.companyPhone ?? ''), companyEmail: text(form.companyEmail ?? ''),
+        companyAddress: text(form.companyAddress ?? ''), posReceiptFooter: text(form.posReceiptFooter ?? ''),
+      })
+    }}>
+      <div>
+        <h2 className="text-lg font-semibold">3. Şirket iletişim bilgileri</h2>
+        <p className="text-sm text-muted-foreground">Fişte ve belgelerde görünür. Boş bırakılabilir.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Telefon"><Input value={form.companyPhone ?? ''} onChange={set('companyPhone')} maxLength={40} inputMode="tel" /></Field>
+        <Field label="E-posta"><Input type="email" value={form.companyEmail ?? ''} onChange={set('companyEmail')} maxLength={200} /></Field>
+        <div className="sm:col-span-2"><Field label="Adres"><Input value={form.companyAddress ?? ''} onChange={set('companyAddress')} maxLength={500} /></Field></div>
+        <div className="sm:col-span-2"><Field label="Fiş alt yazısı" hint="Örn. iade koşulları, teşekkür notu"><Input value={form.posReceiptFooter ?? ''} onChange={set('posReceiptFooter')} maxLength={300} /></Field></div>
+      </div>
+      {save.error != null && <p className="text-sm text-danger">{errorMessage(save.error)}</p>}
+      <StepFooter onBack={onBack} pending={save.isPending} onSkip={onNext} nextLabel="Kaydet ve devam" />
+    </form>
+  )
+}
+
+/** 4. Merkez Depo: programda tek depo vardır; burada adı ve adresi belirlenir. */
+function WarehouseStep({ status, onBack, onNext }: { status: SetupStatus; onBack: () => void; onNext: () => void }) {
+  const qc = useQueryClient()
+  const [name, setName] = useState(status.warehouse?.name ?? 'Merkez Depo')
+  const [address, setAddress] = useState(status.warehouse?.address ?? status.company.companyAddress ?? '')
+  const save = useMutation({
+    mutationFn: () => setupApi.saveWarehouse({ name: name.trim(), address: text(address) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['setup'] }); onNext() },
+  })
+  return (
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+      <div>
+        <h2 className="text-lg font-semibold">4. Merkez Depo</h2>
+        <p className="text-sm text-muted-foreground">
+          Tüm stok (ürün, hammadde, ambalaj) tek bir merkez depoda tutulur. Depo seçimi ya da depolar arası transfer yoktur. Aracıya yapılan
+          satış da bu depodan düşer. Başlangıç stoğunu kurulumdan sonra Stok › Sayım / Fire / Numune › Açılış stoğu ile girebilirsiniz.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Depo adı *"><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} /></Field>
+        <Field label="Depo kodu"><Input value={status.warehouse?.code ?? 'MRK'} disabled /></Field>
+        <div className="sm:col-span-2"><Field label="Adres"><Input value={address} onChange={(e) => setAddress(e.target.value)} maxLength={500} /></Field></div>
+      </div>
+      {save.error != null && <p className="text-sm text-danger">{errorMessage(save.error)}</p>}
+      <StepFooter onBack={onBack} pending={save.isPending} disabled={!name.trim()} nextLabel="Kaydet ve devam" />
+    </form>
+  )
+}
+
+/** 5. Etiket yazıcısı (atlanabilir). */
+function PrinterStep({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
+  const desktop = isDesktopApp()
+  const config = useQuery({ queryKey: ['labels-config'], queryFn: labelsApi.config })
+  const [printers, setPrinters] = useState<string[]>([])
+  const [selected, setSelected] = useState<string | null>(null)
+  useEffect(() => {
+    if (!desktop) return
+    void listPrinters().then((r) => setPrinters(r.printers)).catch(() => setPrinters([]))
+  }, [desktop])
+  const value = selected ?? config.data?.printerName ?? ''
+  const save = useMutation({
+    mutationFn: () => labelsApi.saveConfig({ ...config.data!, printerName: value || null }),
+    onSuccess: () => onNext(),
+  })
+  return (
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (config.data) save.mutate(); else onNext() }}>
+      <div>
+        <h2 className="text-lg font-semibold">5. Yazıcı ayarları <span className="text-sm font-normal text-muted-foreground">(şimdilik atlanabilir)</span></h2>
+        <p className="text-sm text-muted-foreground">
+          Xprinter gibi etiket yazıcısının Windows sürücüsü kurulu olmalıdır. Etiket ölçüsü ve kalibrasyon Barkod ve Etiket › Etiket Yazdırma
+          ekranından yapılır. Gerçek yazıcıyla deneme baskısı alınmadan baskı doğrulanmış sayılmaz.
+        </p>
+      </div>
+      {!desktop ? (
+        <Alert><Printer /><AlertDescription>Yazıcı listesi yalnız masaüstü uygulamasında görünür.</AlertDescription></Alert>
+      ) : printers.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Yüklü yazıcı bulunamadı.</p>
+      ) : (
+        <div className="grid gap-2">
+          {printers.map((p) => (
+            <label key={p} className={cn('flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm', value === p && 'border-gold/50 bg-gold-soft')}>
+              <input type="radio" name="printer" checked={value === p} onChange={() => setSelected(p)} />
+              {p}
+            </label>
+          ))}
+        </div>
+      )}
+      {save.error != null && <p className="text-sm text-danger">{errorMessage(save.error)}</p>}
+      <StepFooter onBack={onBack} pending={save.isPending} onSkip={onNext} nextLabel="Kaydet ve devam" />
+    </form>
+  )
+}
+
+/** 6. Yedekleme klasörü: ana yedek klasörü + isteğe bağlı ikinci kopya (başka disk / USB / bulut). */
 function BackupStep({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
   const overview = useQuery({ queryKey: ['backups'], queryFn: backupsApi.overview })
   const [folders, setFolders] = useState<string[] | null>(null)
@@ -154,13 +412,13 @@ function BackupStep({ onBack, onNext }: { onBack: () => void; onNext: () => void
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
       <div>
-        <h2 className="text-lg font-semibold">Yedeklerin ikinci kopyası</h2>
+        <h2 className="text-lg font-semibold">6. Yedekleme klasörü</h2>
         <p className="text-sm text-muted-foreground">
           Program her gün ve her güncellemeden önce otomatik yedek alır. Bilgisayar arızasına karşı yedeğin bir kopyası başka bir diske, USB belleğe
-          ya da bulut eşitleme klasörüne (OneDrive, Google Drive) yazılmalıdır.
+          ya da bulut eşitleme klasörüne (OneDrive, Google Drive) de yazılmalıdır.
         </p>
       </div>
-      {overview.data?.directory && <p className="text-xs text-muted-foreground">Ana yedek klasörü: <span className="break-all">{overview.data.directory}</span></p>}
+      {overview.data?.directory && <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs">Ana yedek klasörü: <span className="break-all font-medium">{overview.data.directory}</span></p>}
       {current.length > 0 && (
         <ul className="divide-y rounded-lg border">
           {current.map((f) => (
@@ -188,49 +446,7 @@ function BackupStep({ onBack, onNext }: { onBack: () => void; onNext: () => void
   )
 }
 
-function PrinterStep({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
-  const desktop = isDesktopApp()
-  const config = useQuery({ queryKey: ['labels-config'], queryFn: labelsApi.config })
-  const [printers, setPrinters] = useState<string[]>([])
-  const [selected, setSelected] = useState<string | null>(null)
-  useEffect(() => {
-    if (!desktop) return
-    void listPrinters().then((r) => setPrinters(r.printers)).catch(() => setPrinters([]))
-  }, [desktop])
-  const value = selected ?? config.data?.printerName ?? ''
-  const save = useMutation({
-    mutationFn: () => labelsApi.saveConfig({ ...config.data!, printerName: value || null }),
-    onSuccess: () => onNext(),
-  })
-  return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (config.data) save.mutate(); else onNext() }}>
-      <div>
-        <h2 className="text-lg font-semibold">Barkod etiket yazıcısı</h2>
-        <p className="text-sm text-muted-foreground">
-          Xprinter gibi etiket yazıcısının Windows sürücüsü kurulu olmalıdır. Etiket ölçüsü ve kalibrasyon Barkod İşlemleri › Etiket Yazdır ekranından yapılır.
-          Gerçek yazıcıyla bir deneme baskısı alınmadan baskı doğrulanmış sayılmaz.
-        </p>
-      </div>
-      {!desktop ? (
-        <Alert><Printer /><AlertDescription>Yazıcı listesi yalnız masaüstü uygulamasında görünür. Tarayıcıda etiketler tarayıcının yazdırma penceresiyle basılır.</AlertDescription></Alert>
-      ) : printers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Yüklü yazıcı bulunamadı.</p>
-      ) : (
-        <div className="grid gap-2">
-          {printers.map((p) => (
-            <label key={p} className={cn('flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm', value === p && 'border-gold/50 bg-gold-soft')}>
-              <input type="radio" name="printer" checked={value === p} onChange={() => setSelected(p)} />
-              {p}
-            </label>
-          ))}
-        </div>
-      )}
-      {save.error != null && <p className="text-sm text-danger">{errorMessage(save.error)}</p>}
-      <StepFooter onBack={onBack} pending={save.isPending} onSkip={onNext} nextLabel="Kaydet ve devam" />
-    </form>
-  )
-}
-
+/** 7. Kurulumu tamamla. */
 function FinishStep({ onBack }: { onBack: () => void }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -244,15 +460,17 @@ function FinishStep({ onBack }: { onBack: () => void }) {
   })
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); complete.mutate() }}>
-      <h2 className="text-lg font-semibold">Hazır</h2>
+      <h2 className="text-lg font-semibold">7. Kurulumu tamamla</h2>
+      <p className="text-sm text-muted-foreground">Program boş bir işletme kaydıyla başlar: ürün, müşteri, stok, satış, cari ve finans kaydı yoktur.</p>
       <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-        <li>Ürünlerinizi ekleyin ya da eski barkod listenizi Barkod İşlemleri › Barkod İçe Aktar ile yükleyin.</li>
-        <li>Kasiyer ve diğer kullanıcıları Kullanıcılar ekranından açın.</li>
+        <li>Ürünlerinizi ekleyin ya da eski barkod listenizi Barkod ve Etiket › Barkod İçe Aktarma ile yükleyin.</li>
+        <li>Başlangıç stoğunu Stok › Sayım / Fire / Numune › Açılış stoğu ile girin.</li>
+        <li>Kasiyer ve diğer kullanıcıları Kullanıcılar ve Yetkiler ekranından açın.</li>
         <li>Banka POS cihazı ve e-Fatura entegratörü henüz programa bağlı değildir: kart çekimi cihazdan yapılır, e-belgeler taslak olarak hazırlanır.</li>
-        <li>Yedekler Ayarlar › Yedekleme ekranından izlenir; bir kez "Geri yükleme testi" yapmanız önerilir.</li>
+        <li>Yedekleri Ayarlar › Yedekleme ekranından izleyin; bir kez "Geri yükleme testi" yapmanız önerilir.</li>
       </ul>
       {complete.error != null && <p className="text-sm text-danger">{errorMessage(complete.error)}</p>}
-      <StepFooter onBack={onBack} pending={complete.isPending} nextLabel="Kurulumu bitir" />
+      <StepFooter onBack={onBack} pending={complete.isPending} nextLabel="Kurulumu tamamla" />
     </form>
   )
 }

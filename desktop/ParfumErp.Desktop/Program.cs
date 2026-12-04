@@ -13,7 +13,7 @@ namespace ParfumErp.Desktop;
 /// <item>Kurulum klasöründen çalıştırılınca (masaüstü kısayolu) → uygulama penceresi.</item>
 /// <item><c>--uninstall</c> → kaldırma (Uygulamalar ve özellikler).</item>
 /// </list>
-/// Otomasyon / test: <c>--install --silent [--install-dir D] [--no-demo] [--no-shortcuts] [--no-register] [--no-launch] [--connection CS]</c>,
+/// Otomasyon / test: <c>--install --silent [--fresh] [--install-dir D] [--no-demo] [--no-shortcuts] [--no-register] [--no-launch] [--connection CS]</c>,
 /// <c>--app [--headless] [--exit-after SN] [--devtools]</c>.
 /// </summary>
 internal static class Program
@@ -168,12 +168,14 @@ internal static class Program
             DesktopShortcut: !args.Has("--no-shortcuts"),
             StartMenuShortcut: !args.Has("--no-shortcuts"),
             RegisterUninstall: !args.Has("--no-register"),
-            ConnectionOverride: args.Value("--connection"));
+            ConnectionOverride: args.Value("--connection"),
+            FreshInstall: args.Has("--fresh"));
         var installer = new Installer(options, new Progress<StepUpdate>(u =>
             Log.Info($"[{u.Step + 1}/{Installer.Steps.Length}] {Installer.Steps[u.Step]}: {u.State} {u.Detail}")));
         try
         {
             Task.Run(() => installer.RunAsync(CancellationToken.None)).GetAwaiter().GetResult();
+            Log.Info($"Veritabanı: {installer.DatabaseSummary}" + (installer.ArchiveFolder is { } a ? $" · eski kurulum arşivi: {a}" : ""));
             if (!args.Has("--no-launch"))
             {
                 installer.LaunchInstalledApp();

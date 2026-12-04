@@ -11,7 +11,12 @@ internal sealed record InstallOptions(
     bool StartMenuShortcut = true,
     bool RegisterUninstall = true,
     /// <summary>LocalDB yerine başka bir SQL Server (test / ağ sunucusu).</summary>
-    string? ConnectionOverride = null);
+    string? ConnectionOverride = null,
+    /// <summary>
+    /// Temiz kurulum: mevcut kurulum güncellenmez. Eski veritabanı doğrulanmış olarak yedeklenir, LocalDB'den ayrılır (silinmez) ve eski
+    /// veri klasörü bütünüyle arşive taşınır; yeni program yeni adlı, boş bir veritabanıyla başlar. Eski veriler aktarılmaz.
+    /// </summary>
+    bool FreshInstall = false);
 
 internal enum StepState { Pending, Running, Done, Skipped, Failed }
 
@@ -28,6 +33,7 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
         "Sistem kontrolü",
         "Uygulama penceresi bileşeni (Microsoft Edge WebView2)",
         "Veritabanı motoru (Microsoft SQL Server LocalDB)",
+        "Eski kurulumun yedeklenmesi ve arşivlenmesi (temiz kurulum)",
         "Uygulama dosyaları",
         "Veritabanı ve başlangıç ayarları",
         "Kısayollar",
@@ -37,14 +43,197 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
 
     public async Task RunAsync(CancellationToken ct)
     {
-        Log.Info($"Kurulum başladı: sürüm {AppPaths.Version}, hedef {options.InstallDir}, demo={options.DemoData}");
+        Log.Info($"Kurulum başladı: sürüm {AppPaths.Version}, hedef {options.InstallDir}, demo={options.DemoData}, temiz kurulum={options.FreshInstall}");
         await StepAsync(0, CheckSystemAsync, ct);
         await StepAsync(1, EnsureWebView2Async, ct);
         await StepAsync(2, EnsureLocalDbAsync, ct);
-        await StepAsync(3, CopyFilesAsync, ct);
-        await StepAsync(4, PrepareDatabaseAsync, ct);
-        await StepAsync(5, CreateShortcutsAsync, ct);
+        await StepAsync(3, ArchiveExistingAsync, ct);
+        await StepAsync(4, CopyFilesAsync, ct);
+        await StepAsync(5, PrepareDatabaseAsync, ct);
+        await StepAsync(6, CreateShortcutsAsync, ct);
         Log.Info("Kurulum tamamlandı.");
+    }
+
+    /// <summary>Kurulumun sonucu (kullanıcıya gösterilir).</summary>
+    public string? DatabaseSummary { get; private set; }
+    public string? ArchiveFolder { get; private set; }
+    public bool UsesSetupWizardAdmin { get; private set; }
+
+    /// <summary>Eski kurulumların arşiv kökü: %LOCALAPPDATA%\ParfumERP-Arsiv (veri klasörünün kardeşi; yeni kurulum ona dokunmaz).</summary>
+    public static string ArchiveRoot => Path.Combine(Path.GetDirectoryName(AppPaths.DataRoot)!, AppPaths.AppId + "-Arsiv");
+
+    /// <summary>
+    /// Temiz kurulumda eski kurulumu güvenle kenara alır. Sıra: çalışan programı kapat → eski veritabanının yedeği (COPY_ONLY + CHECKSUM)
+    /// → yedeği doğrula (RESTORE VERIFYONLY) ve SHA-256 yaz → veritabanını LocalDB'den ayır (silinmez) → veri klasörünü arşive taşı.
+    /// Herhangi bir adım başarısız olursa kurulum durur; hiçbir dosya ya da veritabanı silinmez (ayrılan veritabanı geri bağlanır).
+    /// </summary>
+    private async Task<string?> ArchiveExistingAsync(CancellationToken ct)
+    {
+        if (!options.FreshInstall)
+        {
+            return "Gerekmedi — güncelleme / ilk kurulum";
+        }
+
+        var old = AppConfig.Load();
+        if (old is null && !Directory.Exists(AppPaths.DataRoot))
+        {
+            return "Gerekmedi — bu bilgisayarda eski kurulum yok";
+        }
+
+        var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        var archive = Path.Combine(ArchiveRoot, "temiz-kurulum-oncesi-" + stamp);
+        Directory.CreateDirectory(archive);
+        ArchiveFolder = archive;
+        var notes = new List<string>
+        {
+            $"Altaylı Parfüme temiz kurulum arşivi — {DateTime.Now:dd.MM.yyyy HH:mm:ss}",
+            $"Yeni sürüm: {AppPaths.Version}. Eski veriler yeni programa AKTARILMADI; bu klasör geri dönüş içindir.",
+            "",
+        };
+
+        if (old?.InstallDir is { Length: > 0 } oldDir)
+        {
+            WindowsIntegration.StopRunningCopies(oldDir);
+        }
+
+        string? detachedName = null;
+        string? oldMaster = null;
+        if (old is { UsesLocalDb: true } && !string.IsNullOrWhiteSpace(old.ConnectionString))
+        {
+            progress.Report(new StepUpdate(3, StepState.Running, $"Eski veritabanı ({old.DatabaseName}) yedekleniyor…"));
+            await Prerequisites.StartLocalDbAsync(ct);
+            oldMaster = new SqlConnectionStringBuilder(old.ConnectionString) { InitialCatalog = "master" }.ConnectionString;
+            await using var connection = new SqlConnection(oldMaster);
+            await connection.OpenAsync(ct);
+            if (await DatabaseExistsAsync(connection, old.DatabaseName, ct))
+            {
+                var bak = Path.Combine(archive, $"{old.DatabaseName}-temiz-kurulum-oncesi-{stamp}.bak");
+                var quoted = Quote(old.DatabaseName);
+                await ExecAsync(connection, $"BACKUP DATABASE {quoted} TO DISK = @f WITH COPY_ONLY, CHECKSUM, INIT, NAME = N'Temiz kurulum öncesi'", ct, ("@f", bak));
+                await ExecAsync(connection, "RESTORE VERIFYONLY FROM DISK = @f WITH CHECKSUM", ct, ("@f", bak));
+                var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(bak)));
+                await File.WriteAllTextAsync(bak + ".sha256", $"{hash}  {Path.GetFileName(bak)}{Environment.NewLine}", ct);
+                notes.Add($"Eski veritabanı yedeği (doğrulandı): {Path.GetFileName(bak)}  SHA-256 {hash}");
+                Log.Info($"Eski veritabanı yedeklendi ve doğrulandı: {bak}");
+
+                progress.Report(new StepUpdate(3, StepState.Running, "Eski veritabanı LocalDB'den ayrılıyor (silinmez)…"));
+                await ExecAsync(connection, $"ALTER DATABASE {quoted} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; EXEC sp_detach_db @n, 'true';", ct,
+                    ("@n", old.DatabaseName));
+                detachedName = old.DatabaseName;
+                notes.Add($"Eski veritabanı '{old.DatabaseName}' LocalDB'den ayrıldı; .mdf/.ldf dosyaları aşağıdaki 'eski-veri-klasoru\\data' içindedir.");
+            }
+            else
+            {
+                notes.Add($"Eski config'teki veritabanı '{old.DatabaseName}' LocalDB'de bulunamadı (yedek alınacak bir şey yok).");
+            }
+        }
+        else if (old is not null)
+        {
+            notes.Add($"Eski kurulum harici SQL Server kullanıyordu; o veritabanına dokunulmadı: {new SqlConnectionStringBuilder(old.ConnectionString).DataSource} / {old.DatabaseName}");
+        }
+
+        SqlConnection.ClearAllPools();
+        var movedData = Path.Combine(archive, "eski-veri-klasoru");
+        try
+        {
+            if (Directory.Exists(AppPaths.DataRoot))
+            {
+                progress.Report(new StepUpdate(3, StepState.Running, "Eski veri klasörü arşive taşınıyor…"));
+                // Kapatılan programın tarayıcı bileşeni (WebView2) dosyaları birkaç saniye tutabilir: kısa aralıklarla yeniden denenir.
+                for (var attempt = 1; ; attempt++)
+                {
+                    try
+                    {
+                        Directory.Move(AppPaths.DataRoot, movedData);
+                        break;
+                    }
+                    catch (Exception ex) when (attempt < 15 && ex is IOException or UnauthorizedAccessException)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(1), ct);
+                    }
+                }
+
+                notes.Add($"Eski veri klasörü (ayarlar, veritabanı dosyaları, eski yedekler, günlükler): eski-veri-klasoru  (önceki yeri: {AppPaths.DataRoot})");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Taşınamadıysa eski kurulum bozulmasın: ayrılan veritabanı geri bağlanır, kurulum durur.
+            if (detachedName is not null && oldMaster is not null)
+            {
+                await ReattachAsync(oldMaster, detachedName, Path.Combine(AppPaths.DatabaseDir, detachedName + ".mdf"),
+                    Path.Combine(AppPaths.DatabaseDir, detachedName + "_log.ldf"));
+            }
+
+            throw new InstallException(
+                $"Eski veri klasörü arşive taşınamadı ({ex.Message}). Kurulum durduruldu; eski kurulum ve veritabanı olduğu gibi duruyor. " +
+                "Açık programları (ParfumERP, Gezgin pencereleri) kapatıp tekrar deneyin.");
+        }
+
+        notes.Add("");
+        notes.Add("Geri dönmek için: eski-veri-klasoru içindeki .mdf/.ldf dosyalarını SQL Server LocalDB'ye bağlayın ya da .bak yedeğini geri yükleyin.");
+        await File.WriteAllLinesAsync(Path.Combine(archive, "BENIOKU.txt"), notes, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true), ct);
+        return $"Eski veriler yedeklendi ve arşivlendi (silinmedi): {archive}";
+    }
+
+    private static string Quote(string name) => "[" + name.Replace("]", "]]") + "]";
+
+    private static async Task<bool> DatabaseExistsAsync(SqlConnection master, string name, CancellationToken ct)
+    {
+        await using var command = master.CreateCommand();
+        command.CommandText = "SELECT DB_ID(@n)";
+        command.Parameters.AddWithValue("@n", name);
+        return await command.ExecuteScalarAsync(ct) is not (null or DBNull);
+    }
+
+    private static async Task ExecAsync(SqlConnection connection, string sql, CancellationToken ct, params (string Name, object Value)[] args)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.CommandTimeout = 600;
+        foreach (var (name, value) in args)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        await command.ExecuteNonQueryAsync(ct);
+    }
+
+    private static async Task ReattachAsync(string master, string name, string mdf, string ldf)
+    {
+        try
+        {
+            await using var connection = new SqlConnection(master);
+            await connection.OpenAsync();
+            await ExecAsync(connection, $"CREATE DATABASE {Quote(name)} ON (FILENAME = @m), (FILENAME = @l) FOR ATTACH", CancellationToken.None,
+                ("@m", mdf), ("@l", ldf));
+            Log.Info($"Eski veritabanı geri bağlandı: {name}");
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Eski veritabanı geri bağlanamadı ({name}); dosyalar yerinde: {mdf}", ex);
+        }
+    }
+
+    /// <summary>
+    /// Yeni kurulum için kullanılmayan bir veritabanı adı: LocalDB'de bu adla bağlı veritabanı ya da veri klasöründe bu adla dosya varsa
+    /// sonuna sayı eklenir (eski bir veritabanına asla bağlanılmaz / dosyası yeniden bağlanmaz).
+    /// </summary>
+    private static async Task<string> FreeDatabaseNameAsync(CancellationToken ct)
+    {
+        await Prerequisites.StartLocalDbAsync(ct);
+        await using var connection = new SqlConnection(new SqlConnectionStringBuilder(AppConfig.LocalDbConnection("master")).ConnectionString);
+        await connection.OpenAsync(ct);
+        for (var i = 1; i < 100; i++)
+        {
+            var name = i == 1 ? AppConfig.FreshDatabaseName : $"{AppConfig.FreshDatabaseName}_{i}";
+            if (!await DatabaseExistsAsync(connection, name, ct) && !File.Exists(Path.Combine(AppPaths.DatabaseDir, name + ".mdf")))
+            {
+                return name;
+            }
+        }
+
+        throw new InstallException("Yeni veritabanı için kullanılabilir bir ad bulunamadı.");
     }
 
     private async Task StepAsync(int index, Func<CancellationToken, Task<string?>> action, CancellationToken ct)
@@ -130,16 +319,27 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
 
     private async Task<string?> PrepareDatabaseAsync(CancellationToken ct)
     {
+        // Temiz kurulumda eski veri klasörü arşive taşındığı için burada config yoktur: her şey sıfırdan oluşturulur.
         var existing = AppConfig.Load();
+        if (options.FreshInstall && existing is not null)
+        {
+            throw new InstallException("Temiz kurulum: eski ayar dosyası hâlâ yerinde. Güvenlik için kurulum durduruldu (eski veritabanına bağlanılmadı).");
+        }
+
+        // Demo verisiz yeni kurulumda yönetici hesabını kullanıcı ilk açılış sihirbazında kendisi oluşturur (kurulum anahtarıyla).
+        // Yer tutucu yöneticinin şifresi rastgele ve kimseye gösterilmez.
+        var wizardAdmin = existing is null && !options.DemoData && options.ConnectionOverride is null;
         var config = existing ?? new AppConfig
         {
             JwtSecret = AppConfig.NewSecret(),
             DemoData = options.DemoData,
             // Demo verisiz (gerçek kullanım) kurulumda hazır hesaplar ilk girişte şifre değiştirmek zorundadır.
             ForcePasswordChange = !options.DemoData,
-            InitialAdminPassword = options.InitialAdminPassword,
+            InitialAdminPassword = wizardAdmin ? AppConfig.NewTemporaryPassword() : options.InitialAdminPassword,
+            SetupToken = wizardAdmin ? AppConfig.NewSetupToken() : null,
             InstalledAt = DateTime.Now,
         };
+        UsesSetupWizardAdmin = wizardAdmin;
 
         if (options.ConnectionOverride is { } custom)
         {
@@ -149,9 +349,15 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
         }
         else if (existing is null || string.IsNullOrWhiteSpace(config.ConnectionString))
         {
+            // Yeni kurulum: eski "ParfumErp" adından farklı, kullanılmayan bir ad ve yeni veri klasöründe yeni dosyalar.
+            config.DatabaseName = await FreeDatabaseNameAsync(ct);
             config.ConnectionString = AppConfig.LocalDbConnection(config.DatabaseName);
             config.UsesLocalDb = true;
         }
+
+        DatabaseSummary = config.UsesLocalDb
+            ? $"{AppConfig.LocalDbServer} › {config.DatabaseName}  ({Path.Combine(AppPaths.DatabaseDir, config.DatabaseName + ".mdf")})"
+            : $"{new SqlConnectionStringBuilder(config.ConnectionString).DataSource} › {config.DatabaseName}";
 
         config.InstallDir = options.InstallDir;
         config.InstalledVersion = AppPaths.Version;
@@ -159,19 +365,19 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
 
         if (config.UsesLocalDb)
         {
-            progress.Report(new StepUpdate(4, StepState.Running, "Veritabanı motoru başlatılıyor…"));
+            progress.Report(new StepUpdate(5, StepState.Running, "Veritabanı motoru başlatılıyor…"));
             await Prerequisites.StartLocalDbAsync(ct);
         }
 
-        var dbProgress = new Progress<ServerProgress>(p => progress.Report(new StepUpdate(4, StepState.Running, p.Message, p.Fraction)));
+        var dbProgress = new Progress<ServerProgress>(p => progress.Report(new StepUpdate(5, StepState.Running, p.Message, p.Fraction)));
         await using var server = new ServerHost();
         server.Build(config, ServerHost.PickPort(config.Port), dbProgress);
         await server.InitializeDatabaseAsync(config, dbProgress, ct);
         config.InitialAdminPassword = null;
 
         return existing is null
-            ? config.DemoData ? "Veritabanı oluşturuldu, demo veriler yüklendi" : "Veritabanı oluşturuldu (boş işletme)"
-            : "Mevcut veritabanı korundu ve güncellendi";
+            ? (config.DemoData ? "Yeni veritabanı oluşturuldu, demo veriler yüklendi: " : "Yeni ve boş veritabanı oluşturuldu: ") + DatabaseSummary
+            : "Mevcut veritabanı korundu ve güncellendi: " + DatabaseSummary;
     }
 
     private Task<string?> CreateShortcutsAsync(CancellationToken ct)

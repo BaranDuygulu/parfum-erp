@@ -78,14 +78,10 @@ export const router = createBrowserRouter([
   { path: '/login', element: <Suspense fallback={<FullScreenLoader />}><LoginPage /></Suspense> },
   // İlk kurulum sihirbazı (yönetici): menüsüz tam ekran.
   {
+    // Temiz kurulumun ilk açılışında oturum yoktur: sayfa kurulum anahtarını ve yetkiyi kendisi denetler
+    // (anahtar yoksa / yönetici zaten oluşturulduysa giriş ekranına, yönetici değilse ana sayfaya yönlendirir).
     path: '/setup',
-    element: (
-      <RequireAuth>
-        <RequirePermission permissions={[P.SettingsManage]}>
-          <Suspense fallback={<FullScreenLoader />}><SetupWizardPage /></Suspense>
-        </RequirePermission>
-      </RequireAuth>
-    ),
+    element: <Suspense fallback={<FullScreenLoader />}><SetupWizardPage /></Suspense>,
   },
   // Aracı satıcı portalı: ana işletme menüsü olmadan, telefon yerleşiminde.
   {
