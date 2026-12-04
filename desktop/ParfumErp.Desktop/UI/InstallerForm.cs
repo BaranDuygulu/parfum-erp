@@ -16,6 +16,12 @@ internal sealed class InstallerForm : Form
     private readonly Button _browse = Theme.SecondaryButton("Değiştir…");
     private readonly CheckBox _demo = new() { AutoSize = true, Checked = false, Font = Theme.Body, Text = "Demo verileri ekle — yalnızca tanıtım/test için; müşteri kurulumu için kapalı bırakın" };
     private readonly CheckBox _desktop = new() { AutoSize = true, Checked = true, Font = Theme.Body, Text = "Masaüstüne kısayol ekle" };
+    private readonly CheckBox _phone = new()
+    {
+        AutoSize = true, Checked = true, Font = Theme.Body, MaximumSize = new Size(600, 0),
+        Text = "Telefondan erişim (aracı portalı): Tailscale'i kur ve ayarla — Tailscale hesabına giriş tarayıcıda istenir",
+    };
+    private readonly CheckBox _noSleep = new() { AutoSize = true, Checked = true, Font = Theme.Body, Text = "Prize takılıyken bilgisayar uykuya geçmesin (telefon erişimi için önerilir)" };
     private readonly RadioButton _modeUpdate = new() { AutoSize = true, Checked = true, Font = Theme.Body, Text = "Güncelle — mevcut veritabanı, kullanıcılar ve ayarlar korunur" };
     private readonly RadioButton _modeFresh = new() { AutoSize = true, Font = Theme.Body, Text = "Temiz kurulum — yeni ve boş veritabanı (eski veriler aktarılmaz)" };
     private readonly Label _dbInfo = new() { AutoSize = true, Font = Theme.Small, ForeColor = Theme.Ink, MaximumSize = new Size(600, 0), Margin = new Padding(0, 4, 0, 12) };
@@ -151,8 +157,13 @@ internal sealed class InstallerForm : Form
         _demo.Margin = new Padding(0, 4, 0, 2);
         body.Controls.Add(_demo);
 
-        _desktop.Margin = new Padding(0, 2, 0, 14);
+        _desktop.Margin = new Padding(0, 2, 0, 2);
         body.Controls.Add(_desktop);
+        _phone.Margin = new Padding(0, 2, 0, 2);
+        body.Controls.Add(_phone);
+        _noSleep.Margin = new Padding(0, 2, 0, 14);
+        body.Controls.Add(_noSleep);
+        _phone.CheckedChanged += (_, _) => { if (!_phone.Checked) _noSleep.Checked = false; };
 
         var steps = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true, BackColor = Color.White, Padding = new Padding(12, 8, 12, 8) };
         steps.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 30));
@@ -272,7 +283,7 @@ internal sealed class InstallerForm : Form
         var firstRunPassword = demo ? null : AppConfig.NewTemporaryPassword();
         var options = new InstallOptions(_dir.Text, DemoData: demo, InitialAdminPassword: firstRunPassword, DesktopShortcut: _desktop.Checked,
             StartMenuShortcut: _defaults.Shortcuts, RegisterUninstall: _defaults.Register, ConnectionOverride: _defaults.ConnectionOverride,
-            FreshInstall: Fresh);
+            FreshInstall: Fresh, PhoneAccess: _phone.Checked, PreventSleepOnAc: _noSleep.Checked);
         var installer = new Installer(options, new Progress<StepUpdate>(OnStep));
         _spin.Start();
         try
@@ -285,12 +296,15 @@ internal sealed class InstallerForm : Form
                 ? "Kurulum tamamlandı. Program açılıyor… Giriş ekranındaki \"Yönetici\" düğmesiyle demo hesabına girebilirsiniz."
                 : "Kurulum tamamlandı. Program açılıyor…";
             _busy = false;
-            if (installer.UsesSetupWizardAdmin || options.FreshInstall)
+            if (installer.UsesSetupWizardAdmin || options.FreshInstall || options.PhoneAccess)
             {
                 MessageBox.Show(this,
                     "Kurulum tamamlandı.\n\n" +
                     $"Kullanılan veritabanı: {installer.DatabaseSummary}\n" +
                     (installer.ArchiveFolder is { } archive ? $"Eski kurulumun yedeği ve arşivi: {archive}\n" : "") +
+                    (installer.PhoneUrl is { } phone
+                        ? $"Telefon adresi (aracıya gönderin): {phone}/telefona-yukle\n"
+                        : options.PhoneAccess ? "Telefon erişimi tamamlanamadı; ayrıntı kurulum adımlarında. Sonra: ParfumERP.exe --setup-phone-access\n" : "") +
                     (installer.UsesSetupWizardAdmin ? "\nProgram açılınca ilk kurulum sihirbazı gelecek: yönetici kullanıcı adı ve şifrenizi orada oluşturun." : ""),
                     "Kurulum özeti", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
@@ -381,6 +395,8 @@ internal sealed class InstallerForm : Form
         _demo.Enabled = enabled;
         _modeUpdate.Enabled = enabled;
         _modeFresh.Enabled = enabled;
+        _phone.Enabled = enabled;
+        _noSleep.Enabled = enabled;
         _desktop.Enabled = enabled;
         _close.Enabled = true;
     }

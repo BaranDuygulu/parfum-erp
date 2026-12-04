@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { Copy, MessageCircle, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -7,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input'
 import { useLocalStorage } from '@/hooks'
 import { isLocalAddress, phoneInstallLink } from '@/lib/pwa-install'
+import { phoneAccessApi } from '@/services'
 
 /**
  * Yöneticinin aracıya "telefona yükle" bağlantısını göndermesi. Masaüstü program 127.0.0.1'de çalıştığı için telefonun ulaşabileceği
@@ -15,7 +17,10 @@ import { isLocalAddress, phoneInstallLink } from '@/lib/pwa-install'
 export function PhoneInstallShareDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const local = isLocalAddress()
   const [saved, setSaved] = useLocalStorage<string>('perp.phoneBaseUrl', '')
-  const [draft, setDraft] = useState(saved)
+  // Kurulum telefon erişimini (Tailscale) ayarladıysa adres kendiliğinden gelir; elle girilmiş adres önceliklidir.
+  const configured = useQuery({ queryKey: ['phone-access'], queryFn: phoneAccessApi.get, enabled: open && local, staleTime: 60_000 })
+  const [typed, setDraft] = useState<string | null>(null)
+  const draft = typed ?? (saved || configured.data?.url || '')
   const link = phoneInstallLink(local ? draft : window.location.origin) ?? ''
   const valid = link !== ''
   const message = `Altaylı Parfüme'yi telefonunuza yüklemek için bu bağlantıyı açın: ${link}`

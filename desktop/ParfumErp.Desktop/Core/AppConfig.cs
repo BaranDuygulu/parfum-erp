@@ -20,6 +20,9 @@ internal sealed class AppConfig
     /// </summary>
     public string? SetupToken { get; set; }
 
+    /// <summary>Telefon erişimi (Tailscale serve) kurulduysa güvenli adres, ör. https://altayli-dukkan.tailxxxx.ts.net</summary>
+    public string? PhoneUrl { get; set; }
+
     public static string NewSetupToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
 
     public string InstallDir { get; set; } = "";

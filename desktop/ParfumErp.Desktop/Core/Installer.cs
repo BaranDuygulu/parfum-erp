@@ -16,7 +16,11 @@ internal sealed record InstallOptions(
     /// Temiz kurulum: mevcut kurulum güncellenmez. Eski veritabanı doğrulanmış olarak yedeklenir, LocalDB'den ayrılır (silinmez) ve eski
     /// veri klasörü bütünüyle arşive taşınır; yeni program yeni adlı, boş bir veritabanıyla başlar. Eski veriler aktarılmaz.
     /// </summary>
-    bool FreshInstall = false);
+    bool FreshInstall = false,
+    /// <summary>Telefon erişimi: arka plan sunucusu + Tailscale kurulumu/bağlantısı + https yayını (aracı portalı için).</summary>
+    bool PhoneAccess = false,
+    /// <summary>Prize takılıyken bilgisayar uykuya geçmesin (telefon erişimi kesilmesin). Pil ve ekran ayarlarına dokunulmaz.</summary>
+    bool PreventSleepOnAc = false);
 
 internal enum StepState { Pending, Running, Done, Skipped, Failed }
 
@@ -37,6 +41,7 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
         "Uygulama dosyaları",
         "Veritabanı ve başlangıç ayarları",
         "Kısayollar",
+        "Telefon erişimi (Tailscale)",
     ];
 
     public string InstalledExe => Path.Combine(options.InstallDir, AppPaths.ExeFileName);
@@ -51,7 +56,43 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
         await StepAsync(4, CopyFilesAsync, ct);
         await StepAsync(5, PrepareDatabaseAsync, ct);
         await StepAsync(6, CreateShortcutsAsync, ct);
+        await StepAsync(7, PhoneAccessStepAsync, ct);
         Log.Info("Kurulum tamamlandı.");
+    }
+
+    /// <summary>Telefon erişimi kurulduysa adresi (https://...).</summary>
+    public string? PhoneUrl { get; private set; }
+
+    /// <summary>Telefon erişimi adımı. Başarısız olursa kurulumun geri kalanı bozulmaz; neden ekranda yazar (sonra --setup-phone-access).</summary>
+    private async Task<string?> PhoneAccessStepAsync(CancellationToken ct)
+    {
+        if (!options.PhoneAccess && !options.PreventSleepOnAc)
+        {
+            return "Gerekmedi — seçilmedi";
+        }
+
+        var config = AppConfig.Load() ?? throw new InstallException("Ayar dosyası bulunamadı.");
+        var notes = new List<string>();
+        if (options.PreventSleepOnAc)
+        {
+            notes.Add(PhoneAccessSetup.PreventSleepOnAc());
+        }
+
+        if (options.PhoneAccess)
+        {
+            try
+            {
+                PhoneUrl = await PhoneAccessSetup.RunAsync(config, new Progress<string>(m => progress.Report(new StepUpdate(7, StepState.Running, m))), ct);
+                notes.Add("Telefon adresi: " + PhoneUrl);
+            }
+            catch (Exception ex) when (ex is InstallException or IOException or HttpRequestException or InvalidOperationException)
+            {
+                Log.Error("Telefon erişimi kurulamadı", ex);
+                notes.Add($"Telefon erişimi tamamlanamadı: {ex.Message} Sonra tekrar denemek için: ParfumERP.exe --setup-phone-access");
+            }
+        }
+
+        return string.Join(" · ", notes);
     }
 
     /// <summary>Kurulumun sonucu (kullanıcıya gösterilir).</summary>
