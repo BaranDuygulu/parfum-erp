@@ -76,6 +76,8 @@ function Wizard({ firstRunToken }: { firstRunToken: string | null }) {
   const anonymous = authStatus !== 'authenticated'
   const [step, setStep] = useState(0)
   const [company, setCompany] = useState<SetupCompany>(emptyCompany)
+  // Yönetici formu adımlar arasında geri/ileri gidilince kaybolmasın (yalnız bellekte; hiçbir yere yazılmaz).
+  const [adminForm, setAdminForm] = useState<AdminForm>(emptyAdmin)
   const status = useQuery({ queryKey: ['setup'], queryFn: setupApi.status, enabled: !anonymous })
   // Masaüstü her açılışta anahtarla /setup açabilir: kurulum bittiyse doğrudan programa geçilir.
   if (!anonymous && status.data?.completed && firstRunToken === null && readSetupToken()) {
@@ -126,7 +128,7 @@ function Wizard({ firstRunToken }: { firstRunToken: string | null }) {
           ) : step === 0 ? (
             <CompanyStep anonymous={anonymous} status={data} draft={company} onDraft={setCompany} onNext={() => go(1)} />
           ) : step === 1 ? (
-            <AdminStep token={firstRunToken} status={data} company={company} onBack={() => go(0)} onNext={() => go(2)} />
+            <AdminStep token={firstRunToken} status={data} company={company} form={adminForm} onForm={setAdminForm} onBack={() => go(0)} onNext={() => go(2)} />
           ) : step === 2 && data ? (
             <ContactStep status={data} onBack={() => go(1)} onNext={() => go(3)} />
           ) : step === 3 && data ? (
@@ -204,16 +206,19 @@ function CompanyStep({ anonymous, status, draft, onDraft, onNext }: {
   )
 }
 
+interface AdminForm { fullName: string; email: string; password: string; repeat: string }
+const emptyAdmin: AdminForm = { fullName: '', email: '', password: '', repeat: '' }
+
 /** 2. Yönetici hesabı: ilk açılışta kullanıcı adı (e-posta) ve şifre burada belirlenir. */
-function AdminStep({ token, status, company, onBack, onNext }: {
-  token: string | null; status?: SetupStatus; company: SetupCompany; onBack: () => void; onNext: () => void
+function AdminStep({ token, status, company, form, onForm, onBack, onNext }: {
+  token: string | null; status?: SetupStatus; company: SetupCompany; form: AdminForm; onForm: (f: AdminForm) => void
+  onBack: () => void; onNext: () => void
 }) {
   const { login, status: authStatus } = useAuth()
   const qc = useQueryClient()
-  const [fullName, setFullName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [repeat, setRepeat] = useState('')
+  const { fullName, email, password, repeat } = form
+  const field = (k: keyof AdminForm) => (v: string) => onForm({ ...form, [k]: v })
+  const [setFullName, setEmail, setPassword, setRepeat] = [field('fullName'), field('email'), field('password'), field('repeat')]
   const [show, setShow] = useState(false)
   const claim = useMutation({
     mutationFn: async () => {
@@ -224,6 +229,7 @@ function AdminStep({ token, status, company, onBack, onNext }: {
     },
     onSuccess: async () => {
       try { sessionStorage.removeItem(TOKEN_KEY) } catch { /* yok */ }
+      onForm(emptyAdmin) // şifre bellekte de tutulmasın
       // Sonraki adımlar güncel (az önce kaydedilen şirket adını içeren) bilgilerle açılsın.
       await qc.invalidateQueries({ queryKey: ['setup'] })
       await qc.fetchQuery({ queryKey: ['setup'], queryFn: setupApi.status })
@@ -240,7 +246,7 @@ function AdminStep({ token, status, company, onBack, onNext }: {
           <h2 className="text-lg font-semibold">2. Yönetici hesabı</h2>
           <p className="text-sm text-muted-foreground">Bu bilgisayardaki yönetici hesabı hazır.</p>
         </div>
-        <Alert><ShieldCheck /><AlertDescription><b>{status.adminName}</b> · kullanıcı adı: <b>{status.adminEmail}</b>. Şifreyi sağ üstteki kullanıcı menüsünden değiştirebilirsiniz.</AlertDescription></Alert>
+        <Alert><ShieldCheck /><AlertDescription><b>{status.adminName}</b> · kullanıcı adı: <b>{status.adminEmail}</b>. Şifreyi kurulum bittikten sonra programın sağ üstündeki kullanıcı menüsünden (Şifre değiştir) değiştirebilirsiniz.</AlertDescription></Alert>
         <StepFooter onBack={onBack} />
       </form>
     )

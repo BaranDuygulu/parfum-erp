@@ -662,7 +662,17 @@ public sealed class SqlServerBackupService : IDatabaseBackupService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
             BackupFileStore.TryDelete(probe);
-            return Task.FromResult(new CopyFolderTestResult(false, "Klasöre yazılamıyor: " + ex.Message, sameDrive, cloud));
+            // Windows'un İngilizce hata metni yerine anlaşılır Türkçe neden.
+            var reason = ex switch
+            {
+                DirectoryNotFoundException => "klasör ya da sürücü bulunamadı (USB / ağ sürücüsü takılı mı, yol doğru mu?)",
+                UnauthorizedAccessException => "bu klasöre yazma izni yok",
+                PathTooLongException => "klasör yolu çok uzun",
+                NotSupportedException or ArgumentException => "klasör yolu geçersiz",
+                IOException io when io.HResult == unchecked((int)0x80070070) => "diskte yeterli boş alan yok",
+                _ => ex.Message,
+            };
+            return Task.FromResult(new CopyFolderTestResult(false, "Klasöre yazılamıyor: " + reason + ".", sameDrive, cloud));
         }
 
         var message = cloud
