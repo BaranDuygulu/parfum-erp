@@ -301,7 +301,7 @@ müşteriye yaptığı satış **ayrı tablolarda** tutulur ve ana işletmenin c
 
 | Seçenek | Veritabanı | Artı | Eksi |
 |---|---|---|---|
-| **A. Dükkân bilgisayarı sunucu + güvenli tünel** Sör. Cloudflare Tunnel, Tailscale) | **Yerelde kalır** | Port açmaya gerek yok, HTTPS, düşük maliyet | Bilgisayar açık ve internete bağlı olmalı. Sunucu Windows hizmeti olarak sürekli çalışmalı |
+| **A. Dükkân bilgisayarı sunucu + güvenli tünel** (ör. Cloudflare Tunnel) | **Yerelde kalır** | Port açmaya gerek yok, HTTPS, düşük maliyet | Bilgisayar açık ve internete bağlı olmalı. Sunucu Windows hizmeti olarak sürekli çalışmalı |
 | B. Modemden port yönlendirme + dinamik DNS | Yerelde | Ek servis yok | Bilgisayar internete doğrudan açılır. **Önerilmez** |
 | C. Bulut sunucu SAPI + veritabanı) | **Buluta taşınır** | Her zaman erişilebilir | Yerel veritabanı tercihinize aykırı, aylık maliyet |
 | D. Karma: bulut kuyruğu + yerel sunucu | Yerelde | Dükkân kapalıyken de bildirim alınır | En karmaşığı; stok kontrolü gecikmeli |

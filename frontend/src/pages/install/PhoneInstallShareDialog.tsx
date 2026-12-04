@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { Copy, MessageCircle, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -8,19 +7,15 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input'
 import { useLocalStorage } from '@/hooks'
 import { isLocalAddress, phoneInstallLink } from '@/lib/pwa-install'
-import { phoneAccessApi } from '@/services'
 
 /**
  * Yöneticinin aracıya "telefona yükle" bağlantısını göndermesi. Masaüstü program 127.0.0.1'de çalıştığı için telefonun ulaşabileceği
- * güvenli adres (Tailscale / Cloudflare) bir kez girilir ve bu bilgisayarda hatırlanır. Adres sunucuya kaydedilmez.
+ * güvenli (https) uzak erişim adresi bir kez girilir ve bu bilgisayarda hatırlanır. Adres sunucuya kaydedilmez.
  */
 export function PhoneInstallShareDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const local = isLocalAddress()
   const [saved, setSaved] = useLocalStorage<string>('perp.phoneBaseUrl', '')
-  // Kurulum telefon erişimini (Tailscale) ayarladıysa adres kendiliğinden gelir; elle girilmiş adres önceliklidir.
-  const configured = useQuery({ queryKey: ['phone-access'], queryFn: phoneAccessApi.get, enabled: open && local, staleTime: 60_000 })
-  const [typed, setDraft] = useState<string | null>(null)
-  const draft = typed ?? (saved || configured.data?.url || '')
+  const [draft, setDraft] = useState(saved)
   const link = phoneInstallLink(local ? draft : window.location.origin) ?? ''
   const valid = link !== ''
   const message = `Altaylı Parfüme'yi telefonunuza yüklemek için bu bağlantıyı açın: ${link}`
@@ -49,7 +44,7 @@ export function PhoneInstallShareDialog({ open, onOpenChange }: { open: boolean;
           {local && (
             <Field
               label="Dükkân bilgisayarının güvenli (https) adresi"
-              hint="Ör. Tailscale adresi: https://bilgisayar-adi.tailnet-adi.ts.net · bu bilgisayarda hatırlanır"
+              hint="Uzak erişim (tünel) adresi, ör. https://erp.alanadiniz.com · bu bilgisayarda hatırlanır"
               error={draft.trim() && !valid ? 'Adres https:// ile başlamalı (telefona yükleme yalnız güvenli adreste çalışır).' : undefined}
             >
               <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="https://" inputMode="url" autoFocus />
@@ -79,7 +74,7 @@ export function PhoneInstallShareDialog({ open, onOpenChange }: { open: boolean;
 
           <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
             <li>Aracının giriş hesabını aracı kartındaki “Mobil giriş” bölümünden açın; ilk girişte kendi şifresini belirler.</li>
-            <li>Bağlantı yalnız tünele erişebilen cihazlarda açılır (Tailscale’de aracının telefonu aynı ağa eklenmiş olmalı).</li>
+            <li>Bağlantının açılması için dükkân bilgisayarı açık, internete bağlı ve uzak erişim tüneli çalışır durumda olmalıdır.</li>
           </ul>
         </div>
       </DialogContent>

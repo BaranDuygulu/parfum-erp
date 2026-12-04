@@ -159,11 +159,6 @@ export const salesApi = {
   cancel: (id: number, reason: string) => api.post<T.SaleDetail>(`/sales/${id}/cancel`, { reason }),
 }
 
-/** Telefon erişimi: kurulumun ayarladığı güvenli adres (Tailscale), yoksa null. */
-export const phoneAccessApi = {
-  get: () => api.get<{ url: string | null }>('/system/phone-access'),
-}
-
 export const setupApi = {
   status: () => api.get<T.SetupStatus>('/setup'),
   saveCompany: (input: T.SetupCompany) => api.put<T.SetupStatus>('/setup/company', input),

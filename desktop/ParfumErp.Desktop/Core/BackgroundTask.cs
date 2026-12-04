@@ -1,10 +1,10 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 
 namespace ParfumErp.Desktop.Core;
 
 /// <summary>
 /// Arka plan sunucusu: Windows oturumu açılınca <c>ParfumERP.exe --app --headless</c> çalışır. Böylece program penceresi kapalıyken de
-/// sunucu (127.0.0.1:port) çalışır ve bir tünel (Tailscale / Cloudflare) aracı portalını telefona açabilir.
+/// sunucu (127.0.0.1:port) çalışır ve bir uzak erişim tüneli aracı portalını telefona açabilir.
 /// Yalnız mevcut kullanıcının "oturum açılışında çalıştır" kaydı (HKCU\...\Run) kullanılır: yönetici yetkisi istemez
 /// (Görev Zamanlayıcı'nın "oturum açılışında" görevi yönetici yetkisi istiyordu). <c>--unregister-background</c> ile kaldırılır.
 /// </summary>

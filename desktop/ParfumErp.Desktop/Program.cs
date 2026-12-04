@@ -13,8 +13,7 @@ namespace ParfumErp.Desktop;
 /// <item>Kurulum klasöründen çalıştırılınca (masaüstü kısayolu) → uygulama penceresi.</item>
 /// <item><c>--uninstall</c> → kaldırma (Uygulamalar ve özellikler).</item>
 /// </list>
-/// Otomasyon / test: <c>--install --silent [--fresh] [--phone-access] [--prevent-sleep] [--install-dir D] [--no-demo] [--no-shortcuts] [--no-register] [--no-launch] [--connection CS]</c>,
-/// <c>--setup-phone-access [--prevent-sleep]</c> (kurulu programa telefon erişimi ekler),
+/// Otomasyon / test: <c>--install --silent [--fresh] [--install-dir D] [--no-demo] [--no-shortcuts] [--no-register] [--no-launch] [--connection CS]</c>,
 /// <c>--app [--headless] [--exit-after SN] [--devtools]</c>.
 /// </summary>
 internal static class Program
@@ -45,35 +44,6 @@ internal static class Program
 
         // Uzaktan erişim (aracı portalı / tünel) için: sunucunun pencere kapalıyken de çalışması. Kullanıcı isteğiyle,
         // yalnız bu Windows kullanıcısı için oturum açılışında başlayan bir zamanlanmış görev oluşturur / kaldırır.
-        // Telefon erişimini (Tailscale + arka plan sunucusu) mevcut bir kuruluma sonradan ekler / onarır. --prevent-sleep: prizdeyken uyku kapatılır.
-        if (args.Has("--setup-phone-access"))
-        {
-            Log.Echo = true;
-            var installed = AppConfig.Load();
-            if (installed is null)
-            {
-                Log.Error("Program kurulu değil.");
-                return 1;
-            }
-
-            try
-            {
-                if (args.Has("--prevent-sleep"))
-                {
-                    Log.Info(PhoneAccessSetup.PreventSleepOnAc());
-                }
-
-                var url = Task.Run(() => PhoneAccessSetup.RunAsync(installed, new Progress<string>(Log.Info), CancellationToken.None)).GetAwaiter().GetResult();
-                Log.Info($"TELEFON ADRESI {url}/telefona-yukle");
-                return 0;
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Telefon erişimi kurulamadı", ex);
-                return 1;
-            }
-        }
-
         if (args.Has("--register-background") || args.Has("--unregister-background"))
         {
             Log.Echo = true;
@@ -199,9 +169,7 @@ internal static class Program
             StartMenuShortcut: !args.Has("--no-shortcuts"),
             RegisterUninstall: !args.Has("--no-register"),
             ConnectionOverride: args.Value("--connection"),
-            FreshInstall: args.Has("--fresh"),
-            PhoneAccess: args.Has("--phone-access"),
-            PreventSleepOnAc: args.Has("--prevent-sleep"));
+            FreshInstall: args.Has("--fresh"));
         var installer = new Installer(options, new Progress<StepUpdate>(u =>
             Log.Info($"[{u.Step + 1}/{Installer.Steps.Length}] {Installer.Steps[u.Step]}: {u.State} {u.Detail}")));
         try

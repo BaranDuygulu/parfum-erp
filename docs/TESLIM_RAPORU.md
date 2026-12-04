@@ -54,7 +54,7 @@ Veritabanında doğrulandı: aracı satışı ana işletme satışına bağlı d
 - **e-Fatura / e-Arşiv:** satış detayından taslak; ETTN bir kez atanır, yeniden denemede değişmez; resmî numara yalnız entegratör kabulünde yazılır. Entegratör yokken "Gönder" kapalıdır. **Toptan sevkiyatın satışa `DMO…` demo fatura numarası yazması kaldırıldı;** eski 50 kayıttaki `DMO…` numaraları silinmedi, ekranda üstü çizili/demo gösterilir.
 - **Raporlar:** "Doğrudan / aracı satış ayrımı" (aracı son müşteri cirosu ve fiyat farkı ana işletme cirosuna eklenmez), "Aracı satıcı raporu", "Kart ödemeleri". Kâr sütunları maliyet yetkisi olmayanlardan gizlenir.
 - **İlk kurulum sihirbazı:** işletme bilgileri (boş alanlar boş kalır), yedek kopya klasörü, etiket yazıcısı.
-- **Uzaktan erişim altyapısı:** `--register-background` ile pencere kapalıyken çalışan sunucu; pencere açılınca arka plan sunucusuna bağlanır. Tailscale/Cloudflare tünel belgesi (`docs/UZAKTAN_ERISIM.md`).
+- **Uzaktan erişim altyapısı:** `--register-background` ile pencere kapalıyken çalışan sunucu; pencere açılınca arka plan sunucusuna bağlanır. Uzak erişim (tünel) belgesi (`docs/UZAKTAN_ERISIM.md`).
 - **Dürüstlük düzeltmesi:** sevkiyattaki demo kargo kaydı varsayılan kapalı ve "demo" etiketli.
 
 ## 3. Test sonuçları
@@ -177,6 +177,6 @@ programda varsayılan 20, testlerde 1000).
 3. e-Fatura entegratörü, API anahtarları, mükellefiyet bilgisi (§8)
 4. Firma bilgileri: ticari unvan, vergi no/dairesi, adres, telefon, e-posta; varsa GS1 barkod öneki
 5. Xprinter modeli, etiket ölçüsü, eski barkod dosyası, fiziksel test (§9)
-6. Uzaktan erişim tercihi (Tailscale / Cloudflare) ve hesabı; dükkân bilgisayarının sürekli açık olup olmayacağı
+6. Uzak erişim (ör. Cloudflare Tunnel) hesabı ve alan adı; dükkân bilgisayarının sürekli açık olup olmayacağı
 7. Üretim / kalite bilgileri (marka içeriği için)
 8. Kurulum dosyası için isteğe bağlı kod imzalama sertifikası

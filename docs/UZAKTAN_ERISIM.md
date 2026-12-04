@@ -1,6 +1,6 @@
 # Uzaktan erişim (aracı satıcı portalı)
 
-> **Durum:** Altyapı hazır, gerçek tünelle **test edilmedi.** Tünel hesabı (Tailscale ya da Cloudflare) sizin tarafınızdan açılmalıdır.
+> **Durum:** Altyapı hazır, gerçek tünelle **test edilmedi.** Tünel hesabı (Cloudflare) ve alan adı sizin tarafınızdan sağlanmalıdır.
 
 Program, sunucuyu güvenlik için **yalnız bu bilgisayara açık** (`http://127.0.0.1:5095`) çalıştırır. Modemden port açmak
 **önerilmez**. Aracı satıcının telefondan portala (`/portal`) bağlanabilmesi için aşağıdaki iki adım gerekir.
@@ -23,20 +23,13 @@ Windows kullanıcısıyla** şu komutu bir kez çalıştırın (yönetici yetkis
 - Kurulum klasörünüz farklıysa yolu ona göre değiştirin (Ayarlar › Hakkında / kısayolun "Dosya konumunu aç" seçeneği).
 - Bilgisayar uyku moduna geçerse portal da erişilemez olur. Windows güç ayarlarından uyku kapatılmalıdır.
 
-## 2. Güvenli tünel (birini seçin)
+## 2. Güvenli tünel (Cloudflare Tunnel — henüz kurulmadı)
 
-### A. Tailscale — önerilen (özel ağ, internete açılmaz)
-
-1. Dükkân bilgisayarına ve aracının telefonuna Tailscale kurun, aynı hesaba (tailnet) bağlayın.
-2. Dükkân bilgisayarında: `tailscale serve --bg --https=443 http://127.0.0.1:5095`
-3. Telefonda: `https://<bilgisayar-adı>.<tailnet>.ts.net/portal`
-4. Yalnız tailnet'e eklenen cihazlar erişebilir. Aracı ayrılırsa cihazını tailnet'ten çıkarın **ve** programdaki aracı hesabını pasife alın.
-
-### B. Cloudflare Tunnel (genel internet adresi)
+> Programa hazır bir tünel kurulumu **eklenmedi.** Cloudflare hesabı ve alan adı sizden gelmelidir; bunlar olmadan uzak erişim çalışmaz.
 
 1. Cloudflare hesabı ve alan adı gerekir. `cloudflared` kurun, bir tünel oluşturun.
-2. Tünelin hedefi: `http://127.0.0.1:5095`
-3. **Mutlaka** Cloudflare Access (e-posta doğrulamalı erişim) kuralı ekleyin; aksi hâlde giriş ekranı internete açık olur.
+2. Tünelin hedefi: `http://127.0.0.1:5095` (SQL Server / LocalDB portları internete açılmaz).
+3. Uzak erişim adresine ek koruma (ör. Cloudflare Access) eklenmesi önerilir.
 
 ## Güvenlik notları
 
@@ -47,6 +40,6 @@ Windows kullanıcısıyla** şu komutu bir kez çalıştırın (yönetici yetkis
 
 ## Sizden beklenenler
 
-- Tünel tercihi (Tailscale / Cloudflare) ve hesabı
+- Cloudflare hesabı ve alan adı
 - Dükkân bilgisayarının gün boyu açık ve internete bağlı olup olmayacağı
 - Aracının kullanacağı telefon(lar) ile gerçek bir deneme (portal satışı + çevrimdışı giden kutusu)

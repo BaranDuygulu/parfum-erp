@@ -13,7 +13,7 @@ type Platform = 'android' | 'ios'
 
 /**
  * /telefona-yukle — programı telefona "uygulama" olarak ekleme (oturum gerekmez). APK ya da mağaza yoktur: Chrome / Safari programın
- * kendi adresini ana ekrana tam ekran bir uygulama olarak ekler. Telefona yükleme için adres güvenli (https) olmalıdır (ör. Tailscale).
+ * kendi adresini ana ekrana tam ekran bir uygulama olarak ekler. Telefona yükleme için adres güvenli (https) olmalıdır (uzak erişim tüneli).
  */
 export default function InstallAppPage() {
   usePageTitle('Telefona yükle')
@@ -56,7 +56,7 @@ export default function InstallAppPage() {
             <AlertTitle>Bu sayfayı telefonda açın</AlertTitle>
             <AlertDescription>
               Şu an bu bilgisayarın kendi adresindesiniz (127.0.0.1); telefon bu adrese bağlanamaz. Telefonda, dükkân bilgisayarının güvenli
-              (https) adresini açın — ör. Tailscale adresi + <code className="rounded bg-muted px-1">/telefona-yukle</code>. Bağlantıyı yönetici
+              (https) uzak erişim adresini açın — adres + <code className="rounded bg-muted px-1">/telefona-yukle</code>. Bağlantıyı yönetici
               Satış › Aracılı Satış › <b>Telefona yükleme bağlantısı</b> ile paylaşabilir.
             </AlertDescription>
           </Alert>
