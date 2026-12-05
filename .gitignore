@@ -39,3 +39,6 @@ Thumbs.db
 
 # Desktop installer build output
 artifacts/
+
+# Kurulum Dosyası: büyük kurulum dosyası yalnız GitHub Releases'ta (100 MB sınırı)
+/Kurulum Dosyası/*.exe
