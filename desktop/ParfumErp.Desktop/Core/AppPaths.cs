@@ -19,7 +19,10 @@ internal static class AppPaths
             ? Path.GetFullPath(custom)
             : Path.Combine(LocalAppData, AppId);
 
-    public static string ConfigFile => Path.Combine(DataRoot, "config.json");
+    /// <summary>Test için ayrı veri klasörüyle çalışan kopya (paylaşılan Windows kayıtlarına dokunmamalı).</summary>
+    public static bool IsCustomDataRoot { get; } = Environment.GetEnvironmentVariable("PARFUMERP_DATA_ROOT") is { Length: > 0 };
+
+    public static string ConfigFile =>Path.Combine(DataRoot, "config.json");
     public static string DatabaseDir => Path.Combine(DataRoot, "data");
     public static string UploadsDir => Path.Combine(DataRoot, "uploads");
     public static string LogsDir => Path.Combine(DataRoot, "logs");

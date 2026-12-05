@@ -15,6 +15,13 @@ internal static class BackgroundTask
 
     public static int Run(bool register)
     {
+        // Ayrı veri klasörlü (test) kopya, asıl kurulumun ortak "oturum açılışında çalıştır" kaydını değiştirmez.
+        if (AppPaths.IsCustomDataRoot)
+        {
+            Log.Info("Ayrı veri klasörüyle çalışılıyor; arka plan sunucusu kaydına dokunulmadı.");
+            return 0;
+        }
+
         var config = AppConfig.Load();
         if (register && config is null)
         {
@@ -48,6 +55,11 @@ internal static class BackgroundTask
 
     public static bool IsRegistered()
     {
+        if (AppPaths.IsCustomDataRoot)
+        {
+            return false;
+        }
+
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
         return key?.GetValue(RunValueName) is string;
     }
