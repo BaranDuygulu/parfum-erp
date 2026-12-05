@@ -8,6 +8,7 @@ import { formatMoney, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { keys, variantsApi } from '@/services'
 import type { VariantLookup } from '@/types'
+import { assetUrl } from '@/lib/platform'
 
 interface Props {
   search: string
@@ -82,7 +83,7 @@ export function ProductGrid({ search, categoryId, inStockOnly, cartQuantities, o
             >
               <div className="flex items-start gap-2.5">
                 {v.imageUrl ? (
-                  <img src={v.imageUrl} alt="" className="size-10 shrink-0 rounded-lg border object-cover" />
+                  <img src={assetUrl(v.imageUrl)} alt="" className="size-10 shrink-0 rounded-lg border object-cover" />
                 ) : (
                   <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-gradient-to-br from-gold-soft to-surface font-brand text-sm font-semibold text-gold">
                     {v.productName.slice(0, 1)}

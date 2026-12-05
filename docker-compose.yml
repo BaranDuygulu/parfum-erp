@@ -53,6 +53,8 @@ services:
       Seed__DemoData: ${Seed__DemoData:-true}
       Security__ForcePasswordChangeForSeedUsers: ${Security__ForcePasswordChangeForSeedUsers:-true}
       Cors__Origins: http://localhost:8080
+      # nginx (web kapsayıcısı) Docker ağından gelir; gerçek istemci IP'si için yönlendirme başlıklarına güvenilir.
+      Network__TrustedProxyNetworks: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
       Ai__Provider: ${Ai__Provider:-RuleBased}
       Ai__AnthropicApiKey: ${Ai__AnthropicApiKey:-}
       # API ve SQL Server aynı klasörü aynı yoldan görür (ServerDirectory gerekmez).

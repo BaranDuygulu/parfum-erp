@@ -1,11 +1,15 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using ParfumErp.Api;
+using ParfumErp.Api.Infrastructure;
 
 namespace ParfumErp.Desktop.Core;
 
@@ -87,6 +91,7 @@ internal sealed partial class ServerHost : IAsyncDisposable
             ["Security:ForcePasswordChangeForSeedUsers"] = config.ForcePasswordChange.ToString(),
             ["Security:InitialAdminPassword"] = config.InitialAdminPassword,
             ["Security:SetupToken"] = config.SetupToken,
+            ["Portal:PublicUrl"] = config.TunnelEnabled ? config.PublicUrl : null,
             ["Storage:UploadsPath"] = AppPaths.UploadsDir,
             // Yedekleme: güncelleme öncesi zorunlu yedek, günlük otomatik yedek, elle yedek ve geri yükleme.
             ["Backup:Directory"] = string.IsNullOrWhiteSpace(config.BackupDirectory) ? AppPaths.BackupsDir : config.BackupDirectory,
@@ -101,13 +106,48 @@ internal sealed partial class ServerHost : IAsyncDisposable
             ["Logging:LogLevel:Microsoft.AspNetCore"] = "Warning",
         };
 
+        // Yerel ağ (Wi-Fi) https dinleyicisi: mağazadaki telefonlar bu bilgisayarın yerel adresine bağlanır. Sertifika üretilemez ya da
+        // port doluysa program yine çalışır (yalnız yerel ağ erişimi kapalı kalır).
+        X509Certificate2? lanCertificate = null;
+        string? lanFingerprint = null;
+        if (config.LanEnabled)
+        {
+            try
+            {
+                if (IsFreeOnAll(config.LanPort))
+                {
+                    lanCertificate = LanCertificate.LoadOrCreate();
+                    lanFingerprint = LanCertificate.Fingerprint(lanCertificate);
+                }
+                else
+                {
+                    Log.Warn($"Yerel ağ portu {config.LanPort} kullanımda; yerel ağ erişimi bu açılışta kapalı.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Yerel ağ sertifikası hazırlanamadı; yerel ağ erişimi kapalı", ex);
+            }
+        }
+
+        LanListening = lanCertificate is not null;
+        _config = config;
+        var host = new DesktopRemoteAccessHost(config, lanFingerprint, LanListening);
         _app = ErpHost.Build(new ErpHostOptions
         {
             LoadDotEnv = false,
             ContentRootPath = AppContext.BaseDirectory,
             EnvironmentName = "Production",
             Configuration = settings,
-            Urls = BaseUrl,
+            ConfigureServices = services => services.AddSingleton<IRemoteAccessHost>(host),
+            ConfigureKestrel = kestrel =>
+            {
+                kestrel.Listen(IPAddress.Loopback, port);
+                if (lanCertificate is not null)
+                {
+                    kestrel.Listen(IPAddress.Any, config.LanPort, listen => listen.UseHttps(lanCertificate));
+                }
+            },
             ConfigureLogging = logging =>
             {
                 logging.ClearProviders();
@@ -133,7 +173,39 @@ internal sealed partial class ServerHost : IAsyncDisposable
         await ErpHost.InitializeDatabaseAsync(_app ?? throw new InvalidOperationException("Sunucu kurulmadı."), ct);
     }
 
-    public Task StartAsync(CancellationToken ct) => (_app ?? throw new InvalidOperationException("Sunucu kurulmadı.")).StartAsync(ct);
+    /// <summary>Yerel ağ (https) dinleyicisi açık mı.</summary>
+    public bool LanListening { get; private set; }
+
+    private AppConfig? _config;
+
+    public async Task StartAsync(CancellationToken ct)
+    {
+        await (_app ?? throw new InvalidOperationException("Sunucu kurulmadı.")).StartAsync(ct);
+        if (LanListening && _config is not null)
+        {
+            Log.Info($"Yerel ağ erişimi: {string.Join(", ", LanNetwork.Urls(_config.LanPort))}");
+        }
+
+        if (_config is not null)
+        {
+            DesktopRemoteAccessHost.StartTunnelIfConfigured(_config);
+        }
+    }
+
+    private static bool IsFreeOnAll(int port)
+    {
+        try
+        {
+            var listener = new TcpListener(IPAddress.Any, port);
+            listener.Start();
+            listener.Stop();
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -142,6 +214,7 @@ internal sealed partial class ServerHost : IAsyncDisposable
             return;
         }
 
+        CloudflareTunnel.Instance.Stop();
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));

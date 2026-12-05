@@ -64,7 +64,52 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
         b.Property(x => x.ReplacedByHash).HasMaxLength(128);
         b.Property(x => x.CreatedByIp).HasMaxLength(64);
         b.HasIndex(x => x.TokenHash).IsUnique();
+        b.HasIndex(x => x.SessionId);
         b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class UserSessionConfiguration : IEntityTypeConfiguration<UserSession>
+{
+    public void Configure(EntityTypeBuilder<UserSession> b)
+    {
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Client).HasMaxLength(16).IsRequired();
+        b.Property(x => x.DeviceName).HasMaxLength(120);
+        b.Property(x => x.AppVersion).HasMaxLength(40);
+        b.Property(x => x.CreatedByIp).HasMaxLength(64);
+        b.Property(x => x.LastIp).HasMaxLength(64);
+        b.Property(x => x.RevokedReason).HasMaxLength(200);
+        b.Ignore(x => x.IsActive);
+        b.HasIndex(x => new { x.UserId, x.RevokedAt });
+        b.HasIndex(x => x.LastSeenAt);
+        b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class MobileSyncEventConfiguration : IEntityTypeConfiguration<MobileSyncEvent>
+{
+    public void Configure(EntityTypeBuilder<MobileSyncEvent> b)
+    {
+        b.Property(x => x.UserName).HasMaxLength(150).IsRequired();
+        b.Property(x => x.Client).HasMaxLength(16).IsRequired();
+        b.Property(x => x.Kind).HasMaxLength(40).IsRequired();
+        b.Property(x => x.ClientRequestId).HasMaxLength(80);
+        b.Property(x => x.Message).HasMaxLength(500);
+        b.Property(x => x.DocumentNo).HasMaxLength(40);
+        b.HasIndex(x => x.CreatedAt);
+        b.HasIndex(x => new { x.UserId, x.CreatedAt });
+    }
+}
+
+internal sealed class PasswordResetRequestConfiguration : IEntityTypeConfiguration<PasswordResetRequest>
+{
+    public void Configure(EntityTypeBuilder<PasswordResetRequest> b)
+    {
+        b.Property(x => x.Email).HasMaxLength(200).IsRequired();
+        b.Property(x => x.IpAddress).HasMaxLength(64);
+        b.Property(x => x.HandledBy).HasMaxLength(150);
+        b.HasIndex(x => x.CreatedAt);
     }
 }
 

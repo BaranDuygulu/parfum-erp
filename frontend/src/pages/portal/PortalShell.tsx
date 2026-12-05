@@ -1,11 +1,13 @@
-import { BarChart3, Home, LogOut, Package, ReceiptText, ScanBarcode, Users, WifiOff } from 'lucide-react'
+import { BarChart3, Globe, Home, Package, ReceiptText, ScanBarcode, UserRound, Users, Wifi, WifiOff } from 'lucide-react'
 import { Suspense } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet } from 'react-router'
 import { PageSkeleton } from '@/components/data/states'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/auth'
+import { formatDateTime } from '@/lib/format'
+import { isNativeApp } from '@/lib/platform'
 import { cn } from '@/lib/utils'
-import { useOutbox } from './outbox'
+import { setOutboxOwner, useOutbox } from './outbox'
 
 const tabs = [
   { to: '/portal', label: 'Özet', icon: Home, end: true },
@@ -18,9 +20,10 @@ const tabs = [
 
 /** Aracı satıcı portalı: telefon için sade yerleşim (üst çubuk + alt sekmeler). Ana işletme menüsü burada yoktur. */
 export default function PortalShell() {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
-  const { items, online } = useOutbox()
+  const { user } = useAuth()
+  setOutboxOwner(user?.id ?? null)
+  const { items, online, connection, lastSyncAt } = useOutbox()
+  const native = isNativeApp()
 
   return (
     <div className="flex min-h-svh flex-col bg-background">
@@ -30,9 +33,14 @@ export default function PortalShell() {
           <div className="truncate font-brand text-base font-semibold tracking-[0.1em] text-brand-gradient uppercase">Altaylı</div>
           <div className="truncate text-[11px] text-sidebar-muted">Aracı satıcı · {user?.fullName}</div>
         </div>
-        <Button variant="ghost" size="icon" className="text-sidebar-foreground hover:bg-sidebar-accent" aria-label="Çıkış"
-          onClick={async () => { await logout(); navigate('/login', { replace: true }) }}>
-          <LogOut />
+        {native && (
+          <span className="flex items-center gap-1 rounded-full bg-sidebar-accent px-2 py-1 text-[11px]" title={lastSyncAt ? `Son eşitleme: ${formatDateTime(lastSyncAt)}` : undefined}>
+            {connection.mode === 'lan' ? <Wifi className="size-3.5 text-success" /> : connection.mode === 'remote' ? <Globe className="size-3.5 text-success" /> : <WifiOff className="size-3.5 text-danger" />}
+            {connection.mode === 'lan' ? 'Mağaza ağı' : connection.mode === 'remote' ? 'İnternet' : connection.mode === 'checking' ? 'Bağlanıyor' : 'Çevrimdışı'}
+          </span>
+        )}
+        <Button asChild variant="ghost" size="icon" className="text-sidebar-foreground hover:bg-sidebar-accent" aria-label="Hesabım ve bağlantı">
+          <Link to="/portal/profil"><UserRound /></Link>
         </Button>
       </header>
 
@@ -41,7 +49,7 @@ export default function PortalShell() {
           <WifiOff className="size-4 shrink-0" />
           {online
             ? `${items.length} kayıt gönderilmeyi bekliyor. "Satışlarım" ekranından bakabilirsiniz.`
-            : `İnternet yok. Kaydettiğiniz satışlar telefonda bekler, bağlantı gelince otomatik gönderilir.`}
+            : `Kaydettiğiniz satışlar telefonda bekler, bağlantı gelince otomatik gönderilir.`}
         </div>
       )}
 

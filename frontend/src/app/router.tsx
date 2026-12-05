@@ -68,6 +68,10 @@ const PortalSalesPage = lazy(() => import('@/pages/portal/PortalSalesPage'))
 const PortalStockPage = lazy(() => import('@/pages/portal/PortalStockPage'))
 const PortalCustomersPage = lazy(() => import('@/pages/portal/PortalCustomersPage'))
 const PortalReportPage = lazy(() => import('@/pages/portal/PortalReportPage'))
+const PortalProfilePage = lazy(() => import('@/pages/portal/PortalProfilePage'))
+const ConnectionSetupPage = lazy(() => import('@/pages/connection/ConnectionSetupPage'))
+const BarcodeLookupPage = lazy(() => import('@/pages/barcodes/BarcodeLookupPage'))
+const MobileSyncPage = lazy(() => import('@/pages/settings/MobileSyncPage'))
 const ProfilePage = lazy(() => import('@/pages/auth/ProfilePage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const SetupWizardPage = lazy(() => import('@/pages/setup/SetupWizardPage'))
@@ -80,6 +84,8 @@ export const router = createBrowserRouter([
   // Telefona yükleme rehberi: oturum gerekmez (aracı, giriş yapmadan önce bu sayfayı açar).
   { path: '/telefona-yukle', element: <Suspense fallback={<FullScreenLoader />}><InstallAppPage /></Suspense> },
   { path: '/yukle', element: <Navigate to="/telefona-yukle" replace /> },
+  // Android uygulaması: sunucu bağlantısı (QR / elle). Oturum gerekmez.
+  { path: '/baglanti', element: <Suspense fallback={<FullScreenLoader />}><ConnectionSetupPage /></Suspense> },
   // İlk kurulum sihirbazı (yönetici): menüsüz tam ekran.
   {
     // Temiz kurulumun ilk açılışında oturum yoktur: sayfa kurulum anahtarını ve yetkiyi kendisi denetler
@@ -104,6 +110,7 @@ export const router = createBrowserRouter([
       { path: 'satislar', element: <PortalSalesPage /> },
       { path: 'musteriler', element: <PortalCustomersPage /> },
       { path: 'rapor', element: <PortalReportPage /> },
+      { path: 'profil', element: <PortalProfilePage /> },
     ],
   },
   {
@@ -159,6 +166,7 @@ export const router = createBrowserRouter([
 
       { path: 'barcodes/import', element: guard([P.ProductsManage], <BarcodeImportPage />) },
       { path: 'barcodes/labels', element: guard([P.ProductsView], <LabelPrintPage />) },
+      { path: 'barcodes/lookup', element: guard([P.ProductsView, P.StockView, P.PosUse], <BarcodeLookupPage />) },
       // Satışlar › Aracılı Satış (eski /intermediaries adresi buraya yönlenir)
       { path: 'sales/intermediary', element: guard([P.IntermediariesManage], <IntermediariesPage />) },
       { path: 'sales/intermediary/:id', element: guard([P.IntermediariesManage], <IntermediaryDetailPage />) },
@@ -188,6 +196,7 @@ export const router = createBrowserRouter([
       { path: 'settings/system', element: guard([P.SettingsManage], <SystemSettingsPage />) },
       { path: 'settings/audit', element: guard([P.AuditView], <AuditLogPage />) },
       { path: 'settings/backups', element: guard([P.BackupsManage], <BackupsPage />) },
+      { path: 'settings/mobile', element: guard([P.UsersManage], <MobileSyncPage />) },
 
       { path: 'profile', element: <ProfilePage /> },
       { path: '*', element: <NotFoundPage /> },

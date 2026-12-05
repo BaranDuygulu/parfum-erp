@@ -1,4 +1,4 @@
-namespace ParfumErp.Application.Abstractions;
+﻿namespace ParfumErp.Application.Abstractions;
 
 /// <summary>İsteği yapan kullanıcı. Demo veri üretimi gibi arka plan işlerinde geçici olarak başka kullanıcı taklit edilebilir.</summary>
 public interface ICurrentUser
@@ -9,6 +9,12 @@ public interface ICurrentUser
     bool IsAuthenticated { get; }
     IReadOnlySet<string> Permissions { get; }
     bool HasPermission(string permission);
+
+    /// <summary>Oturum kimliği (erişim anahtarındaki sid); arka plan işlerinde ve eski anahtarlarda null.</summary>
+    Guid? SessionId => null;
+
+    /// <summary>İstemci türü: web ya da android.</summary>
+    string Client => "web";
 }
 
 /// <summary>Belge numarası üretimi (PRF-2026-00001). Çağıran transaction'a katılır; geri alınırsa numara da geri alınır.</summary>

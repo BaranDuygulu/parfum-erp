@@ -37,6 +37,12 @@ public sealed class ErpHostOptions
     public string? Urls { get; init; }
 
     public Action<ILoggingBuilder>? ConfigureLogging { get; init; }
+
+    /// <summary>Barındıran uygulamanın ek servisleri (ör. masaüstü: uzak erişim yönetimi). Varsayılanların üzerine yazar.</summary>
+    public Action<IServiceCollection>? ConfigureServices { get; init; }
+
+    /// <summary>Ek dinleyiciler (ör. masaüstü: yerel ağ için https).</summary>
+    public Action<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>? ConfigureKestrel { get; init; }
 }
 
 /// <summary>
@@ -123,8 +129,15 @@ public static class ErpHost
         builder.Services.AddOpenApi();
 
         // --- CORS (geliştirmede Vite 5173; üretimde ön yüz aynı origin'den sunulur) ---
+        // Android uygulaması (Capacitor) arayüzü telefonda https://localhost kökenli çalışır ve sunucuya bu kökenden istek atar. Uygulama çerez
+        // kullanmaz (erişim anahtarı Authorization başlığında, yenileme anahtarı gövdede); yenileme çerezi SameSite=Strict olduğundan başka
+        // kökene gönderilmez. Mobile:AllowAppOrigin=false ile kapatılabilir.
+        var appOrigins = builder.Configuration.GetValue("Mobile:AllowAppOrigin", true)
+            ? new[] { "https://localhost", "capacitor://localhost" }
+            : [];
         var origins = (builder.Configuration["Cors:Origins"] ?? "http://localhost:5173")
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Concat(appOrigins).Distinct().ToArray();
         builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
         // --- Giriş denemelerine hız sınırı (kaba kuvvet koruması) ---
@@ -147,12 +160,30 @@ public static class ErpHost
             };
         });
 
+        // Yönlendirme başlıklarına (gerçek istemci IP'si, https) yalnız aynı bilgisayardaki ters vekilden (Cloudflare Tunnel / nginx) gelen
+        // isteklerde güvenilir. Yerel ağdan (Wi-Fi) doğrudan bağlanan biri X-Forwarded-For yazarak hız sınırını aşamaz.
+        // Docker kurulumunda vekil başka bir adresteyse Network:TrustedProxyNetworks ile (ör. 172.16.0.0/12) eklenir.
         builder.Services.Configure<ForwardedHeadersOptions>(o =>
         {
             o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             o.KnownIPNetworks.Clear();
             o.KnownProxies.Clear();
+            o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("127.0.0.0/8"));
+            o.KnownProxies.Add(System.Net.IPAddress.IPv6Loopback);
+            foreach (var network in (builder.Configuration["Network:TrustedProxyNetworks"] ?? "")
+                         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+            }
         });
+        builder.Services.AddMemoryCache();
+        builder.Services.AddHttpClient();
+        builder.Services.AddSingleton<IRemoteAccessHost, ConfigurationRemoteAccessHost>();
+        options.ConfigureServices?.Invoke(builder.Services);
+        if (options.ConfigureKestrel is { } kestrel)
+        {
+            builder.WebHost.ConfigureKestrel(kestrel);
+        }
 
         var app = builder.Build();
 
@@ -202,6 +233,7 @@ public static class ErpHost
         app.UseCors();
         app.UseRateLimiter();
         app.UseAuthentication();
+        app.UseMiddleware<SessionValidationMiddleware>();
         app.UseMiddleware<PasswordChangeGateMiddleware>();
         app.UseAuthorization();
 
@@ -210,6 +242,13 @@ public static class ErpHost
             await db.Database.CanConnectAsync(ct)
                 ? Results.Ok(new { status = "ok", app = "ParfumERP" })
                 : Results.Problem("Veritabanına ulaşılamıyor.", statusCode: 503)).AllowAnonymous();
+
+        // Android uygulaması (APK) bu sunucudan indirilir: telefon mağaza Wi-Fi'ında ya da uzak adreste /indir/altayli-parfume.apk açar.
+        var apkPath = Path.Combine(webRoot, "indir", "AltayliParfume.apk");
+        app.MapGet("/indir/altayli-parfume.apk", () => File.Exists(apkPath)
+                ? Results.File(apkPath, "application/vnd.android.package-archive", "AltayliParfume.apk")
+                : Results.Problem("Android uygulama dosyası bu kurulumda bulunmuyor.", statusCode: StatusCodes.Status404NotFound))
+            .AllowAnonymous();
 
         if (serveSpa)
         {

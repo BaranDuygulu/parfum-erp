@@ -1,3 +1,4 @@
+﻿using ParfumErp.Api.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using ParfumErp.Api.Security;
 using ParfumErp.Application.Common;
@@ -16,7 +17,7 @@ namespace ParfumErp.Api.Controllers;
 public sealed class PosController(PosService pos) : ControllerBase
 {
     /// <summary>Perakende satış: stok düşümü, ödeme(ler), kasa ve (varsa) müşteri carisi tek işlemde.</summary>
-    [HttpPost("sales")]
+    [HttpPost("sales"), MobileSync("pos-sale", androidOnly: true)]
     public Task<PosSaleResult> CreateSale(PosSaleInput input, CancellationToken ct) => pos.CreateSaleAsync(input, ct);
 
     /// <summary>Seçili müşteriye göre perakende fiyatları (POS sepeti canlı fiyatlandırma).</summary>

@@ -37,6 +37,16 @@ internal sealed class AppConfig
     public string? BackupDirectory { get; set; }
     /// <summary>İsteğe bağlı: SQL Server başka bir bilgisayardaysa aynı klasörün o sunucudan görülen yolu.</summary>
     public string? BackupServerDirectory { get; set; }
+    /// <summary>Mağaza Wi-Fi'ındaki telefonlar için yerel ağdan https erişimi (kendinden imzalı sertifika; uygulama parmak iziyle doğrular).</summary>
+    public bool LanEnabled { get; set; } = true;
+    public int LanPort { get; set; } = 5443;
+
+    /// <summary>Cloudflare Tunnel (uzak erişim). Anahtar bu Windows kullanıcısına bağlı şifreyle (DPAPI) saklanır.</summary>
+    public bool TunnelEnabled { get; set; }
+    public string? TunnelTokenProtected { get; set; }
+    /// <summary>Tünelin genel https adresi (ör. https://erp.alanadiniz.com).</summary>
+    public string? PublicUrl { get; set; }
+
     public string InstalledVersion { get; set; } = "";
     public DateTime InstalledAt { get; set; }
 

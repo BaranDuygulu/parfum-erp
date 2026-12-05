@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Building2, Check, CheckCircle2, DatabaseBackup, Eye, EyeOff, FolderPlus, Loader2, Phone, Printer, ShieldCheck, Trash2, UserCog, Warehouse,
+  Building2, Check, CheckCircle2, Cloud, DatabaseBackup, Eye, EyeOff, FolderPlus, Loader2, Phone, Printer, Server, ShieldCheck, Smartphone, Trash2, UserCog, Warehouse,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
@@ -19,6 +19,8 @@ import { P } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { backupsApi, keys, labelsApi, setupApi } from '@/services'
 import type { SetupCompany, SetupStatus } from '@/types'
+import { useMobileSetupData } from './mobile-setup-data'
+import { CheckRow, MobileStepBody, RemoteStepBody, ServerStepBody } from './MobileSetupSteps'
 
 const steps = [
   { title: 'Şirket bilgileri', icon: Building2 },
@@ -27,7 +29,10 @@ const steps = [
   { title: 'Merkez Depo', icon: Warehouse },
   { title: 'Yazıcı', icon: Printer },
   { title: 'Yedekleme klasörü', icon: DatabaseBackup },
-  { title: 'Tamamla', icon: CheckCircle2 },
+  { title: 'Sunucu ve Wi-Fi', icon: Server },
+  { title: 'Uzak erişim', icon: Cloud },
+  { title: 'Mobil uygulama', icon: Smartphone },
+  { title: 'Özet ve tamamla', icon: CheckCircle2 },
 ] as const
 
 const TOKEN_KEY = 'perp.setupToken'
@@ -51,7 +56,7 @@ function readSetupToken(): string | null {
 }
 
 /**
- * /setup — ilk kurulum sihirbazı (7 adım). Temiz kurulumun ilk açılışında oturum yoktur: şirket bilgileri ve yönetici hesabı
+ * /setup — ilk kurulum sihirbazı (10 adım: işletme, yönetici, iletişim, depo, yazıcı, yedek, sunucu/Wi-Fi, uzak erişim, mobil uygulama, özet). Temiz kurulumun ilk açılışında oturum yoktur: şirket bilgileri ve yönetici hesabı
  * (kurulum anahtarıyla, tek seferlik) burada oluşturulur; sonraki adımlar yeni yöneticinin oturumuyla kaydedilir.
  * Firma alanları boş bırakılabilir; program örnek ya da uydurma bilgi doldurmaz. Her ayar sonradan Ayarlar'dan değiştirilebilir.
  */
@@ -100,7 +105,7 @@ function Wizard({ firstRunToken }: { firstRunToken: string | null }) {
           </div>
         </div>
 
-        <ol className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+        <ol className="grid grid-cols-4 gap-2 sm:grid-cols-5">
           {steps.map((s, i) => {
             const locked = anonymous ? i > 1 : false
             return (
@@ -137,8 +142,14 @@ function Wizard({ firstRunToken }: { firstRunToken: string | null }) {
             <PrinterStep onBack={() => go(3)} onNext={() => go(5)} />
           ) : step === 5 ? (
             <BackupStep onBack={() => go(4)} onNext={() => go(6)} />
+          ) : step === 6 ? (
+            <InfoStep title="7. Sunucu ve mağaza ağı (Wi-Fi)" description="Programın sunucusu, veritabanı ve telefonların mağaza Wi-Fi'ından bağlanacağı adres kontrol edilir." onBack={() => go(5)} onNext={() => go(7)}><ServerStepBody /></InfoStep>
+          ) : step === 7 ? (
+            <InfoStep title="8. Uzak erişim (isteğe bağlı)" description="Mağaza dışından telefonla erişim için Cloudflare Tunnel. Cloudflare hesabınız ve alan adınız yoksa bu adımı atlayın; yerel ağ çalışmaya devam eder. Sonradan Ayarlar › Mobil ve Senkronizasyon ekranından yapılandırabilirsiniz." onBack={() => go(6)} onNext={() => go(8)} skippable><RemoteStepBody /></InfoStep>
+          ) : step === 8 ? (
+            <InfoStep title="9. Mobil uygulama" description="Telefona Android uygulamasını kurun ve uygulamada 'QR kodu okut' ile bu bilgisayara bağlayın. Kullanıcılar kendi hesaplarıyla giriş yapar." onBack={() => go(7)} onNext={() => go(9)} skippable><MobileStepBody /></InfoStep>
           ) : (
-            <FinishStep onBack={() => go(5)} />
+            <FinishStep onBack={() => go(8)} status={data} />
           )}
         </div>
       </div>
@@ -452,8 +463,28 @@ function BackupStep({ onBack, onNext }: { onBack: () => void; onNext: () => void
   )
 }
 
-/** 7. Kurulumu tamamla. */
-function FinishStep({ onBack }: { onBack: () => void }) {
+/** Bilgi / kontrol adımı (sunucu, uzak erişim, mobil): kaydedilecek form yoktur, ayarlar kartların içinde anında kaydedilir. */
+function InfoStep({ title, description, children, onBack, onNext, skippable }: {
+  title: string; description: string; children: React.ReactNode; onBack: () => void; onNext: () => void; skippable?: boolean
+}) {
+  return (
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); onNext() }}>
+      <div>
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <p className="text-sm text-muted-foreground">{description}</p>
+      </div>
+      {children}
+      <StepFooter onBack={onBack} onSkip={skippable ? onNext : undefined} />
+    </form>
+  )
+}
+
+/** 10. Özet ve tamamla. */
+function FinishStep({ onBack, status }: { onBack: () => void; status?: SetupStatus }) {
+  const { h, info, connection } = useMobileSetupData()
+  const backups = useQuery({ queryKey: ['backups'], queryFn: backupsApi.overview })
+  const labels = useQuery({ queryKey: ['labels-config'], queryFn: labelsApi.config })
+  const c = connection.data
   const qc = useQueryClient()
   const navigate = useNavigate()
   const complete = useMutation({
@@ -466,7 +497,18 @@ function FinishStep({ onBack }: { onBack: () => void }) {
   })
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); complete.mutate() }}>
-      <h2 className="text-lg font-semibold">7. Kurulumu tamamla</h2>
+      <h2 className="text-lg font-semibold">10. Özet ve tamamla</h2>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        <CheckRow state={status?.company.companyName ? 'ok' : 'info'} title="İşletme" detail={status?.company.companyName || 'Girilmedi'} />
+        <CheckRow state={status?.adminEmail ? 'ok' : 'info'} title="Yönetici hesabı" detail={status?.adminEmail ?? '—'} />
+        <CheckRow state={status?.warehouse ? 'ok' : 'info'} title="Merkez Depo" detail={status?.warehouse?.name ?? '—'} />
+        <CheckRow state={labels.data?.printerName ? 'ok' : 'info'} title="Etiket yazıcısı" detail={labels.data?.printerName ?? 'Seçilmedi (sonra ayarlanabilir)'} />
+        <CheckRow state={(backups.data?.settings.copyFolders.length ?? 0) > 0 ? 'ok' : 'info'} title="Yedek kopyası" detail={(backups.data?.settings.copyFolders.length ?? 0) > 0 ? backups.data!.settings.copyFolders.join(', ') : 'Yalnız ana yedek klasörü (ikinci kopya önerilir)'} />
+        <CheckRow state={h.isLoading ? 'pending' : h.data?.ok ? 'ok' : 'fail'} title="Sunucu ve veritabanı" detail={h.data?.ok ? 'Çalışıyor' : h.isLoading ? undefined : 'Yanıt yok'} />
+        <CheckRow state={c?.lanEnabled && c.lanUrls.length ? 'ok' : 'info'} title="Mağaza ağı (Wi-Fi)" detail={c ? (c.lanEnabled ? c.lanUrls.join(', ') || 'Ağ adresi bulunamadı' : 'Kapalı') : undefined} />
+        <CheckRow state={c?.tunnelState === 'connected' ? 'ok' : c?.remoteConfigured ? 'fail' : 'info'} title="Uzak erişim (Cloudflare)" detail={c ? (c.remoteConfigured ? ` · ` : 'Yapılandırılmadı (isteğe bağlı)') : undefined} />
+        <CheckRow state={info.data?.apk ? 'ok' : 'info'} title="Android uygulaması" detail={info.data?.apk ? `Sürüm ` : 'APK yok'} />
+      </ul>
       <p className="text-sm text-muted-foreground">Program boş bir işletme kaydıyla başlar: ürün, müşteri, stok, satış, cari ve finans kaydı yoktur.</p>
       <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
         <li>Ürünlerinizi ekleyin ya da eski barkod listenizi Barkod ve Etiket › Barkod İçe Aktarma ile yükleyin.</li>

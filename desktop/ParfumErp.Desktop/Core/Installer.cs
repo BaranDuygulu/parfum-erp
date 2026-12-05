@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Microsoft.Data.SqlClient;
 
 namespace ParfumErp.Desktop.Core;
@@ -16,7 +16,16 @@ internal sealed record InstallOptions(
     /// Temiz kurulum: mevcut kurulum güncellenmez. Eski veritabanı doğrulanmış olarak yedeklenir, LocalDB'den ayrılır (silinmez) ve eski
     /// veri klasörü bütünüyle arşive taşınır; yeni program yeni adlı, boş bir veritabanıyla başlar. Eski veriler aktarılmaz.
     /// </summary>
-    bool FreshInstall = false);
+    bool FreshInstall = false,
+    /// <summary>
+    /// Mobil erişim: sunucu pencere kapalıyken de arka planda çalışır (Windows oturumu açılınca başlar) ve Windows güvenlik duvarında
+    /// yerel ağ (özel ağ profili) için https portuna izin verilir. Uzak erişim (Cloudflare) program içinden ayarlanır.
+    /// </summary>
+    bool MobileAccess = true,
+    /// <summary>Güvenlik duvarı kuralı için yönetici onayı istenebilsin mi (sessiz kurulumda kapalı; --firewall ile açılır).</summary>
+    bool FirewallRule = true,
+    /// <summary>Prize takılıyken uyku kapatılsın (telefonlar her zaman bağlanabilsin). Pil ve ekran ayarlarına dokunulmaz.</summary>
+    bool PreventSleepOnAc = false);
 
 internal enum StepState { Pending, Running, Done, Skipped, Failed }
 
@@ -37,6 +46,7 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
         "Uygulama dosyaları",
         "Veritabanı ve başlangıç ayarları",
         "Kısayollar",
+        "Mobil erişim (yerel ağ ve arka plan sunucusu)",
     ];
 
     public string InstalledExe => Path.Combine(options.InstallDir, AppPaths.ExeFileName);
@@ -51,7 +61,38 @@ internal sealed class Installer(InstallOptions options, IProgress<StepUpdate> pr
         await StepAsync(4, CopyFilesAsync, ct);
         await StepAsync(5, PrepareDatabaseAsync, ct);
         await StepAsync(6, CreateShortcutsAsync, ct);
+        await StepAsync(7, MobileAccessStepAsync, ct);
         Log.Info("Kurulum tamamlandı.");
+    }
+
+    /// <summary>Mobil erişim adımı. Başarısız olursa kurulumun geri kalanı bozulmaz; nedeni ekranda yazar.</summary>
+    private async Task<string?> MobileAccessStepAsync(CancellationToken ct)
+    {
+        if (!options.MobileAccess)
+        {
+            BackgroundTask.Run(register: false);
+            return "Gerekmedi — seçilmedi";
+        }
+
+        var notes = new List<string>();
+        notes.Add(BackgroundTask.Run(register: true) == 0 ? "Sunucu arka planda çalışacak" : "Arka plan kaydı yapılamadı");
+        var config = AppConfig.Load();
+        var port = config?.LanPort ?? 5443;
+        if (options.FirewallRule)
+        {
+            notes.Add(await Firewall.AllowLanPortAsync(port, ct));
+        }
+        else
+        {
+            notes.Add(Firewall.IsRulePresent(port) ? "Güvenlik duvarı izni mevcut" : "Güvenlik duvarı izni eklenmedi (yerel ağ için gerekli)");
+        }
+
+        if (options.PreventSleepOnAc)
+        {
+            notes.Add(Power.PreventSleepOnAc());
+        }
+
+        return string.Join(" · ", notes);
     }
 
     /// <summary>Kurulumun sonucu (kullanıcıya gösterilir).</summary>

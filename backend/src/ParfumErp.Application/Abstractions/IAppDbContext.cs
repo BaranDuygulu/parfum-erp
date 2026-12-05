@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using ParfumErp.Domain.Catalog;
 using ParfumErp.Domain.Finance;
 using ParfumErp.Domain.Identity;
@@ -25,6 +25,9 @@ public interface IAppDbContext
     DbSet<UserRole> UserRoles { get; }
     DbSet<RolePermission> RolePermissions { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<UserSession> UserSessions { get; }
+    DbSet<MobileSyncEvent> MobileSyncEvents { get; }
+    DbSet<PasswordResetRequest> PasswordResetRequests { get; }
 
     DbSet<Brand> Brands { get; }
     DbSet<Category> Categories { get; }

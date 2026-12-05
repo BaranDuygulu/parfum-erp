@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { Eye, EyeOff, Loader2, LockKeyhole, Smartphone } from 'lucide-react'
+import { Eye, EyeOff, Globe, Loader2, LockKeyhole, Settings2, Smartphone, Wifi, WifiOff } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
@@ -10,10 +10,14 @@ import { Field } from '@/components/forms/fields'
 import { homePath } from '@/components/layout/nav'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks'
 import { errorMessage } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
+import { useConnection } from '@/lib/connection'
+import { isNativeApp } from '@/lib/platform'
+import { ForgotPasswordDialog } from './ForgotPasswordDialog'
 import { authApi } from '@/services'
 
 const schema = z.object({
@@ -47,8 +51,14 @@ export default function LoginPage() {
   const [params] = useSearchParams()
   const [error, setError] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
+  const [rememberMe, setRememberMe] = useState(true)
+  const [forgotOpen, setForgotOpen] = useState(false)
+  const native = isNativeApp()
+  const connection = useConnection()
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { email: '', password: '' } })
 
+  // Android uygulaması ilk açılışta sunucu adresini bilmez: önce bağlantı ayarı (QR ya da elle).
+  if (native && connection.mode === 'unconfigured') return <Navigate to="/baglanti" replace />
   if (status === 'loading') return <FullScreenLoader />
   if (status === 'authenticated') {
     const home = homePath(can)
@@ -59,7 +69,7 @@ export default function LoginPage() {
   const onSubmit = form.handleSubmit(async (values) => {
     setError(null)
     try {
-      const user = await login(values.email, values.password)
+      const user = await login(values.email, values.password, rememberMe)
       const home = homePath((...p) => p.some((x) => user.permissions.includes(x)))
       const next = params.get('next')
       // Önceki kullanıcıdan kalan "next" adresi başka alana aitse hesabın kendi ana sayfasına gidilir.
@@ -123,15 +133,34 @@ export default function LoginPage() {
                 </button>
               </div>
             </Field>
+            <div className="flex items-center justify-between gap-3">
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <Checkbox checked={rememberMe} onCheckedChange={(v) => setRememberMe(v === true)} />
+                Beni hatırla
+              </label>
+              <button type="button" className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setForgotOpen(true)}>
+                Şifremi unuttum
+              </button>
+            </div>
             <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? <Loader2 className="animate-spin" /> : <LockKeyhole />}
               Giriş yap
             </Button>
           </form>
 
-          <Link to="/telefona-yukle" className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-            <Smartphone className="size-4" /> Telefona uygulama olarak yükle
-          </Link>
+          <ForgotPasswordDialog open={forgotOpen} onOpenChange={setForgotOpen} defaultEmail={form.getValues('email')} />
+
+          {native ? (
+            <Link to="/baglanti" className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+              {connection.mode === 'lan' ? <Wifi className="size-4 text-success" /> : connection.mode === 'remote' ? <Globe className="size-4 text-success" /> : connection.mode === 'checking' ? <Loader2 className="size-4 animate-spin" /> : <WifiOff className="size-4 text-danger" />}
+              {connection.mode === 'lan' ? 'Mağaza ağına bağlı' : connection.mode === 'remote' ? 'İnternet üzerinden bağlı' : connection.mode === 'checking' ? 'Bağlanıyor…' : 'Sunucuya ulaşılamıyor'}
+              <Settings2 className="ml-1 size-4" />
+            </Link>
+          ) : (
+            <Link to="/telefona-yukle" className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+              <Smartphone className="size-4" /> Telefona uygulama olarak yükle
+            </Link>
+          )}
 
           {installMode?.demoMode && <div className="space-y-2.5">
             <div className="text-xs font-medium text-muted-foreground">Demo hesapları (tıklayınca doldurulur)</div>

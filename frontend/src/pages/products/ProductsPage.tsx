@@ -15,6 +15,7 @@ import { P } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import { catalogApi, keys, productsApi } from '@/services'
 import type { ProductListItem, StockStatus } from '@/types'
+import { assetUrl } from '@/lib/platform'
 
 /**
  * KANONİK LİSTE SAYFASI ÖRNEĞİ — diğer liste sayfaları bu kalıbı izler:
@@ -214,7 +215,7 @@ export default function ProductsPage() {
 /** Ürün görseli yoksa baş harfli, koku ailesine göre tonlu yer tutucu. */
 export function ProductThumb({ product, size = 'md' }: { product: Pick<ProductListItem, 'name' | 'imageUrl'>; size?: 'md' | 'lg' }) {
   const cls = size === 'lg' ? 'size-20 rounded-xl text-2xl' : 'size-10 rounded-lg text-sm'
-  if (product.imageUrl) return <img src={product.imageUrl} alt={product.name} className={cn(cls, 'shrink-0 border object-cover')} />
+  if (product.imageUrl) return <img src={assetUrl(product.imageUrl)} alt={product.name} className={cn(cls, 'shrink-0 border object-cover')} />
   return (
     <div className={cn(cls, 'flex shrink-0 items-center justify-center border bg-gradient-to-br from-gold-soft to-surface font-brand font-semibold text-gold')}>
       {product.name.slice(0, 1)}

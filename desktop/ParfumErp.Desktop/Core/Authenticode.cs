@@ -35,6 +35,33 @@ internal static class Authenticode
         }
     }
 
+    /// <summary>Geçerli Authenticode imzası var ve imzalayan kuruluş (O=) verilen ad mı (ör. "Cloudflare, Inc.")?</summary>
+    public static bool IsSignedBy(string path, string organization, out string detail)
+    {
+        var result = Verify(path);
+        if (result != 0)
+        {
+            detail = $"İmza doğrulanamadı (0x{result:X8}).";
+            return false;
+        }
+
+        try
+        {
+#pragma warning disable SYSLIB0057
+            using var certificate = new X509Certificate2(X509Certificate.CreateFromSignedFile(path));
+#pragma warning restore SYSLIB0057
+            detail = certificate.Subject;
+            return certificate.Subject.Contains($"O=\"{organization}\"", StringComparison.Ordinal) ||
+                   certificate.Subject.Contains($"O={organization},", StringComparison.Ordinal) ||
+                   certificate.Subject.EndsWith($"O={organization}", StringComparison.Ordinal);
+        }
+        catch (Exception ex)
+        {
+            detail = "İmza sertifikası okunamadı: " + ex.Message;
+            return false;
+        }
+    }
+
     private static readonly Guid GenericVerifyV2 = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
 
     private static int Verify(string path)

@@ -3,7 +3,10 @@
  * - Erişim anahtarı (JWT) yalnızca bellekte tutulur; yenileme anahtarı httpOnly çerezdedir.
  * - 401 alınırsa bir kez sessizce yenileme denenir, olmazsa oturum kapatılır.
  * - Hatalar Türkçe mesajlı ApiError olarak fırlatılır; teknik ayrıntı kullanıcıya gösterilmez.
+ * - Android uygulamasında istekler seçilen sunucu adresine (yerel ağ / uzak) gider: getApiBase().
  */
+
+import { getApiBase, isNativeApp } from '@/lib/platform'
 
 export interface ProblemDetails {
   title?: string
@@ -87,12 +90,13 @@ async function request<T>(method: string, path: string, options: RequestOptions 
 
   let response: Response
   try {
-    response = await fetch(`/api${path}${buildQuery(options.query)}`, {
+    response = await fetch(`${getApiBase()}/api${path}${buildQuery(options.query)}`, {
       method,
       headers,
       body,
       signal: options.signal,
-      credentials: 'include',
+      // Android uygulaması çerez kullanmaz (yenileme anahtarı gövdede); web'de httpOnly yenileme çerezi gönderilir.
+      credentials: isNativeApp() ? 'omit' : 'include',
     })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error

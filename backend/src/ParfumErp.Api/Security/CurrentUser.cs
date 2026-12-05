@@ -9,6 +9,8 @@ public static class ClaimNames
     public const string MustChangePassword = "must_change_pwd";
     public const string FullName = "name";
     public const string UserId = "sub";
+    public const string SessionId = "sid";
+    public const string Client = "cli";
 }
 
 /// <summary>
@@ -29,6 +31,10 @@ public sealed class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser
         Principal?.FindAll(ClaimNames.Permission).Select(c => c.Value).ToHashSet() ?? [];
 
     public bool HasPermission(string permission) => Permissions.Contains(permission);
+
+    public Guid? SessionId => Override.Value is null && Guid.TryParse(Principal?.FindFirstValue(ClaimNames.SessionId), out var sid) ? sid : null;
+
+    public string Client => Principal?.FindFirstValue(ClaimNames.Client) ?? "web";
 
     private ClaimsPrincipal? Principal => accessor.HttpContext?.User;
 

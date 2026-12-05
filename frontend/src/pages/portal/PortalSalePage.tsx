@@ -1,20 +1,36 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, Loader2, Minus, Plus, Search, Send, Trash2, UserPlus } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { AlertTriangle, Camera, CheckCircle2, Loader2, Minus, Plus, Search, Send, Trash2, UserPlus } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Field, NumberInput, SelectField } from '@/components/forms/fields'
+import { BarcodeScanner } from '@/components/mobile/BarcodeScanner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDebounce, usePageTitle } from '@/hooks'
 import { errorMessage } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
 import { formatMoney, formatNumber } from '@/lib/format'
 import { queryClient } from '@/lib/query'
 import { keys, portalApi } from '@/services'
 import type { PortalProduct, PortalSaleInput } from '@/types'
 import { lineAmounts } from '../intermediaries/intermediary-math'
-import { enqueue, isNetworkError } from './outbox'
+import { enqueue, isNetworkError, useOutbox } from './outbox'
+
+/** Son çekilen ürün listesi telefonda saklanır: internet yokken de elinizdeki ürünlerden satış girilebilir. */
+const productCacheKey = (userId: number | undefined) => `altayli.portal.products.v1.${userId ?? 0}`
+function readProductCache(userId: number | undefined): PortalProduct[] {
+  try {
+    return JSON.parse(localStorage.getItem(productCacheKey(userId)) ?? '[]') as PortalProduct[]
+  } catch {
+    return []
+  }
+}
+const matches = (p: PortalProduct, term: string) => {
+  const t = term.toLocaleLowerCase('tr-TR')
+  return p.productName.toLocaleLowerCase('tr-TR').includes(t) || p.sku.toLocaleLowerCase('tr-TR').includes(t) || p.barcode === term
+}
 
 interface Line { product: PortalProduct; quantity: number; endUnitPrice: number }
 
@@ -40,8 +56,57 @@ export default function PortalSalePage() {
   const [includesVat, setIncludesVat] = useState(true)
   const [confirming, setConfirming] = useState(false)
   const requestId = useRef(crypto.randomUUID())
+  const [scanning, setScanning] = useState(false)
+  const { user } = useAuth()
+  const outbox = useOutbox()
 
-  const products = useQuery({ queryKey: [keys.portal, 'products', debounced], queryFn: () => portalApi.products(debounced || undefined) })
+  const live = useQuery({ queryKey: [keys.portal, 'products', debounced], queryFn: () => portalApi.products(debounced || undefined) })
+  useEffect(() => {
+    if (live.data && !debounced) {
+      try {
+        localStorage.setItem(productCacheKey(user?.id), JSON.stringify(live.data))
+      } catch {
+        /* depolama dolu */
+      }
+    }
+  }, [live.data, debounced, user?.id])
+  // Gönderilmeyi bekleyen satışlardaki adetler eldeki miktardan düşülür (aynı ürünü iki kez satmayı önler; sunucu da ayrıca denetler).
+  const pendingQty = useMemo(() => {
+    const m = new Map<number, number>()
+    for (const i of outbox.items) if (i.kind === 'sale' && !i.error) for (const l of i.payload.lines) m.set(l.productVariantId, (m.get(l.productVariantId) ?? 0) + l.quantity)
+    return m
+  }, [outbox.items])
+  const offlineList = live.isError || (!live.data && !outbox.online)
+  const products = useMemo(() => {
+    const source = live.data ?? (offlineList ? readProductCache(user?.id).filter((p) => !debounced || matches(p, debounced)) : undefined)
+    return {
+      isLoading: live.isLoading && !offlineList,
+      data: source?.map((p) => ({ ...p, available: Math.max(0, p.available - (pendingQty.get(p.productVariantId) ?? 0)) })),
+    }
+  }, [live.data, live.isLoading, offlineList, debounced, pendingQty, user?.id])
+
+  const onScan = async (code: string) => {
+    const local = (live.data ?? []).concat(readProductCache(user?.id)).find((p) => p.barcode === code || p.sku === code)
+    let found = local ? products.data?.find((p) => p.productVariantId === local.productVariantId) ?? local : undefined
+    if (!found && outbox.online) {
+      try {
+        const list = await portalApi.products(code)
+        found = list.find((p) => p.barcode === code || p.sku === code) ?? (list.length === 1 ? list[0] : undefined)
+      } catch {
+        /* çevrimdışı: yalnız telefondaki listeye bakılır */
+      }
+    }
+    if (!found) {
+      toast.error(`Bu barkod (${code}) elinizdeki ürünlerde bulunamadı.`)
+      return
+    }
+    if (found.available <= 0) {
+      toast.error(`${found.productName}: elinizde kalmadı.`)
+      return
+    }
+    add(found)
+    toast.success(`${found.productName} sepete eklendi.`, { duration: 1500 })
+  }
   const customers = useQuery({ queryKey: [keys.portal, 'customers'], queryFn: () => portalApi.customers() })
   const amounts = lines.map((l) => lineAmounts(l.quantity, l.endUnitPrice, l.product.vatRate, includesVat))
   const net = amounts.reduce((s, a) => s + a.net, 0)
@@ -67,7 +132,14 @@ export default function PortalSalePage() {
   const submit = useMutation({
     mutationFn: async () => {
       let cid = customerId
-      if (!cid && newCustomer.trim()) cid = (await portalApi.createCustomer({ name: newCustomer.trim(), phone: null, notes: null })).id
+      if (!cid && newCustomer.trim()) {
+        try {
+          cid = (await portalApi.createCustomer({ name: newCustomer.trim(), phone: null, notes: null })).id
+        } catch (e) {
+          if (isNetworkError(e)) throw new Error('Bağlantı yok: yeni müşteri eklenemedi. Listeden müşteri seçin ya da müşterisiz kaydedin; müşteriyi bağlantı gelince ekleyebilirsiniz.')
+          throw e
+        }
+      }
       const input: PortalSaleInput = {
         clientRequestId: requestId.current,
         customerId: cid,
@@ -104,8 +176,13 @@ export default function PortalSalePage() {
 
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Ürün adı, kodu ya da barkod" className="h-12 pl-11 text-base" enterKeyHint="search" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Ürün adı, kodu ya da barkod" className="h-12 pr-14 pl-11 text-base" enterKeyHint="search" />
+        <Button type="button" size="icon" variant="ghost" className="absolute top-1/2 right-1 size-10 -translate-y-1/2" aria-label="Kamerayla barkod okut" onClick={() => setScanning(true)}>
+          <Camera className="size-5" />
+        </Button>
       </div>
+      <BarcodeScanner open={scanning} onOpenChange={setScanning} onDetected={(code) => void onScan(code)} description="Okunan her ürün sepete 1 adet eklenir. Bitince Kapat'a basın." />
+      {offlineList && <p className="text-xs text-warning">Bağlantı yok: telefonda kayıtlı son ürün listesi gösteriliyor. Satış telefonda bekletilir, bağlantı gelince gönderilir.</p>}
       <ul className="max-h-72 divide-y overflow-y-auto rounded-xl border bg-card">
         {products.isLoading && <li className="p-4 text-sm text-muted-foreground">Yükleniyor…</li>}
         {products.data?.length === 0 && <li className="p-4 text-sm text-muted-foreground">Elinizde satılabilecek ürün yok. Ana işletmeden ürün aldığınızda burada görünür.</li>}

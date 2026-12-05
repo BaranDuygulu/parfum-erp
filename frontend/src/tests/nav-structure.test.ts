@@ -43,9 +43,9 @@ describe('menü yapısı', () => {
     expect(labels).not.toContain('Ayarlar')
     expect(labels).not.toContain('Kullanıcılar ve Yetkiler')
     expect(labels).not.toContain('Raporlar')
-    // Yetkisi olmayan alt ekran sekmelerde de görünmez.
+    // Yetkisi olmayan alt ekran sekmelerde de görünmez (Barkod İçe Aktarma ürün yönetimi ister; Barkod Sorgula kasiyere açık).
     const products = visibleSections(cashier, true).flatMap((s) => s.items).find((i) => i.label === 'Barkod ve Etiket')!
-    expect(products.pages.map((p) => p.to)).toEqual(['/barcodes/labels'])
+    expect(products.pages.map((p) => p.to)).toEqual(['/barcodes/labels', '/barcodes/lookup'])
   })
 
   it('gelişmiş modüller yalnız ayar açıkken görünür', () => {

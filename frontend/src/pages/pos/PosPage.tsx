@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Barcode, Clock, Loader2, PauseCircle, ScanLine, ShoppingCart, Trash2 } from 'lucide-react'
+import { Barcode, Camera, Clock, Loader2, PauseCircle, ScanLine, ShoppingCart, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useConfirm } from '@/components/forms/confirm'
+import { BarcodeScanner } from '@/components/mobile/BarcodeScanner'
 import { SaleReceiptPrintPortal, printSaleReceipt } from '@/components/sales/SaleReceipt'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -50,6 +51,7 @@ export default function PosPage() {
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
   const [scanning, setScanning] = useState(false)
+  const [cameraOpen, setCameraOpen] = useState(false)
   const [completed, setCompleted] = useState<PosSaleResult | null>(null)
   const [unknownCode, setUnknownCode] = useState<string | null>(null)
   const [printSale, setPrintSale] = useState<PosSaleResult | null>(null)
@@ -123,8 +125,8 @@ export default function PosPage() {
     [cartQuantities, dispatch, isMobile],
   )
 
-  const handleScan = useCallback(async () => {
-    const text = search.trim()
+  const handleScan = useCallback(async (scanned?: string) => {
+    const text = (scanned ?? search).trim()
     if (!text) return
     const { quantity, code } = parseScan(text)
     setScanning(true)
@@ -162,7 +164,7 @@ export default function PosPage() {
       toast.error(errorMessage(e))
     } finally {
       setScanning(false)
-      focusSearch()
+      if (scanned === undefined) focusSearch()
     }
   }, [search, addToCart, focusSearch])
 
@@ -288,10 +290,13 @@ export default function PosPage() {
               }}
               placeholder="Barkod okutun ya da ürün adı / SKU yazın…"
               aria-label="Barkod veya ürün arama"
-              className="h-12 pr-16 pl-11 text-base"
+              className="h-12 pr-24 pl-11 text-base"
               autoComplete="off"
               enterKeyHint="search"
             />
+            <Button type="button" size="icon" variant="ghost" className="absolute top-1/2 right-10 size-10 -translate-y-1/2" aria-label="Kamerayla barkod okut" onClick={() => setCameraOpen(true)}>
+              <Camera className="size-5" />
+            </Button>
             <span className="absolute top-1/2 right-3 -translate-y-1/2">
               {scanning ? (
                 <Loader2 className="size-4 animate-spin text-muted-foreground" />
@@ -304,6 +309,12 @@ export default function PosPage() {
             <ParkedMenu pos={pos} onRestore={focusSearch} />
           </div>
         </div>
+        <BarcodeScanner
+          open={cameraOpen}
+          onOpenChange={setCameraOpen}
+          onDetected={(code) => void handleScan(code)}
+          description="Okunan her ürün sepete eklenir (EAN-13, EAN-8, Code 128). Bitince Kapat'a basın."
+        />
 
         <div className="flex items-center gap-3">
           <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1 no-scrollbar">

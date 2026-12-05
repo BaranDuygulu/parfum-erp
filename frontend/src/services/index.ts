@@ -1,5 +1,6 @@
 import { api, type QueryParams } from '@/lib/api'
 import type { LabelConfig } from '@/lib/label-printing'
+import { clientInfo, loadRefreshToken } from '@/lib/native-session'
 import type * as T from '@/types'
 
 /**
@@ -50,12 +51,40 @@ export const keys = {
 
 export const authApi = {
   demoMode: () => api.get<{ demoMode: boolean }>('/auth/demo-mode'),
-  login: (email: string, password: string) => api.auth<T.AuthResult>('/auth/login', { email, password }),
-  refresh: () => api.auth<T.AuthResult>('/auth/refresh'),
-  logout: () => api.auth<void>('/auth/logout'),
+  login: async (email: string, password: string, rememberMe = true) =>
+    api.auth<T.AuthResult>('/auth/login', { email, password, rememberMe, ...(await clientInfo()) }),
+  /** Web: çerezdeki anahtar; uygulama: cihazda saklanan anahtar gövdede gönderilir. */
+  refresh: async () => {
+    const refreshToken = await loadRefreshToken()
+    return api.auth<T.AuthResult>('/auth/refresh', refreshToken ? { refreshToken } : undefined)
+  },
+  logout: async () => {
+    const refreshToken = await loadRefreshToken()
+    return api.auth<void>('/auth/logout', refreshToken ? { refreshToken } : undefined)
+  },
+  forgotPassword: (email: string) => api.auth<{ message: string }>('/auth/forgot-password', { email }),
   me: () => api.get<T.AuthUser>('/auth/me'),
   changePassword: (currentPassword: string, newPassword: string) =>
     api.post<T.AuthResult>('/auth/change-password', { currentPassword, newPassword }),
+}
+
+export const mobileApi = {
+  info: () => api.get<T.MobileInfo>('/mobile/info'),
+  connection: () => api.get<T.ConnectionStatus>('/mobile/connection'),
+  heartbeat: (input: T.HeartbeatRequest) => api.post<T.HeartbeatResult>('/mobile/heartbeat', input),
+}
+
+export const mobileAdminApi = {
+  overview: () => api.get<T.MobileOverview>('/mobile/admin'),
+  events: (query: { status?: T.MobileSyncStatus; take?: number }) => api.get<T.MobileSyncEvent[]>('/mobile/admin/events', q(query)),
+  revokeSession: (id: string) => api.post<void>(`/mobile/admin/sessions/${id}/revoke`),
+  setMobileAccess: (userId: number, enabled: boolean) => api.put<void>(`/mobile/admin/users/${userId}/mobile-access`, { enabled }),
+  handleResetRequest: (id: number) => api.post<void>(`/mobile/admin/reset-requests/${id}/handled`),
+  connection: () => api.get<T.ConnectionStatus>('/mobile/admin/connection'),
+  configureCloudflare: (input: { tunnelToken: string; publicUrl: string }) => api.put<T.ConnectionStatus>('/mobile/admin/remote/cloudflare', input),
+  disableRemote: () => api.delete<T.ConnectionStatus>('/mobile/admin/remote'),
+  setLan: (enabled: boolean) => api.put<T.ConnectionStatus>('/mobile/admin/lan', { enabled }),
+  checkRemote: () => api.post<T.RemoteCheckResult>('/mobile/admin/remote/check'),
 }
 
 export const dashboardApi = {

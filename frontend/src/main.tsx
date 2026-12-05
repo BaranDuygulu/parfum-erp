@@ -10,12 +10,29 @@ import { AuthProvider } from '@/lib/auth'
 import { queryClient } from '@/lib/query'
 import { ThemeProvider } from '@/lib/theme'
 import { captureInstallPrompt } from '@/lib/pwa-install'
+import { initConnection } from '@/lib/connection'
+import { isNativeApp } from '@/lib/platform'
+import { NativeBootScreen } from '@/components/mobile/NativeBootScreen'
 import './index.css'
 
 // Chrome'un "uygulamayı yükle" olayı sayfa açılır açılmaz gelir; "Telefona yükle" sayfası için şimdiden yakalanır.
 captureInstallPrompt()
 
-createRoot(document.getElementById('root')!).render(
+const root = createRoot(document.getElementById('root')!)
+
+// Android uygulaması: oturum geri yüklenmeden önce sunucu adresi (mağaza ağı / uzak) seçilir.
+if (isNativeApp()) {
+  document.documentElement.classList.add('native-app')
+  root.render(<NativeBootScreen />)
+  void initConnection()
+    .catch(() => {})
+    .finally(() => renderApp())
+} else {
+  renderApp()
+}
+
+function renderApp() {
+  root.render(
   <StrictMode>
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
@@ -30,4 +47,5 @@ createRoot(document.getElementById('root')!).render(
       </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>,
-)
+  )
+}

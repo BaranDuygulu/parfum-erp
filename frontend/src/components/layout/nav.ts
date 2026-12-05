@@ -88,6 +88,8 @@ export const navDescriptions: Record<string, string> = {
   '/barcodes/labels': 'Barkod etiketlerini önizleyip etiket yazıcısından basın; ölçü ve kalibrasyonu ayarlayın.',
   '/barcodes/import': 'Eski barkodlarınızı Excel/CSV dosyasından kontrol ederek ürünlere bağlayın.',
   '/sales/intermediary': 'Aracıya ürün satın (fiyat elle), aracıların elindeki ürünleri, kendi satışlarını ve borçlarını izleyin.',
+  '/settings/mobile': 'Android uygulaması, bağlı telefonlar, senkronizasyon kayıtları, yerel ağ ve uzak erişim (Cloudflare) ayarları.',
+  '/barcodes/lookup': 'Kamerayla ya da elle barkod okutup ürünün fiyatını ve stoğunu görün.',
   '/settings/backups': 'Veritabanını yedekleyin, yedeklerin sağlamlığını test edin, ek kopya konumlarını ve geri yüklemeyi yönetin.',
 }
 
@@ -156,6 +158,7 @@ export const navSections: NavSection[] = [
         pages: [
           { label: 'Etiket Yazdırma', to: '/barcodes/labels', permissions: [P.ProductsView], keywords: 'etiket barkod yazıcı xprinter' },
           { label: 'Barkod İçe Aktarma', to: '/barcodes/import', permissions: [P.ProductsManage], keywords: 'excel csv eski barkod' },
+          { label: 'Barkod Sorgula', to: '/barcodes/lookup', permissions: [P.ProductsView, P.StockView, P.PosUse], keywords: 'barkod kamera okut sorgu fiyat stok' },
         ],
       },
       {
@@ -241,6 +244,7 @@ export const navSections: NavSection[] = [
         icon: UserCog,
         pages: [
           { label: 'Kullanıcılar', to: '/settings/users', permissions: [P.UsersManage], keywords: 'kullanıcı' },
+          { label: 'Mobil ve Senkronizasyon', to: '/settings/mobile', permissions: [P.UsersManage], keywords: 'mobil telefon android apk uygulama senkron oturum cihaz uzak erişim cloudflare wifi qr' },
           { label: 'Roller ve Yetkiler', to: '/settings/roles', permissions: [P.UsersManage], keywords: 'rol yetki' },
         ],
       },

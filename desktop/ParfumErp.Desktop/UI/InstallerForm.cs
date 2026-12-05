@@ -1,4 +1,4 @@
-using ParfumErp.Desktop.Core;
+﻿using ParfumErp.Desktop.Core;
 
 namespace ParfumErp.Desktop.UI;
 
@@ -16,6 +16,12 @@ internal sealed class InstallerForm : Form
     private readonly Button _browse = Theme.SecondaryButton("Değiştir…");
     private readonly CheckBox _demo = new() { AutoSize = true, Checked = false, Font = Theme.Body, Text = "Demo verileri ekle — yalnızca tanıtım/test için; müşteri kurulumu için kapalı bırakın" };
     private readonly CheckBox _desktop = new() { AutoSize = true, Checked = true, Font = Theme.Body, Text = "Masaüstüne kısayol ekle" };
+    private readonly CheckBox _mobile = new()
+    {
+        AutoSize = true, Checked = true, Font = Theme.Body, MaximumSize = new Size(600, 0),
+        Text = "Telefonlardan erişim: sunucu pencere kapalıyken de çalışsın ve mağaza Wi-Fi'ı için güvenlik duvarı izni verilsin (Windows onay isteyebilir)",
+    };
+    private readonly CheckBox _noSleep = new() { AutoSize = true, Checked = false, Font = Theme.Body, Text = "Prize takılıyken bilgisayar uykuya geçmesin (telefonlar her zaman bağlanabilsin)" };
     private readonly RadioButton _modeUpdate = new() { AutoSize = true, Checked = true, Font = Theme.Body, Text = "Güncelle — mevcut veritabanı, kullanıcılar ve ayarlar korunur" };
     private readonly RadioButton _modeFresh = new() { AutoSize = true, Font = Theme.Body, Text = "Temiz kurulum — yeni ve boş veritabanı (eski veriler aktarılmaz)" };
     private readonly Label _dbInfo = new() { AutoSize = true, Font = Theme.Small, ForeColor = Theme.Ink, MaximumSize = new Size(600, 0), Margin = new Padding(0, 4, 0, 12) };
@@ -151,8 +157,13 @@ internal sealed class InstallerForm : Form
         _demo.Margin = new Padding(0, 4, 0, 2);
         body.Controls.Add(_demo);
 
-        _desktop.Margin = new Padding(0, 2, 0, 14);
+        _desktop.Margin = new Padding(0, 2, 0, 2);
         body.Controls.Add(_desktop);
+        _mobile.Margin = new Padding(0, 2, 0, 2);
+        body.Controls.Add(_mobile);
+        _noSleep.Margin = new Padding(0, 2, 0, 14);
+        body.Controls.Add(_noSleep);
+        _mobile.CheckedChanged += (_, _) => { if (!_mobile.Checked) _noSleep.Checked = false; };
 
         var steps = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true, BackColor = Color.White, Padding = new Padding(12, 8, 12, 8) };
         steps.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 30));
@@ -272,7 +283,7 @@ internal sealed class InstallerForm : Form
         var firstRunPassword = demo ? null : AppConfig.NewTemporaryPassword();
         var options = new InstallOptions(_dir.Text, DemoData: demo, InitialAdminPassword: firstRunPassword, DesktopShortcut: _desktop.Checked,
             StartMenuShortcut: _defaults.Shortcuts, RegisterUninstall: _defaults.Register, ConnectionOverride: _defaults.ConnectionOverride,
-            FreshInstall: Fresh);
+            FreshInstall: Fresh, MobileAccess: _mobile.Checked, FirewallRule: true, PreventSleepOnAc: _noSleep.Checked);
         var installer = new Installer(options, new Progress<StepUpdate>(OnStep));
         _spin.Start();
         try
@@ -382,6 +393,8 @@ internal sealed class InstallerForm : Form
         _modeUpdate.Enabled = enabled;
         _modeFresh.Enabled = enabled;
         _desktop.Enabled = enabled;
+        _mobile.Enabled = enabled;
+        _noSleep.Enabled = enabled;
         _close.Enabled = true;
     }
 

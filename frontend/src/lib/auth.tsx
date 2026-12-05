@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { configureAuthHandlers, setAccessToken } from '@/lib/api'
+import { syncServerConnection } from '@/lib/connection'
+import { clearRefreshToken, storeRefreshToken } from '@/lib/native-session'
 import { queryClient } from '@/lib/query'
 import { authApi } from '@/services'
 import type { AuthResult, AuthUser } from '@/types'
@@ -9,7 +11,7 @@ type Status = 'loading' | 'authenticated' | 'anonymous'
 interface AuthContextValue {
   status: Status
   user: AuthUser | null
-  login: (email: string, password: string) => Promise<AuthUser>
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthUser>
   logout: () => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   /** Kullanıcı verilen yetkilerden en az birine sahip mi? */
@@ -32,18 +34,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const refreshTimer = useRef<number | undefined>(undefined)
   // Zamanlayıcı geri çağrısı her zaman güncel applySession'ı kullansın diye (kendine atıf yapan useCallback yerine).
-  const applySessionRef = useRef<(result: AuthResult) => void>(() => {})
+  const applySessionRef = useRef<(result: AuthResult, rememberMe?: boolean) => void>(() => {})
 
   const clearSession = useCallback(() => {
     window.clearTimeout(refreshTimer.current)
     setAccessToken(null)
+    void clearRefreshToken()
     setUser(null)
     setStatus('anonymous')
     queryClient.clear()
   }, [])
 
-  const applySession = useCallback((result: AuthResult) => {
+  const applySession = useCallback((result: AuthResult, rememberMe?: boolean) => {
     setAccessToken(result.accessToken)
+    // Android: sunucu yenileme anahtarını gövdede verir (her yenilemede değişir).
+    if (result.refreshToken) void storeRefreshToken(result.refreshToken, rememberMe)
     setUser(result.user)
     setStatus('authenticated')
     // Erişim anahtarı dolmadan 1 dakika önce sessizce yenile.
@@ -72,13 +77,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Sayfa yenilendiğinde httpOnly çerezdeki yenileme anahtarıyla oturumu geri yükle.
     void refresh().then((ok) => {
       if (!ok) setStatus('anonymous')
+      else void syncServerConnection()
     })
     return () => window.clearTimeout(refreshTimer.current)
   }, [refresh, clearSession])
 
-  const login = useCallback(async (email: string, password: string) => {
-    const result = await authApi.login(email, password)
-    applySession(result)
+  const login = useCallback(async (email: string, password: string, rememberMe = true) => {
+    const result = await authApi.login(email, password, rememberMe)
+    applySession(result, rememberMe)
+    void syncServerConnection()
     return result.user
   }, [applySession])
 

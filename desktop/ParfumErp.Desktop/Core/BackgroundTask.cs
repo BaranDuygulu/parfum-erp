@@ -22,7 +22,7 @@ internal static class BackgroundTask
             return 1;
         }
 
-        var exe = config is { InstallDir.Length: > 0 } ? Path.Combine(config.InstallDir, Path.GetFileName(AppPaths.CurrentExe)) : AppPaths.CurrentExe;
+        var exe = config is { InstallDir.Length: > 0 } ? Path.Combine(config.InstallDir, AppPaths.ExeFileName) : AppPaths.CurrentExe;
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true);

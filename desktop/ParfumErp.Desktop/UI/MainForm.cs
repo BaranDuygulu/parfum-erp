@@ -1,4 +1,4 @@
-using Microsoft.Web.WebView2.Core;
+﻿using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using ParfumErp.Desktop.Core;
 
@@ -10,7 +10,7 @@ namespace ParfumErp.Desktop.UI;
 /// </summary>
 internal sealed class MainForm : Form
 {
-    private readonly AppConfig _config;
+    private AppConfig _config;
     private readonly bool _devTools;
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill, Visible = false, DefaultBackgroundColor = Theme.Surface };
     private readonly Panel _splash = new() { Dock = DockStyle.Fill, BackColor = Theme.Charcoal };
@@ -84,6 +84,17 @@ internal sealed class MainForm : Form
     {
         base.OnShown(e);
         _shown = true;
+        // Yerel ağ ayarı değişince (bu pencerenin kendi sunucusu varsa) sunucu yeniden kurulur ve arayüz yeniden açılır.
+        ServerRestart.Requested += () => BeginInvoke(async () =>
+        {
+            if (_server is null || IsDisposed)
+            {
+                return;
+            }
+
+            _config = AppConfig.Load() ?? _config;
+            await StartAsync();
+        });
         await StartAsync();
     }
 
@@ -110,6 +121,15 @@ internal sealed class MainForm : Form
                 Log.Info($"Arka planda çalışan sunucu kullanılıyor: {running}");
                 ShowProgress(new ServerProgress("Arayüz açılıyor…"));
                 await OpenUiAsync(running);
+                return;
+            }
+
+            // Mobil erişim açıksa (arka plan kaydı var) sunucu pencereye değil arka plana bağlı çalışır: pencere kapanınca telefonlar
+            // bağlantıyı kaybetmez. Arka plan sunucusu başlatılır ve hazır olması beklenir.
+            if (BackgroundTask.IsRegistered() && await StartBackgroundServerAsync(ct) is { } background)
+            {
+                ShowProgress(new ServerProgress("Arayüz açılıyor…"));
+                await OpenUiAsync(background);
                 return;
             }
 
@@ -144,6 +164,34 @@ internal sealed class MainForm : Form
             Log.Error("Uygulama başlatılamadı", ex);
             ShowError(ex);
         }
+    }
+
+    private async Task<string?> StartBackgroundServerAsync(CancellationToken ct)
+    {
+        var exe = Path.Combine(_config.InstallDir, AppPaths.ExeFileName);
+        if (!File.Exists(exe))
+        {
+            return null;
+        }
+
+        ShowProgress(new ServerProgress("Sunucu arka planda başlatılıyor…"));
+        Log.Info("Arka plan sunucusu başlatılıyor (mobil erişim açık).");
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "--app --headless")
+        {
+            UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = _config.InstallDir,
+        });
+        // İlk açılışta veritabanı güncellemesi birkaç dakika sürebilir.
+        for (var i = 0; i < 360; i++)
+        {
+            await Task.Delay(500, ct);
+            if (await ServerHost.FindRunningAsync(_config.Port, ct) is { } url)
+            {
+                return url;
+            }
+        }
+
+        Log.Warn("Arka plan sunucusu zamanında hazır olmadı; pencere kendi sunucusunu başlatıyor.");
+        return null;
     }
 
     private async Task OpenUiAsync(string url)

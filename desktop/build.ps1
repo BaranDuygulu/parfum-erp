@@ -1,4 +1,4 @@
-# Parfum ERP - Windows installer build
+﻿# Parfum ERP - Windows installer build
 #
 # Produces artifacts\ParfumERP-Kurulum.exe: a single self-contained file (no .NET needed on the target PC).
 # Running it installs everything (SQL Server LocalDB, the app, database + demo data, shortcuts) and starts the app.
@@ -35,6 +35,18 @@ if (-not (Test-Path (Join-Path $frontend 'dist\index.html'))) {
     throw 'frontend\dist\index.html not found. Run without -SkipFrontend.'
 }
 
+# Android uygulaması (APK): desktop\build-android.ps1 ile üretilir. Varsa kuruluma eklenir; sunucu /indir/altayli-parfume.apk adresinden verir.
+$apk = Join-Path $root 'artifacts\android\AltayliParfume.apk'
+$apkMeta = Join-Path $root 'artifacts\android\apk.json'
+if ((Test-Path $apk) -and (Test-Path $apkMeta)) {
+    Step 'Android APK -> frontend\dist\indir'
+    $indir = Join-Path $frontend 'dist\indir'
+    New-Item -ItemType Directory -Force $indir | Out-Null
+    Copy-Item $apk (Join-Path $indir 'AltayliParfume.apk') -Force
+    Copy-Item $apkMeta (Join-Path $indir 'apk.json') -Force
+} else {
+    Write-Host 'Android APK bulunamadı (artifacts\android). Kurulum APK olmadan üretilecek.' -ForegroundColor DarkYellow
+}
 Step 'Desktop app publish (single self-contained file)'
 if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
 dotnet publish $project -c Release -o $publishDir -nologo

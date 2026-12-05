@@ -5,7 +5,11 @@ import type { AuditAction, DatePreset, IsoDate, IsoDateTime, PageQuery, SaleChan
 export interface AuthUser {
   id: number; fullName: string; email: string; roles: string[]; roleNames: string[]; permissions: string[]; mustChangePassword: boolean
 }
-export interface AuthResult { accessToken: string; expiresAt: IsoDateTime; user: AuthUser }
+export interface AuthResult {
+  accessToken: string; expiresAt: IsoDateTime; user: AuthUser
+  /** Yalnız Android uygulamasına gövdede verilir (web'de httpOnly çerez). */
+  refreshToken?: string | null; refreshExpiresAt?: IsoDateTime | null; sessionId?: string | null
+}
 
 // ---------------- Dashboard ----------------
 
@@ -223,3 +227,35 @@ export interface PortalReport {
   from: IsoDate; to: IsoDate; groupBy: 'day' | 'month'; total: IntermediaryFigures; debtToMain: number
   rows: { period: string; figures: IntermediaryFigures }[]
 }
+// ---------------- Mobil uygulama / uzak erişim ----------------
+
+export interface ApkInfo { versionCode: number; versionName: string; url: string; sha256: string | null; size: number | null }
+export interface MobileInfo { app: string; serverVersion: string; apk: ApkInfo | null; publicUrl: string | null }
+export type TunnelState = 'off' | 'starting' | 'connected' | 'error' | 'not-configured'
+export interface ConnectionStatus {
+  lanEnabled: boolean; lanUrls: string[]; lanFingerprint: string | null; remoteConfigured: boolean; publicUrl: string | null
+  tunnelState: TunnelState | string; tunnelMessage: string | null; canConfigure: boolean; restartRequired: boolean
+}
+export interface HeartbeatRequest { pending: number; failed: number; appVersion?: string | null; deviceName?: string | null }
+export interface HeartbeatResult { serverTime: IsoDateTime; mobileAccessEnabled: boolean }
+export type MobileSyncStatus = 'Success' | 'Duplicate' | 'Rejected'
+export interface MobileSession {
+  id: string; userId: number; userName: string; email: string; roles: string[]; client: string; deviceName: string | null; appVersion: string | null
+  createdAt: IsoDateTime; lastSeenAt: IsoDateTime; lastSyncAt: IsoDateTime | null; pendingOperations: number; failedOperations: number
+  lastIp: string | null; active: boolean; revokedAt: IsoDateTime | null; revokedReason: string | null; mobileAccessEnabled: boolean
+}
+export interface MobileSyncEvent {
+  id: number; createdAt: IsoDateTime; userName: string; client: string; kind: string; clientRequestId: string | null
+  status: MobileSyncStatus; message: string | null; documentNo: string | null
+}
+export interface PasswordResetRequestItem { id: number; createdAt: IsoDateTime; email: string; userId: number | null; userName: string | null; ipAddress: string | null }
+export interface MobileUserAccess {
+  id: number; fullName: string; email: string; roles: string[]; isActive: boolean; mobileAccessEnabled: boolean
+  lastMobileSeenAt: IsoDateTime | null; activeMobileSessions: number
+}
+export interface MobileOverview {
+  activeMobileSessions: number; onlineLast5Minutes: number; pendingOperations: number; failedOperations: number
+  successLast7Days: number; duplicateLast7Days: number; rejectedLast7Days: number; mobileSalesToday: number
+  sessions: MobileSession[]; recentEvents: MobileSyncEvent[]; resetRequests: PasswordResetRequestItem[]; users: MobileUserAccess[]
+}
+export interface RemoteCheckResult { ok: boolean; url: string; statusCode: number | null; message: string; elapsedMs: number }

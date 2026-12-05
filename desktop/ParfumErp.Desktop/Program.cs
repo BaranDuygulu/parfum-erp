@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using ParfumErp.Desktop.Core;
 using ParfumErp.Desktop.UI;
@@ -13,7 +13,7 @@ namespace ParfumErp.Desktop;
 /// <item>Kurulum klasöründen çalıştırılınca (masaüstü kısayolu) → uygulama penceresi.</item>
 /// <item><c>--uninstall</c> → kaldırma (Uygulamalar ve özellikler).</item>
 /// </list>
-/// Otomasyon / test: <c>--install --silent [--fresh] [--install-dir D] [--no-demo] [--no-shortcuts] [--no-register] [--no-launch] [--connection CS]</c>,
+/// Otomasyon / test: <c>--install --silent [--fresh] [--no-mobile] [--firewall] [--prevent-sleep] [--install-dir D] [--no-demo] [--no-shortcuts] [--no-register] [--no-launch] [--connection CS]</c>,
 /// <c>--app [--headless] [--exit-after SN] [--devtools]</c>.
 /// </summary>
 internal static class Program
@@ -133,24 +133,59 @@ internal static class Program
     private static int RunHeadless(AppConfig config, CommandLine args)
     {
         Log.Echo = true;
+        // Tek arka plan sunucusu: oturum açılışı ve pencere aynı anda başlatırsa ikincisi çıkar.
+        using var single = new Mutex(true, $@"Local\ParfumERP.Server.{InstanceId()}", out var first);
+        if (!first || ServerHost.FindRunningAsync(config.Port, CancellationToken.None).GetAwaiter().GetResult() is not null)
+        {
+            Log.Info("Sunucu zaten çalışıyor.");
+            return 0;
+        }
+
         return Task.Run(async () =>
         {
             try
             {
-                await using var server = new ServerHost();
                 var progress = new Progress<ServerProgress>(p => Log.Info(p.Message));
                 if (config.UsesLocalDb)
                 {
                     await Prerequisites.StartLocalDbAsync(CancellationToken.None);
                 }
 
-                server.Build(config, ServerHost.PickPort(config.Port), progress);
-                await server.InitializeDatabaseAsync(config, progress, CancellationToken.None);
-                await server.StartAsync(CancellationToken.None);
-                Log.Info("HAZIR " + server.BaseUrl);
                 var seconds = int.TryParse(args.Value("--exit-after"), out var s) ? s : -1;
-                await Task.Delay(seconds > 0 ? TimeSpan.FromSeconds(seconds) : Timeout.InfiniteTimeSpan);
-                return 0;
+                var stopAt = seconds > 0 ? DateTime.UtcNow.AddSeconds(seconds) : DateTime.MaxValue;
+                while (true)
+                {
+                    // Yerel ağ ayarı değişince sunucu aynı süreçte yeniden kurulur (ayarlar dosyadan tekrar okunur).
+                    var restart = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    void OnRestart() => restart.TrySetResult();
+                    ServerRestart.Requested += OnRestart;
+                    try
+                    {
+                        await using var server = new ServerHost();
+                        var current = AppConfig.Load() ?? config;
+                        server.Build(current, ServerHost.PickPort(current.Port), progress);
+                        await server.InitializeDatabaseAsync(current, progress, CancellationToken.None);
+                        await server.StartAsync(CancellationToken.None);
+                        Log.Info("HAZIR " + server.BaseUrl + (server.LanListening ? $" · yerel ağ https :{current.LanPort}" : ""));
+                        var remaining = stopAt == DateTime.MaxValue ? Timeout.InfiniteTimeSpan : stopAt - DateTime.UtcNow;
+                        if (remaining != Timeout.InfiniteTimeSpan && remaining <= TimeSpan.Zero)
+                        {
+                            return 0;
+                        }
+
+                        var finished = await Task.WhenAny(restart.Task, Task.Delay(remaining));
+                        if (finished != restart.Task)
+                        {
+                            return 0;
+                        }
+
+                        Log.Info("Sunucu yeniden başlatılıyor (bağlantı ayarı değişti)…");
+                    }
+                    finally
+                    {
+                        ServerRestart.Requested -= OnRestart;
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -169,7 +204,10 @@ internal static class Program
             StartMenuShortcut: !args.Has("--no-shortcuts"),
             RegisterUninstall: !args.Has("--no-register"),
             ConnectionOverride: args.Value("--connection"),
-            FreshInstall: args.Has("--fresh"));
+            FreshInstall: args.Has("--fresh"),
+            MobileAccess: !args.Has("--no-mobile"),
+            FirewallRule: args.Has("--firewall"),
+            PreventSleepOnAc: args.Has("--prevent-sleep"));
         var installer = new Installer(options, new Progress<StepUpdate>(u =>
             Log.Info($"[{u.Step + 1}/{Installer.Steps.Length}] {Installer.Steps[u.Step]}: {u.State} {u.Detail}")));
         try

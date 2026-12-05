@@ -1,10 +1,15 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using ParfumErp.Application.Features.Auth;
+using ParfumErp.Domain.Identity;
 
 namespace ParfumErp.Api.Controllers;
 
+/// <summary>
+/// Oturum uç noktaları. Web: yenileme anahtarı httpOnly çerezde. Android uygulaması: yenileme anahtarı yanıt gövdesinde döner ve
+/// uygulama onu cihazda saklayıp <c>refresh</c> / <c>logout</c> isteğinin gövdesinde gönderir (çerez kullanılmaz).
+/// </summary>
 [ApiController]
 [Route("api/auth")]
 public sealed class AuthController(AuthService auth, IConfiguration configuration) : ControllerBase
@@ -45,9 +50,10 @@ public sealed class AuthController(AuthService auth, IConfiguration configuratio
     [HttpPost("refresh")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
-    public async Task<ActionResult<AuthResult>> Refresh(CancellationToken ct)
+    public async Task<ActionResult<AuthResult>> Refresh([FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] RefreshRequest? request, CancellationToken ct)
     {
-        if (!Request.Cookies.TryGetValue(RefreshCookie, out var token) || string.IsNullOrEmpty(token))
+        var token = Request.Cookies.TryGetValue(RefreshCookie, out var cookie) && !string.IsNullOrEmpty(cookie) ? cookie : request?.RefreshToken;
+        if (string.IsNullOrEmpty(token))
         {
             return Unauthorized(new ProblemDetails { Status = 401, Title = "Oturum bulunamadı.", Extensions = { ["code"] = "no_session" } });
         }
@@ -59,12 +65,26 @@ public sealed class AuthController(AuthService auth, IConfiguration configuratio
 
     [HttpPost("logout")]
     [AllowAnonymous]
-    public async Task<IActionResult> Logout(CancellationToken ct)
+    public async Task<IActionResult> Logout([FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] RefreshRequest? request, CancellationToken ct)
     {
-        Request.Cookies.TryGetValue(RefreshCookie, out var token);
+        var token = Request.Cookies.TryGetValue(RefreshCookie, out var cookie) && !string.IsNullOrEmpty(cookie) ? cookie : request?.RefreshToken;
         await auth.LogoutAsync(token, ct);
         Response.Cookies.Delete(RefreshCookie, CookieOptions(DateTimeOffset.UnixEpoch));
         return NoContent();
+    }
+
+    /// <summary>Şifremi unuttum: talep yöneticinin ekranına düşer. Hesabın var olup olmadığı açıklanmaz.</summary>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult<object>> ForgotPassword(ForgotPasswordRequest request, CancellationToken ct)
+    {
+        await auth.RequestPasswordResetAsync(request, Ip, ct);
+        return new
+        {
+            message = "Talebiniz yöneticiye iletildi. Yönetici şifrenizi sıfırladığında size geçici şifre verecektir; " +
+                      "ilk girişte kendi şifrenizi belirlersiniz.",
+        };
     }
 
     [HttpGet("me")]
@@ -80,10 +100,18 @@ public sealed class AuthController(AuthService auth, IConfiguration configuratio
 
     private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
 
-    private void SetRefreshCookie(AuthSession session) =>
-        Response.Cookies.Append(RefreshCookie, session.RefreshToken, CookieOptions(session.RefreshExpiresAt));
+    private void SetRefreshCookie(AuthSession session)
+    {
+        if (session.Client == SessionClients.Android)
+        {
+            return; // uygulama yenileme anahtarını yanıt gövdesinden alır
+        }
 
-    private CookieOptions CookieOptions(DateTimeOffset expires) => new()
+        // "Oturumu güvenli tut" seçilmediyse tarayıcı kapanınca silinen oturum çerezi.
+        Response.Cookies.Append(RefreshCookie, session.RefreshToken, CookieOptions(session.Persistent ? session.RefreshExpiresAt : null));
+    }
+
+    private CookieOptions CookieOptions(DateTimeOffset? expires) => new()
     {
         HttpOnly = true,
         Secure = Request.IsHttps,

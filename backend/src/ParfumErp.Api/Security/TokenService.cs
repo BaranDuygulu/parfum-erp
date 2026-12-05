@@ -53,7 +53,13 @@ public sealed class TokenService(IOptions<JwtOptions> options, TimeProvider time
             new(ClaimNames.FullName, user.FullName),
             new("email", user.Email),
             new(ClaimNames.MustChangePassword, user.MustChangePassword ? "true" : "false"),
+            new(ClaimNames.Client, user.Client),
         };
+        if (user.SessionId is { } sid)
+        {
+            claims.Add(new Claim(ClaimNames.SessionId, sid.ToString()));
+        }
+
         claims.AddRange(user.Roles.Select(r => new Claim("role", r)));
         claims.AddRange(user.Permissions.Select(p => new Claim(ClaimNames.Permission, p)));
 

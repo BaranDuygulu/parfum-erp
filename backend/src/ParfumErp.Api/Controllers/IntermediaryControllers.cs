@@ -1,3 +1,4 @@
+﻿using ParfumErp.Api.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using ParfumErp.Api.Security;
 using ParfumErp.Application.Features.Intermediaries;
@@ -66,7 +67,7 @@ public sealed class IntermediaryPortalController(IntermediaryPortalService porta
     [HttpGet("customers")]
     public Task<IReadOnlyList<PortalCustomerDto>> Customers([FromQuery] string? search, CancellationToken ct) => portal.CustomersAsync(search, ct);
 
-    [HttpPost("customers")]
+    [HttpPost("customers"), MobileSync("customer")]
     public Task<PortalCustomerDto> CreateCustomer(PortalCustomerInput input, CancellationToken ct) => portal.CreateCustomerAsync(input, ct);
 
     [HttpGet("sales")]
@@ -74,10 +75,10 @@ public sealed class IntermediaryPortalController(IntermediaryPortalService porta
         portal.SalesAsync(from, to, ct);
 
     /// <summary>Satış bildirimi. Aynı clientRequestId ile tekrar gönderim yeni satış oluşturmaz (zayıf bağlantıda güvenli).</summary>
-    [HttpPost("sales")]
+    [HttpPost("sales"), MobileSync("sale")]
     public Task<IntermediarySaleDto> CreateSale(PortalSaleInput input, CancellationToken ct) => portal.CreateSaleAsync(input, ct);
 
-    [HttpPost("sales/{id:int}/cancel")]
+    [HttpPost("sales/{id:int}/cancel"), MobileSync("sale-cancel")]
     public Task<IntermediarySaleDto> CancelSale(int id, CancelEndSaleInput input, CancellationToken ct) => portal.CancelSaleAsync(id, input.Reason, ct);
 
     /// <summary>Elimdeki ürünler (yalnız bu aracının kayıtları).</summary>
@@ -90,7 +91,7 @@ public sealed class IntermediaryPortalController(IntermediaryPortalService porta
     [HttpGet("collections")]
     public Task<IReadOnlyList<IntermediaryCollectionDto>> Collections(CancellationToken ct) => portal.CollectionsAsync(ct);
 
-    [HttpPost("collections")]
+    [HttpPost("collections"), MobileSync("collection")]
     public Task<IntermediaryCollectionDto> CreateCollection(PortalCollectionInput input, CancellationToken ct) => portal.CreateCollectionAsync(input, ct);
 
     [HttpGet("report")]

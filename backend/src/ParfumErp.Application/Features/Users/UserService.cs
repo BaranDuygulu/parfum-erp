@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using ParfumErp.Application.Abstractions;
 using ParfumErp.Application.Common;
@@ -133,6 +133,11 @@ public sealed class UserService(IAppDbContext db, ICurrentUser user, BusinessClo
         }
 
         await db.SaveChangesAsync(ct);
+        if (id is not null && !input.IsActive)
+        {
+            // Pasife alınan kullanıcının tüm cihazlardaki (mobil dahil) oturumları hemen kapanır.
+            await Auth.SessionRevocation.RevokeAllAsync(db, entity.Id, clock.UtcNow, "Kullanıcı pasife alındı", null, ct);
+        }
         var saved = await db.Users.AsNoTracking().Include(u => u.UserRoles).ThenInclude(r => r.Role).FirstAsync(u => u.Id == entity.Id, ct);
         return ToDto(saved, clock.UtcNow);
     }
@@ -146,7 +151,7 @@ public sealed class UserService(IAppDbContext db, ICurrentUser user, BusinessClo
         entity.LockoutEnd = null;
         entity.FailedLoginCount = 0;
         entity.PasswordChangedAt = clock.UtcNow;
-        await db.RefreshTokens.Where(t => t.UserId == id && t.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, clock.UtcNow), ct);
+        await Auth.SessionRevocation.RevokeAllAsync(db, id, clock.UtcNow, "Yönetici: şifre sıfırlandı / kullanıcı silindi", null, ct);
         audit.Record($"{entity.FullName} kullanıcısının şifresi yönetici tarafından sıfırlandı (ilk girişte değiştirmesi gerekecek).",
             nameof(Domain.Identity.User), id.ToString());
         await db.SaveChangesAsync(ct);
@@ -163,7 +168,7 @@ public sealed class UserService(IAppDbContext db, ICurrentUser user, BusinessClo
         var entity = await db.Users.FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, ct) ?? throw NotFoundException.For("Kullanıcı", id);
         await EnsureAdminRemainsAsync(id, false, ct);
         db.Users.Remove(entity);
-        await db.RefreshTokens.Where(t => t.UserId == id && t.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, clock.UtcNow), ct);
+        await Auth.SessionRevocation.RevokeAllAsync(db, id, clock.UtcNow, "Yönetici: şifre sıfırlandı / kullanıcı silindi", null, ct);
         await db.SaveChangesAsync(ct);
     }
 
